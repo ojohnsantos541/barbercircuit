@@ -221,35 +221,6 @@ const dailySchema = z.object({
   intervals: z.array(intervalSchema).max(12),
 });
 
-export const resetBarberDailyAvailability = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({
-    barber_id: z.string().uuid(),
-    available_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  }).parse(i))
-  .handler(async ({ data, context }) => {
-    const shopId = await ownerShop(context);
-    const db = context.supabase as any;
-    const { data: barber, error: barberError } = await db.from("barbers")
-      .select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
-    if (barberError || !barber) throw new Error("Profissional não encontrado nesta barbearia.");
-    const starts = instant(data.available_date, "00:00");
-    const ends = instant(nextDate(data.available_date), "00:00");
-    const { data: appointments, error: appointmentsError } = await db.from("appointments")
-      .select("id").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
-      .neq("status", "cancelado").gte("starts_at", starts).lt("starts_at", ends).limit(1);
-    if (appointmentsError) throw new Error("Não foi possível verificar os agendamentos existentes.");
-    if ((appointments ?? []).length > 0) {
-      throw new Error("Este dia possui agendamentos. Para preservar seus clientes, não é possível desfazer a configuração enquanto houver atendimentos marcados.");
-    }
-    const { data: removed, error } = await db.from("barber_daily_availability").delete()
-      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
-      .eq("available_date", data.available_date).select("id").maybeSingle();
-    if (error) throw new Error("Não foi possível desfazer a configuração deste dia.");
-    if (!removed) throw new Error("A configuração deste dia não foi encontrada. Atualize o calendário.");
-    return { reset: true };
-  });
-
 export const saveBarberDailyAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => dailySchema.parse(i))
@@ -295,4 +266,32 @@ export const saveBarberDailyAvailability = createServerFn({ method: "POST" })
     }, { onConflict: "barber_id,available_date" });
     if (error) throw new Error("Não foi possível salvar a disponibilidade deste dia.");
     return { saved: true };
+  });
+
+
+export const resetBarberDailyAvailability = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    barber_id: z.string().uuid(),
+    available_date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const shopId = await ownerShop(context);
+    const db = context.supabase as any;
+    const { data: barber, error: barberError } = await db.from("barbers")
+      .select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
+    if (barberError || !barber) throw new Error("Profissional não encontrado nesta barbearia.");
+    const starts = instant(data.available_date, "00:00");
+    const ends = instant(nextDate(data.available_date), "00:00");
+    const { data: appointments, error: appointmentsError } = await db.from("appointments")
+      .select("id").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+      .neq("status", "cancelado").lt("starts_at", ends).gt("ends_at", starts).limit(1);
+    if (appointmentsError) throw new Error("Não foi possível verificar os agendamentos existentes.");
+    if ((appointments ?? []).length > 0) throw new Error("Este dia possui agendamentos. Para preservar seus clientes, não é possível desfazer a configuração enquanto houver atendimentos marcados.");
+    const { data: removed, error } = await db.from("barber_daily_availability").delete()
+      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+      .eq("available_date", data.available_date).select("id").maybeSingle();
+    if (error) throw new Error("Não foi possível desfazer a configuração deste dia.");
+    if (!removed) throw new Error("A configuração deste dia não foi encontrada. Atualize o calendário.");
+    return { reset: true };
   });

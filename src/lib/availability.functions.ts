@@ -155,6 +155,36 @@ export const saveBarberWeeklyHours = createServerFn({ method: "POST" })
     return { saved: true };
   });
 
+export const getBarberTimeBlockConflicts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => blockSchema.parse(i))
+  .handler(async ({ data, context }) => {
+    if (data.end_date < data.date) throw new Error("A data final precisa ser igual ou posterior à inicial.");
+    if (!data.all_day && data.end_date !== data.date) throw new Error("Para bloquear vários dias, selecione a opção de dia inteiro.");
+    if (!data.all_day && data.start_time >= data.end_time) throw new Error("O horário final precisa ser posterior ao inicial.");
+    const shopId = await ownerShop(context);
+    const db = context.supabase as any;
+    const { data: barber, error: barberError } = await db.from("barbers")
+      .select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
+    if (barberError || !barber) throw new Error("Barbeiro não encontrado nesta barbearia.");
+    const starts = instant(data.date, data.all_day ? "00:00" : data.start_time);
+    const ends = instant(data.all_day ? nextDate(data.end_date) : data.date, data.all_day ? "00:00" : data.end_time);
+    const { data: appointments, error } = await db.from("appointments")
+      .select("id,starts_at,ends_at,status,customer:customers(name),service:services(name)")
+      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).neq("status", "cancelado")
+      .lt("starts_at", ends).gt("ends_at", starts).order("starts_at");
+    if (error) throw new Error("Não foi possível verificar os agendamentos existentes.");
+    return (appointments ?? []).filter((appointment: any) =>
+      overlaps(starts, ends, appointment.starts_at, appointment.ends_at)
+    ).map((appointment: any) => ({
+      id: appointment.id,
+      starts_at: appointment.starts_at,
+      ends_at: appointment.ends_at,
+      customer_name: appointment.customer?.name ?? "Cliente sem nome",
+      service_name: appointment.service?.name ?? "Serviço não informado",
+    }));
+  });
+
 export const createBarberTimeBlock = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => blockSchema.parse(i)).handler(async ({ data, context }) => {
   if (data.end_date < data.date) throw new Error("A data final precisa ser igual ou posterior à inicial.");
   if (!data.all_day && data.end_date !== data.date) throw new Error("Para bloquear vários dias, selecione a opção de dia inteiro.");

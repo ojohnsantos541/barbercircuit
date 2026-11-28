@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/barber/ui";
 import { validateWorkingPeriods } from "@/lib/working-shifts";
 import {
   createBarberTimeBlock,
+  getBarberTimeBlockConflicts,
   deleteBarberTimeBlock,
   getBarberAvailability,
   saveBarberDailyAvailability,
@@ -42,6 +43,12 @@ function Availability() {
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState("");
   const [block, setBlock] = useState<BlockForm>(emptyBlock);
+  const [blockConflicts, setBlockConflicts] = useState<Array<{ id: string; starts_at: string; ends_at: string; customer_name: string; service_name: string }>>([]);
+  function updateBlock(patch: Partial<BlockForm>) {
+    setBlock(current => ({ ...current, ...patch }));
+    setBlockConflicts([]);
+    setNotice("");
+  }
   const query = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability() });
   const selectedBarber = barberId || query.data?.barbers[0]?.id || "";
   const dailyRows = (query.data?.daily ?? []) as DailyRow[];
@@ -76,8 +83,21 @@ function Availability() {
   });
   const addBlock = useMutation({
     mutationFn: () => createBarberTimeBlock({ data: { ...block, barber_id: selectedBarber } }),
-    onSuccess: async () => { setNotice("Bloqueio cadastrado."); setBlock(emptyBlock()); await qc.invalidateQueries({ queryKey: ["barber-availability"] }); },
+    onSuccess: async () => { setNotice("Bloqueio cadastrado."); setBlock(emptyBlock()); setBlockConflicts([]); await qc.invalidateQueries({ queryKey: ["barber-availability"] }); },
     onError: (error) => setNotice(error.message || "Não foi possível cadastrar o bloqueio."),
+  });
+  const checkBlockConflicts = useMutation({
+    mutationFn: () => getBarberTimeBlockConflicts({ data: { ...block, barber_id: selectedBarber } }),
+    onSuccess: (conflicts) => {
+      setNotice("");
+      if (conflicts.length > 0) {
+        setBlockConflicts(conflicts);
+        return;
+      }
+      setBlockConflicts([]);
+      addBlock.mutate();
+    },
+    onError: (error) => setNotice(error.message || "Não foi possível verificar os agendamentos existentes."),
   });
   const removeBlock = useMutation({
     mutationFn: (id: string) => deleteBarberTimeBlock({ data: { id } }),
@@ -177,12 +197,26 @@ function Availability() {
       <section className="panel space-y-4 p-4 sm:p-5">
         <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-2 text-primary"><Ban className="h-5 w-5"/></div><div><h2 className="font-display text-xl font-semibold">Bloqueios pontuais</h2><p className="mt-1 text-sm text-muted-foreground">Use para compromissos ou pausas excepcionais em dias já configurados.</p></div></div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1.5 text-xs text-muted-foreground">Data inicial<input className={field} type="date" value={block.date} onChange={event => setBlock(current => ({ ...current, date: event.target.value, end_date: event.target.value }))}/></label>
-          {block.all_day ? <label className="space-y-1.5 text-xs text-muted-foreground">Data final<input className={field} type="date" min={block.date} value={block.end_date} onChange={event => setBlock(current => ({ ...current, end_date: event.target.value }))}/></label> : <div className="grid grid-cols-2 gap-2"><label className="space-y-1.5 text-xs text-muted-foreground">Início<input className={field} type="time" step="60" value={block.start_time} onChange={event => setBlock(current => ({ ...current, start_time: event.target.value }))}/></label><label className="space-y-1.5 text-xs text-muted-foreground">Fim<input className={field} type="time" step="60" value={block.end_time} onChange={event => setBlock(current => ({ ...current, end_time: event.target.value }))}/></label></div>}
+          <label className="space-y-1.5 text-xs text-muted-foreground">Data inicial<input className={field} type="date" value={block.date} onChange={event => updateBlock({ date: event.target.value, end_date: event.target.value })}/></label>
+          {block.all_day ? <label className="space-y-1.5 text-xs text-muted-foreground">Data final<input className={field} type="date" min={block.date} value={block.end_date} onChange={event => updateBlock({ end_date: event.target.value })}/></label> : <div className="grid grid-cols-2 gap-2"><label className="space-y-1.5 text-xs text-muted-foreground">Início<input className={field} type="time" step="60" value={block.start_time} onChange={event => updateBlock({ start_time: event.target.value })}/></label><label className="space-y-1.5 text-xs text-muted-foreground">Fim<input className={field} type="time" step="60" value={block.end_time} onChange={event => updateBlock({ end_time: event.target.value })}/></label></div>}
         </div>
-        <label className="flex min-h-11 items-center gap-3 rounded-xl border px-3 text-sm"><input type="checkbox" checked={block.all_day} onChange={event => setBlock(current => ({ ...current, all_day: event.target.checked, end_date: current.date }))} className="h-4 w-4"/>Dia inteiro / vários dias</label>
-        <label className="block space-y-1.5 text-xs text-muted-foreground">Motivo (opcional)<input className={field} maxLength={160} placeholder="Ex.: compromisso, reunião..." value={block.reason} onChange={event => setBlock(current => ({ ...current, reason: event.target.value }))}/></label>
-        <Button className="w-full sm:w-auto" onClick={() => addBlock.mutate()} disabled={addBlock.isPending || !block.date || (block.all_day ? block.end_date < block.date : block.start_time >= block.end_time)}><Plus className="mr-2 h-4 w-4"/>Adicionar bloqueio</Button>
+        <label className="flex min-h-11 items-center gap-3 rounded-xl border px-3 text-sm"><input type="checkbox" checked={block.all_day} onChange={event => updateBlock({ all_day: event.target.checked, end_date: block.date })} className="h-4 w-4"/>Dia inteiro / vários dias</label>
+        <label className="block space-y-1.5 text-xs text-muted-foreground">Motivo (opcional)<input className={field} maxLength={160} placeholder="Ex.: compromisso, reunião..." value={block.reason} onChange={event => updateBlock({ reason: event.target.value })}/></label>
+        <Button className="w-full sm:w-auto" onClick={() => { setNotice(""); checkBlockConflicts.mutate(); }} disabled={checkBlockConflicts.isPending || addBlock.isPending || !selectedBarber || !block.date || (block.all_day ? block.end_date < block.date : block.start_time >= block.end_time)}><Plus className="mr-2 h-4 w-4"/>{checkBlockConflicts.isPending ? "Verificando agendamentos..." : addBlock.isPending ? "Salvando..." : "Adicionar bloqueio"}</Button>
+        {blockConflicts.length > 0 && <div role="alert" aria-live="assertive" className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+          <div><p className="font-semibold text-amber-900 dark:text-amber-200">Atenção! Existem {blockConflicts.length} agendamento(s) neste período.</p><p className="mt-1 text-sm text-muted-foreground">O bloqueio não foi criado para evitar conflito com clientes que já têm horário marcado. Resolva esses atendimentos antes de bloquear o período.</p></div>
+          <ul className="space-y-2">
+            {blockConflicts.map(appointment => <li key={appointment.id} className="rounded-lg border border-amber-500/20 bg-background/80 p-3 text-sm">
+              <p className="font-medium">{appointment.customer_name}</p>
+              <p className="text-muted-foreground">{appointment.service_name}</p>
+              <p className="mt-1 tabular-nums">{new Date(appointment.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })} – {new Date(appointment.ends_at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}</p>
+            </li>)}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <a href="/painel/agendamentos" className="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">Abrir agenda</a>
+            <Button type="button" variant="outline" onClick={() => setBlockConflicts([])}>Entendi, voltar ao bloqueio</Button>
+          </div>
+        </div>}
         <div className="space-y-2"><h3 className="text-sm font-semibold">Bloqueios cadastrados</h3>
           {blocks.length === 0 ? <p className="rounded-xl bg-muted/40 p-3 text-sm text-muted-foreground">Nenhum bloqueio futuro cadastrado.</p> : blocks.map((item: any) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border p-3"><div className="min-w-0"><p className="text-sm font-medium">{new Date(item.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} – {new Date(item.ends_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p><p className="text-xs text-muted-foreground">{item.reason || "Bloqueio sem descrição"}</p></div><Button type="button" size="icon" variant="ghost" aria-label="Remover bloqueio" disabled={removeBlock.isPending} onClick={() => removeBlock.mutate(item.id)}><Trash2 className="h-4 w-4 text-destructive"/></Button></div>)}
         </div>

@@ -568,6 +568,17 @@ export type Database = {
           slug: string
         }[]
       }
+      get_public_barbershop_hours_by_slug: {
+        Args: { _slug: string }
+        Returns: {
+          break_end: string | null
+          break_start: string | null
+          close_time: string | null
+          day_of_week: number
+          is_closed: boolean
+          open_time: string | null
+        }[]
+      }
       get_public_booking_slots: {
         Args: {
           _barber_id: string

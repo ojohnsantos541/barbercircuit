@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export function normalizeCustomerPhone(phone: string) {
-  const digits = phone.replace(/\\D/g, "");
+  const digits = phone.replace(/\D/g, "");
   return digits || null;
 }
 

@@ -13,11 +13,12 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
   const [open, setOpen] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>("default");
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundEnabledRef = useRef(true);
   const audioContextRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("barbercircuit-notification-sound");
-    if (saved !== null) setSoundEnabled(saved !== "false");
+    if (saved !== null) {\n      const enabled = saved !== "false";\n      setSoundEnabled(enabled);\n      soundEnabledRef.current = enabled;\n    }
   }, []);
 
   function playBellSound() {
@@ -98,7 +99,7 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
         (payload) => {
           const notice = payload.new as Notice;
           setItems((current) => [notice, ...current.filter((item) => item.id !== notice.id)].slice(0, 30));
-          if (soundEnabled) playBellSound();
+          if (soundEnabledRef.current) playBellSound();
           toast(notice.title, {
             description: notice.message,
             duration: 5000,
@@ -123,7 +124,7 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [shopId, soundEnabled]);
+  }, [shopId]);
 
   async function markRead(id: string) {
     const now = new Date().toISOString();

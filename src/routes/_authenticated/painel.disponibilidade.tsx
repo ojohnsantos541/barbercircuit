@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2, X } from "lucide-react";
+import { Ban, CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2, X, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/barber/ui";
 import { validateWorkingPeriods } from "@/lib/working-shifts";
@@ -79,6 +79,16 @@ function Availability() {
   const blocks = (query.data?.blocks ?? []).filter((item: any) => item.barber_id === selectedBarber);
   const selectedDateBlocks = blocks.filter((item: any) => blockTouchesDate(item, selectedDate));
 
+  const resetDay = useMutation({
+    mutationFn: () => resetBarberDailyAvailability({ data: { barber_id: selectedBarber, available_date: selectedDate } }),
+    onSuccess: async () => {
+      setEditing(false);
+      setPeriods([]);
+      setNotice("Configuração desfeita. O dia voltou para pendente e não recebe agendamentos.");
+      await qc.invalidateQueries({ queryKey: ["barber-availability"] });
+    },
+    onError: (error) => setNotice(error.message || "Não foi possível desfazer a configuração deste dia."),
+  });
   const saveDay = useMutation({
     mutationFn: (isAvailable: boolean) => saveBarberDailyAvailability({ data: {
       barber_id: selectedBarber, available_date: selectedDate, is_available: isAvailable,
@@ -189,6 +199,9 @@ function Availability() {
             <Button type="button" size="icon" variant="ghost" aria-label="Remover bloqueio desta data" disabled={removeBlock.isPending} onClick={() => removeBlock.mutate(item.id)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
           </div>)}
         </div>}
+        {selectedRow && !editing && <Button type="button" variant="outline" className="w-full border-destructive/30 text-destructive hover:bg-destructive/5" disabled={resetDay.isPending} onClick={() => {
+          if (window.confirm("Desfazer a configuração deste dia? Ele voltará para pendente e não receberá agendamentos. Os bloqueios pontuais serão mantidos.")) resetDay.mutate();
+        }}><RotateCcw className="mr-2 h-4 w-4"/>{resetDay.isPending ? "Desfazendo..." : "Desfazer configuração do dia"}</Button>}
         {selectedStatus === "available" && !editing && <div className="space-y-2">
           {(selectedRow?.intervals ?? []).map((period, index) => <div key={index} className="flex items-center justify-between rounded-xl border p-3 text-sm"><span className="font-medium">Turno {index + 1}</span><span className="tabular-nums">{period.start_time.slice(0,5)} – {period.end_time.slice(0,5)}</span></div>)}
           <Button type="button" variant="outline" className="w-full" onClick={() => { setPeriods((selectedRow?.intervals ?? []).map(p => ({ start_time: p.start_time.slice(0,5), end_time: p.end_time.slice(0,5) }))); setEditing(true); }}>Editar horários</Button>

@@ -109,54 +109,6 @@ export type Database = {
           },
         ]
       }
-      notifications: {
-        Row: {
-          appointment_id: string | null
-          barbershop_id: string
-          created_at: string
-          event_type: string
-          id: string
-          message: string
-          read_at: string | null
-          title: string
-        }
-        Insert: {
-          appointment_id?: string | null
-          barbershop_id: string
-          created_at?: string
-          event_type?: string
-          id?: string
-          message: string
-          read_at?: string | null
-          title: string
-        }
-        Update: {
-          appointment_id?: string | null
-          barbershop_id?: string
-          created_at?: string
-          event_type?: string
-          id?: string
-          message?: string
-          read_at?: string | null
-          title?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "notifications_appointment_id_fkey"
-            columns: ["appointment_id"]
-            isOneToOne: false
-            referencedRelation: "appointments"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "notifications_barbershop_id_fkey"
-            columns: ["barbershop_id"]
-            isOneToOne: false
-            referencedRelation: "barbershops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       barber_time_blocks: {
         Row: {
           barber_id: string
@@ -288,14 +240,63 @@ export type Database = {
           },
         ]
       }
+      barbershop_weekly_hours: {
+        Row: {
+          barbershop_id: string
+          break_end: string | null
+          break_start: string | null
+          close_time: string | null
+          created_at: string
+          day_of_week: number
+          id: string
+          is_closed: boolean
+          open_time: string | null
+          updated_at: string
+        }
+        Insert: {
+          barbershop_id: string
+          break_end?: string | null
+          break_start?: string | null
+          close_time?: string | null
+          created_at?: string
+          day_of_week: number
+          id?: string
+          is_closed?: boolean
+          open_time?: string | null
+          updated_at?: string
+        }
+        Update: {
+          barbershop_id?: string
+          break_end?: string | null
+          break_start?: string | null
+          close_time?: string | null
+          created_at?: string
+          day_of_week?: number
+          id?: string
+          is_closed?: boolean
+          open_time?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "barbershop_weekly_hours_barbershop_id_fkey"
+            columns: ["barbershop_id"]
+            isOneToOne: false
+            referencedRelation: "barbershops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       barbershops: {
         Row: {
           address: string | null
           created_at: string
           id: string
+          logo_url: string | null
           name: string
           owner_user_id: string
           phone: string | null
+          slogan: string | null
           slug: string
           timezone: string
           updated_at: string
@@ -304,9 +305,11 @@ export type Database = {
           address?: string | null
           created_at?: string
           id?: string
+          logo_url?: string | null
           name: string
           owner_user_id: string
           phone?: string | null
+          slogan?: string | null
           slug: string
           timezone?: string
           updated_at?: string
@@ -315,9 +318,11 @@ export type Database = {
           address?: string | null
           created_at?: string
           id?: string
+          logo_url?: string | null
           name?: string
           owner_user_id?: string
           phone?: string | null
+          slogan?: string | null
           slug?: string
           timezone?: string
           updated_at?: string
@@ -407,6 +412,54 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "expenses_barbershop_id_fkey"
+            columns: ["barbershop_id"]
+            isOneToOne: false
+            referencedRelation: "barbershops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          appointment_id: string | null
+          barbershop_id: string
+          created_at: string
+          event_type: string
+          id: string
+          message: string
+          read_at: string | null
+          title: string
+        }
+        Insert: {
+          appointment_id?: string | null
+          barbershop_id: string
+          created_at?: string
+          event_type?: string
+          id?: string
+          message: string
+          read_at?: string | null
+          title: string
+        }
+        Update: {
+          appointment_id?: string | null
+          barbershop_id?: string
+          created_at?: string
+          event_type?: string
+          id?: string
+          message?: string
+          read_at?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_barbershop_id_fkey"
             columns: ["barbershop_id"]
             isOneToOne: false
             referencedRelation: "barbershops"
@@ -508,8 +561,10 @@ export type Database = {
         Returns: {
           address: string
           id: string
+          logo_url: string
           name: string
           phone: string
+          slogan: string
           slug: string
         }[]
       }

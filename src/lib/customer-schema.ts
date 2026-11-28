@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+export function normalizeCustomerPhone(phone: string) {
+  const digits = phone.replace(/\\D/g, "");
+  return digits || null;
+}
+
 export const customerSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(1, "Informe o nome."),

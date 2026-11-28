@@ -11,7 +11,7 @@ const saveSchema = z.object({
   barber_id: z.string().uuid(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   is_available: z.boolean(),
-  intervals: z.array(interval).max(6),
+  intervals: z.array(interval).max(48),
 });
 const monthSchema = z.object({
   barber_id: z.string().uuid(),
@@ -59,7 +59,7 @@ export const saveDailyBarberAvailability = createServerFn({ method: "POST" })
     if (barberError || !barber) throw new Error("Profissional não encontrado nesta barbearia.");
 
     const sorted = [...data.intervals].sort((a,b) => a.start_time.localeCompare(b.start_time));
-    if (data.is_available && !sorted.length) throw new Error("Adicione pelo menos um período ou desative o atendimento neste dia.");
+    const isAvailable = data.is_available && sorted.length > 0;
     for (let i=0; i<sorted.length; i++) {
       if (sorted[i]!.start_time >= sorted[i]!.end_time) throw new Error("O horário final precisa ser posterior ao inicial.");
       if (i>0 && sorted[i-1]!.end_time > sorted[i]!.start_time) throw new Error("Existem períodos sobrepostos.");
@@ -76,7 +76,7 @@ export const saveDailyBarberAvailability = createServerFn({ method: "POST" })
     for (const appointment of appointments ?? []) {
       const start = new Date(appointment.starts_at).getTime();
       const end = new Date(appointment.ends_at).getTime();
-      const fits = data.is_available && sorted.some((period) =>
+      const fits = isAvailable && sorted.some((period) =>
         start >= new Date(spInstant(data.date, period.start_time)).getTime() &&
         end <= new Date(spInstant(data.date, period.end_time)).getTime());
       if (!fits) throw new Error("Este dia possui agendamentos fora dos novos horários. Preserve os horários desses atendimentos antes de salvar.");
@@ -86,8 +86,8 @@ export const saveDailyBarberAvailability = createServerFn({ method: "POST" })
       barbershop_id: shopId,
       barber_id: data.barber_id,
       available_date: data.date,
-      is_available: data.is_available,
-      intervals: data.is_available ? sorted : [],
+      is_available: isAvailable,
+      intervals: isAvailable ? sorted : [],
       updated_at: new Date().toISOString(),
     }, { onConflict: "barber_id,available_date" });
     if (error) throw new Error("Não foi possível salvar a disponibilidade deste dia.");

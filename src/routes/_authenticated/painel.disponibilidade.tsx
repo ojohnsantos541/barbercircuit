@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/barber/ui";
 import { getBarberAvailability } from "@/lib/availability.functions";
@@ -19,14 +19,52 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getD
 const parseDate = (s: string) => new Date(Number(s.slice(0,4)), Number(s.slice(5,7))-1, Number(s.slice(8,10)));
 const field = "w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 const weekdays = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+const timeSlots = Array.from({ length: 48 }, (_, index) => {
+  const minute = index * 30;
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+});
+const slotGroups = [
+  { label: "Madrugada", slots: timeSlots.slice(0, 12) },
+  { label: "Manhã", slots: timeSlots.slice(12, 24) },
+  { label: "Tarde", slots: timeSlots.slice(24, 36) },
+  { label: "Noite", slots: timeSlots.slice(36, 48) },
+];
+function periodsToSlots(periods: Period[]) {
+  return timeSlots.filter((slot) => {
+    const start = Number(slot.slice(0, 2)) * 60 + Number(slot.slice(3, 5));
+    return periods.some((period) => {
+      const from = Number(period.start_time.slice(0, 2)) * 60 + Number(period.start_time.slice(3, 5));
+      const to = Number(period.end_time.slice(0, 2)) * 60 + Number(period.end_time.slice(3, 5));
+      return start >= from && start + 30 <= to;
+    });
+  });
+}
+function slotsToPeriods(selected: Set<string>): Period[] {
+  const minutes = [...selected].sort().map((slot) => Number(slot.slice(0, 2)) * 60 + Number(slot.slice(3, 5)));
+  const ranges: Period[] = [];
+  for (const minute of minutes) {
+    const last = ranges[ranges.length - 1];
+    if (last) {
+      const end = Number(last.end_time.slice(0, 2)) * 60 + Number(last.end_time.slice(3, 5));
+      if (end === minute) {
+        last.end_time = `${pad(Math.floor((minute + 30) / 60))}:${pad((minute + 30) % 60)}`;
+        continue;
+      }
+    }
+    ranges.push({
+      start_time: `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`,
+      end_time: `${pad(Math.floor((minute + 30) / 60))}:${pad((minute + 30) % 60)}`,
+    });
+  }
+  return ranges;
+}
 
 function Availability() {
   const qc = useQueryClient();
   const [barberId, setBarberId] = useState("");
   const [month, setMonth] = useState(() => { const d = new Date(); d.setDate(1); return d; });
   const [selectedDate, setSelectedDate] = useState(iso(new Date()));
-  const [enabled, setEnabled] = useState(true);
-  const [periods, setPeriods] = useState<Period[]>([{ start_time: "09:00", end_time: "18:00" }]);
+  const [periods, setPeriods] = useState<Period[]>([]);
   const [message, setMessage] = useState("");
   const barberQuery = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability() });
   const selectedBarber = barberId || barberQuery.data?.barbers[0]?.id || "";
@@ -48,14 +86,13 @@ function Availability() {
     const weekday = parseDate(selectedDate).getDay();
     const defaults = calendarQuery.data.weekly.filter((item: any) => item.day_of_week === weekday)
       .map((item: any) => ({ start_time: String(item.start_time).slice(0,5), end_time: String(item.end_time).slice(0,5) }));
-    setEnabled(row ? row.is_available : true);
-    setPeriods(row ? (row.intervals ?? []) : defaults.length ? defaults : [{ start_time: "09:00", end_time: "18:00" }]);
+    setPeriods(row ? (row.intervals ?? []) : []);
   }, [calendarQuery.data, selectedDate]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["daily-barber-availability", selectedBarber] });
   const save = useMutation({
     mutationFn: () => saveDailyBarberAvailability({ data: {
-      barber_id: selectedBarber, date: selectedDate, is_available: enabled,
-      intervals: enabled ? periods : [],
+      barber_id: selectedBarber, date: selectedDate, is_available: periods.length > 0,
+      intervals: periods,
     } }),
     onSuccess: async () => { setMessage("Disponibilidade salva para este dia."); await refresh(); },
     onError: (e) => setMessage(e.message || "Não foi possível salvar."),
@@ -67,8 +104,7 @@ function Availability() {
     const weekday = parseDate(date).getDay();
     const defaults = weekly.filter((x: any) => x.day_of_week === weekday)
       .map((x: any) => ({ start_time: String(x.start_time).slice(0,5), end_time: String(x.end_time).slice(0,5) }));
-    setEnabled(row ? row.is_available : true);
-    setPeriods(row ? (row.intervals ?? []) : defaults.length ? defaults : [{ start_time: "09:00", end_time: "18:00" }]);
+    setPeriods(row ? (row.intervals ?? []) : []);
     setMessage("");
   }
 
@@ -137,21 +173,37 @@ function Availability() {
         <section className="panel space-y-4 p-4 sm:p-5">
           <div>
             <h2 className="font-display text-xl capitalize">{selectedLabel}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Configuração individual de {name}.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Escolha os horários de {name}. Cada balão representa 30 minutos.</p>
           </div>
-          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3">
-            <span><strong className="block text-sm">Atender neste dia</strong><span className="text-xs text-muted-foreground">Desative para bloquear o dia inteiro.</span></span>
-            <input type="checkbox" className="h-5 w-5 accent-primary" checked={enabled} onChange={(e) => { setEnabled(e.target.checked); setMessage(""); }}/>
-          </label>
-          {enabled ? <div className="space-y-3">
-            <div><h3 className="text-sm font-semibold">Horários de atendimento</h3><p className="text-xs text-muted-foreground">Cadastre intervalos separados para almoço, compromissos e pausas.</p></div>
-            {periods.map((period,index) => <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-              <label className="min-w-0 text-xs font-medium text-muted-foreground">Início<input type="time" className={field+" mt-1"} value={period.start_time} onChange={(e) => setPeriods((old) => old.map((x,i) => i===index ? {...x,start_time:e.target.value} : x))}/></label>
-              <label className="min-w-0 text-xs font-medium text-muted-foreground">Fim<input type="time" className={field+" mt-1"} value={period.end_time} onChange={(e) => setPeriods((old) => old.map((x,i) => i===index ? {...x,end_time:e.target.value} : x))}/></label>
-              <Button type="button" variant="ghost" size="icon" aria-label="Remover período" onClick={() => setPeriods((old) => old.filter((_,i) => i!==index))}><Trash2 className="h-4 w-4"/></Button>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5"><i className="h-3 w-3 rounded-full bg-primary"/>Selecionado · disponível</span>
+            <span className="inline-flex items-center gap-1.5"><i className="h-3 w-3 rounded-full border border-border"/>Não selecionado · indisponível</span>
+          </div>
+          <div className="space-y-4">
+            {slotGroups.map((group) => <div key={group.label} className="space-y-2">
+              <h3 className="text-sm font-semibold">{group.label}</h3>
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
+                {group.slots.map((slot) => {
+                  const active = periodsToSlots(periods).includes(slot);
+                  return <button key={slot} type="button" aria-pressed={active}
+                    onClick={() => setPeriods((old) => {
+                      const next = new Set(periodsToSlots(old));
+                      if (next.has(slot)) next.delete(slot); else next.add(slot);
+                      return slotsToPeriods(next);
+                    })}
+                    className={`rounded-full border px-2 py-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${active ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-background text-foreground hover:border-primary/60 hover:bg-accent"}`}>
+                    {slot}
+                  </button>;
+                })}
+              </div>
             </div>)}
-            <Button type="button" variant="outline" size="sm" disabled={periods.length>=6} onClick={() => setPeriods((old) => [...old,{start_time:"13:00",end_time:"18:00"}])}><Plus className="mr-1 h-4 w-4"/>Adicionar período</Button>
-          </div> : <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Este profissional não receberá novos agendamentos nesta data. Os agendamentos já existentes serão preservados.</div>}
+          </div>
+          <div className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
+            {periodsToSlots(periods).length > 0
+              ? `${periodsToSlots(periods).length} horários selecionados. Somente esses períodos poderão receber novos agendamentos.`
+              : "Nenhum horário selecionado: este dia ficará totalmente indisponível depois de salvar."}
+            <span className="mt-1 block text-xs">Agendamentos já existentes serão preservados. Se algum ficar fora dos horários escolhidos, o sistema pedirá que você ajuste a seleção antes de salvar.</span>
+          </div>
           {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
           <div className="flex justify-end"><Button onClick={() => save.mutate()} disabled={save.isPending || !selectedBarber}>{save.isPending ? "Salvando..." : <><Save className="mr-2 h-4 w-4"/>Salvar este dia</>}</Button></div>
         </section>

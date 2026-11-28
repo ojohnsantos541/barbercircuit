@@ -77,7 +77,7 @@ export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; da
     .map((row: any) => ({ start_time: String(row.start_time).slice(0,5), end_time: String(row.end_time).slice(0,5) }));
   const periods: {start_time:string;end_time:string}[] = override
     ? (override.is_available ? override.intervals ?? [] : [])
-    : weeklyPeriods.length ? weeklyPeriods : [{start_time:"00:00",end_time:"23:59"}];
+    : weeklyPeriods;
   const availableTimes: string[] = [];
   if (f.barber_id && f.date && duration > 0 && !availability.isError && !dailyAvailability.isError && !dayAppointments.isError) {
     for (let minute = 0; minute + duration + 5 <= 24 * 60; minute += 5) {

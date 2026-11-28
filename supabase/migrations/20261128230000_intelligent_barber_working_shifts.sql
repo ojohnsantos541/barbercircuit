@@ -142,7 +142,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.enforce_barber_time_block_conflicts() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.enforce_appointment_availability() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.enforce_barber_daily_availability() FROM PUBLIC, anon, authenticated;

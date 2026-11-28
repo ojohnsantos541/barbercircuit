@@ -134,7 +134,7 @@ function Availability() {
     setSelectedDate(date);
     const row = dailyMap.get(date);
     setPeriods(row?.is_available ? (row.intervals ?? []).map(p => ({ start_time: p.start_time.slice(0, 5), end_time: p.end_time.slice(0, 5) })) : []);
-    setEditing(!row);
+    setEditing(false);
     setNotice("");
   }
   function updatePeriod(index: number, key: keyof Period, value: string) {

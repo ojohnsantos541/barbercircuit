@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, CalendarClock, Check, Clock3, Copy, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/barber/ui";
+import { validateWorkingPeriods } from "@/lib/working-shifts";
 import {
   createBarberTimeBlock,
   deleteBarberTimeBlock,
@@ -39,7 +40,7 @@ function buildSchedule(hours: any[] = []): DaySchedule {
   for (const row of hours) result[row.day_of_week] = [...(result[row.day_of_week] ?? []), {
     start_time: String(row.start_time).slice(0, 5), end_time: String(row.end_time).slice(0, 5),
   }];
-  for (const day of days) result[day.value].sort((a, b) => a.start_time.localeCompare(b.start_time));
+  for (const day of days) result[day.value] = [...(result[day.value] ?? [])].sort((a, b) => a.start_time.localeCompare(b.start_time));
   return result;
 }
 function addMinutes(time: string, amount: number) {
@@ -58,7 +59,6 @@ function Availability() {
   const [block, setBlock] = useState<BlockForm>(emptyBlock);
   const query = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability() });
   const selectedBarber = barberId || query.data?.barbers[0]?.id || "";
-  const selectedName = query.data?.barbers.find((barber: any) => barber.id === selectedBarber)?.name ?? "Profissional";
 
   useEffect(() => {
     if (!query.data) return;

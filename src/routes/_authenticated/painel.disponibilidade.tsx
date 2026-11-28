@@ -163,7 +163,7 @@ function Availability() {
             const selected = selectedDate === date;
             const dayBlockCount = blocks.filter((item: any) => blockTouchesDate(item, date)).length;
             const color = status === "available" ? "border-emerald-500 bg-emerald-500 text-white hover:bg-emerald-600" : status === "off" ? "border-red-500 bg-red-500 text-white hover:bg-red-600" : "border-amber-400 bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-100";
-            return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day} de ${monthName(month)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)" : ""}`}
+            return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day} de ${monthName(month)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)` : ""}`}
               className={`relative aspect-square min-w-0 rounded-xl border-2 text-sm font-semibold transition ${color} ${selected ? "ring-2 ring-primary ring-offset-2" : "border-transparent"}`}><span>{day}</span>{dayBlockCount > 0 && <span className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-amber-300 ring-1 ring-black/20" aria-hidden="true"/>}</button>;
           })}
         </div>

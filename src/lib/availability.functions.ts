@@ -288,10 +288,73 @@ export const resetBarberDailyAvailability = createServerFn({ method: "POST" })
       .neq("status", "cancelado").lt("starts_at", ends).gt("ends_at", starts).limit(1);
     if (appointmentsError) throw new Error("Não foi possível verificar os agendamentos existentes.");
     if ((appointments ?? []).length > 0) throw new Error("Este dia possui agendamentos. Para preservar seus clientes, não é possível desfazer a configuração enquanto houver atendimentos marcados.");
-    const { data: removed, error } = await db.from("barber_daily_availability").delete()
+    const { data: dailyRow, error: dailyReadError } = await db.from("barber_daily_availability")
+      .select("id,barber_id,barbershop_id,available_date,is_available,intervals,updated_at")
+      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+      .eq("available_date", data.available_date).maybeSingle();
+    if (dailyReadError) throw new Error("Não foi possível localizar a configuração deste dia.");
+    if (!dailyRow) throw new Error("A configuração deste dia não foi encontrada. Atualize o calendário.");
+
+    const { data: overlappingBlocks, error: blocksError } = await db.from("barber_time_blocks")
+      .select("id,barber_id,barbershop_id,starts_at,ends_at,reason")
+      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+      .lt("starts_at", ends).gt("ends_at", starts);
+    if (blocksError) throw new Error("Não foi possível consultar os bloqueios deste dia.");
+
+    const originalBlocks = overlappingBlocks ?? [];
+    const replacements = originalBlocks.flatMap((block: any) => {
+      const segments: Array<{ barber_id: string; barbershop_id: string; starts_at: string; ends_at: string; reason: string | null }> = [];
+      if (new Date(block.starts_at).getTime() < new Date(starts).getTime()) {
+        segments.push({
+          barber_id: block.barber_id, barbershop_id: block.barbershop_id,
+          starts_at: block.starts_at, ends_at: starts, reason: block.reason,
+        });
+      }
+      if (new Date(block.ends_at).getTime() > new Date(ends).getTime()) {
+        segments.push({
+          barber_id: block.barber_id, barbershop_id: block.barbershop_id,
+          starts_at: ends, ends_at: block.ends_at, reason: block.reason,
+        });
+      }
+      return segments;
+    });
+
+    let insertedBlockIds: string[] = [];
+    if (replacements.length) {
+      const { data: inserted, error: insertError } = await db.from("barber_time_blocks")
+        .insert(replacements).select("id");
+      if (insertError) throw new Error("Não foi possível preservar os trechos dos bloqueios fora deste dia.");
+      insertedBlockIds = (inserted ?? []).map((row: { id: string }) => row.id);
+    }
+
+    const originalBlockIds = originalBlocks.map((block: { id: string }) => block.id);
+    if (originalBlockIds.length) {
+      const { error: deleteBlocksError } = await db.from("barber_time_blocks").delete()
+        .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).in("id", originalBlockIds);
+      if (deleteBlocksError) {
+        if (insertedBlockIds.length) {
+          await db.from("barber_time_blocks").delete().eq("barbershop_id", shopId).in("id", insertedBlockIds);
+        }
+        throw new Error("Não foi possível atualizar os bloqueios deste dia. Nenhum bloqueio original foi removido.");
+      }
+    }
+
+    const { data: removed, error: resetError } = await db.from("barber_daily_availability").delete()
       .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
       .eq("available_date", data.available_date).select("id").maybeSingle();
-    if (error) throw new Error("Não foi possível desfazer a configuração deste dia.");
-    if (!removed) throw new Error("A configuração deste dia não foi encontrada. Atualize o calendário.");
-    return { reset: true };
+    if (resetError || !removed) {
+      let rollbackFailed = false;
+      if (originalBlocks.length) {
+        const { error: restoreError } = await db.from("barber_time_blocks").insert(originalBlocks);
+        rollbackFailed = Boolean(restoreError);
+      }
+      if (insertedBlockIds.length) {
+        const { error: cleanupError } = await db.from("barber_time_blocks").delete()
+          .eq("barbershop_id", shopId).in("id", insertedBlockIds);
+        rollbackFailed = rollbackFailed || Boolean(cleanupError);
+      }
+      if (rollbackFailed) throw new Error("Não foi possível concluir a operação e a restauração automática dos bloqueios também falhou. Atualize o calendário e confira os bloqueios.");
+      throw new Error("Não foi possível desfazer a configuração deste dia. Os bloqueios originais foram preservados.");
+    }
+    return { reset: true, removedBlocks: originalBlockIds.length };
   });

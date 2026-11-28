@@ -150,7 +150,7 @@ BEGIN
     WHERE a.barber_id = NEW.barber_id
       AND a.status <> 'cancelado'
       AND (TG_OP = 'INSERT' OR a.id <> NEW.id)
-      AND tstzrange(a.starts_at, a.ends_at, '[)') &&
+      AND tstzrange(a.starts_at, a.ends_at + interval '5 minutes', '[)') &&
           tstzrange(NEW.starts_at, NEW.ends_at, '[)')
   ) THEN
     RAISE EXCEPTION 'Já existe agendamento neste intervalo. Remaneje ou cancele o atendimento antes de bloquear esse horário.'

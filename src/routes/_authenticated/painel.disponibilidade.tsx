@@ -73,8 +73,8 @@ function Availability() {
     const current = schedule[day] ?? [];
     if (current.length >= 6) { setMessage("Você pode cadastrar até 6 períodos por dia."); return; }
     const lastEnd = current[current.length - 1]?.end_time ?? "09:00";
-    const [hour, minute] = lastEnd.split(":").map(Number);
     const start = lastEnd < "23:00" ? lastEnd : "09:00";
+    const [hour, minute] = start.split(":").map(Number);
     const end = `${String(Math.min(23, hour! + 1)).padStart(2,"0")}:${String(minute).padStart(2,"0")}`;
     updateDay(day, [...current, { start_time: start, end_time: end }]);
   }

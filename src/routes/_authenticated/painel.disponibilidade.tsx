@@ -110,9 +110,9 @@ function Availability() {
 
         <section className="panel mb-4 p-3 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
-            <Button variant="outline" size="icon" aria-label="Mês anterior" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth()-1, 1))}><ChevronLeft className="h-4 w-4"/></Button>
+            <Button variant="outline" size="icon" aria-label="Mês anterior" onClick={() => { const next = new Date(month.getFullYear(), month.getMonth()-1, 1); setMonth(next); setSelectedDate(iso(next)); setMessage(""); }}><ChevronLeft className="h-4 w-4"/></Button>
             <h2 className="flex items-center gap-2 text-base font-semibold capitalize"><CalendarDays className="h-5 w-5 text-primary"/>{monthLabel}</h2>
-            <Button variant="outline" size="icon" aria-label="Próximo mês" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth()+1, 1))}><ChevronRight className="h-4 w-4"/></Button>
+            <Button variant="outline" size="icon" aria-label="Próximo mês" onClick={() => { const next = new Date(month.getFullYear(), month.getMonth()+1, 1); setMonth(next); setSelectedDate(iso(next)); setMessage(""); }}><ChevronRight className="h-4 w-4"/></Button>
           </div>
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
             {weekdays.map((day) => <div key={day} className="py-2 text-center text-xs font-semibold text-muted-foreground">{day}</div>)}

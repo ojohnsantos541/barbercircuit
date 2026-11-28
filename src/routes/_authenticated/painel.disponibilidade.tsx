@@ -1,174 +1,162 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Copy, Plus, Save, Trash2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/barber/ui";
-import { getBarberAvailability, saveBarberWeeklyHours, createBarberTimeBlock, deleteBarberTimeBlock } from "@/lib/availability.functions";
+import { getBarberAvailability } from "@/lib/availability.functions";
+import { getDailyBarberAvailability, saveDailyBarberAvailability } from "@/lib/daily-availability.functions";
 
 export const Route = createFileRoute("/_authenticated/painel/disponibilidade")({
-  head: () => ({ meta: [{ title: "Disponibilidade — BarberCircuit" }, { name: "description", content: "Configure os dias e horários de atendimento de cada profissional." }] }),
+  head: () => ({ meta: [{ title: "Minha disponibilidade — BarberCircuit" }, { name: "description", content: "Configure os horários de cada profissional no calendário mensal." }] }),
   component: Availability,
 });
 
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-const field = "w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
-const days = [
-  { value: 1, label: "Segunda-feira", short: "Seg" }, { value: 2, label: "Terça-feira", short: "Ter" },
-  { value: 3, label: "Quarta-feira", short: "Qua" }, { value: 4, label: "Quinta-feira", short: "Qui" },
-  { value: 5, label: "Sexta-feira", short: "Sex" }, { value: 6, label: "Sábado", short: "Sáb" },
-  { value: 0, label: "Domingo", short: "Dom" },
-];
-type Interval = { id?: string; start_time: string; end_time: string };
-type Schedule = Record<number, Interval[]>;
-const emptySchedule = (): Schedule => ({0:[],1:[],2:[],3:[],4:[],5:[],6:[]});
+type Period = { start_time: string; end_time: string };
+type DailyRow = { id: string; available_date: string; is_available: boolean; intervals: Period[] };
+const pad = (n: number) => String(n).padStart(2, "0");
+const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseDate = (s: string) => new Date(Number(s.slice(0,4)), Number(s.slice(5,7))-1, Number(s.slice(8,10)));
+const field = "w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+const weekdays = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
 function Availability() {
   const qc = useQueryClient();
-  const { data, isLoading, error } = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability() });
   const [barberId, setBarberId] = useState("");
-  const [schedule, setSchedule] = useState<Schedule>(emptySchedule);
-  const [copySource, setCopySource] = useState("1");
-  const [copyTargets, setCopyTargets] = useState<number[]>([]);
-  const [blockDate, setBlockDate] = useState(today());
-  const [blockEndDate, setBlockEndDate] = useState(today());
-  const [allDay, setAllDay] = useState(false);
-  const [blockStart, setBlockStart] = useState("12:00");
-  const [blockEnd, setBlockEnd] = useState("13:00");
-  const [reason, setReason] = useState("");
+  const [month, setMonth] = useState(() => { const d = new Date(); d.setDate(1); return d; });
+  const [selectedDate, setSelectedDate] = useState(iso(new Date()));
+  const [enabled, setEnabled] = useState(true);
+  const [periods, setPeriods] = useState<Period[]>([{ start_time: "09:00", end_time: "18:00" }]);
   const [message, setMessage] = useState("");
-  const selected = barberId || data?.barbers[0]?.id || "";
+  const barberQuery = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability() });
+  const selectedBarber = barberId || barberQuery.data?.barbers[0]?.id || "";
+  const from = iso(month);
+  const monthEnd = new Date(month.getFullYear(), month.getMonth()+1, 0);
+  const to = iso(monthEnd);
+  const calendarQuery = useQuery({
+    queryKey: ["daily-barber-availability", selectedBarber, from, to],
+    queryFn: () => getDailyBarberAvailability({ data: { barber_id: selectedBarber, from, to } }),
+    enabled: Boolean(selectedBarber),
+  });
+  const rows = (calendarQuery.data?.daily ?? []) as DailyRow[];
+  const weekly = calendarQuery.data?.weekly ?? [];
+  const blocks = calendarQuery.data?.blocks ?? [];
 
   useEffect(() => {
-    if (!data || !selected) return;
-    const next = emptySchedule();
-    for (const row of data.hours ?? []) if (row.barber_id === selected) {
-      next[row.day_of_week] = [...(next[row.day_of_week] ?? []), { id: row.id, start_time: row.start_time.slice(0,5), end_time: row.end_time.slice(0,5) }];
-    }
-    setSchedule(next);
-  }, [data, selected]);
-
-  const refresh = () => qc.invalidateQueries({ queryKey: ["barber-availability"] });
+    if (!calendarQuery.data) return;
+    const row = (calendarQuery.data.daily as DailyRow[]).find((item) => item.available_date === selectedDate);
+    const weekday = parseDate(selectedDate).getDay();
+    const defaults = calendarQuery.data.weekly.filter((item: any) => item.day_of_week === weekday)
+      .map((item: any) => ({ start_time: String(item.start_time).slice(0,5), end_time: String(item.end_time).slice(0,5) }));
+    setEnabled(row ? row.is_available : true);
+    setPeriods(row ? (row.intervals ?? []) : defaults.length ? defaults : [{ start_time: "09:00", end_time: "18:00" }]);
+  }, [calendarQuery.data, selectedDate]);
+  const refresh = () => qc.invalidateQueries({ queryKey: ["daily-barber-availability", selectedBarber] });
   const save = useMutation({
-    mutationFn: () => saveBarberWeeklyHours({ data: { barber_id: selected, days: days.map(day => ({ day_of_week: day.value, intervals: schedule[day.value] ?? [] })) } }),
-    onSuccess: () => { setMessage("Disponibilidade salva com sucesso."); refresh(); },
-    onError: (e) => { setMessage(e.message || "Não foi possível salvar a disponibilidade."); refresh(); },
+    mutationFn: () => saveDailyBarberAvailability({ data: {
+      barber_id: selectedBarber, date: selectedDate, is_available: enabled,
+      intervals: enabled ? periods : [],
+    } }),
+    onSuccess: async () => { setMessage("Disponibilidade salva para este dia."); await refresh(); },
+    onError: (e) => setMessage(e.message || "Não foi possível salvar."),
   });
-  const block = useMutation({
-    mutationFn: () => createBarberTimeBlock({ data: { barber_id: selected, date: blockDate, end_date: allDay ? blockEndDate : blockDate, all_day: allDay, start_time: blockStart, end_time: blockEnd, reason } }),
-    onSuccess: () => { setMessage("Bloqueio salvo com sucesso."); refresh(); },
-    onError: (e) => setMessage(e.message),
-  });
-  const removeBlock = useMutation({ mutationFn: (id: string) => deleteBarberTimeBlock({ data: { id } }), onSuccess: () => { setMessage("Bloqueio removido."); refresh(); }, onError: (e) => setMessage(e.message) });
-  const blocks = (data?.blocks ?? []).filter((x: any) => x.barber_id === selected);
-  const name = (id: string) => data?.barbers.find((b: any) => b.id === id)?.name ?? "Barbeiro";
-  const totalShifts = useMemo(() => Object.values(schedule).reduce((sum, value) => sum + value.length, 0), [schedule]);
 
-  function updateDay(day: number, intervals: Interval[]) { setSchedule(current => ({ ...current, [day]: intervals })); setMessage(""); }
-  function toggleDay(day: number, enabled: boolean) { updateDay(day, enabled ? [{ start_time: "09:00", end_time: "18:00" }] : []); }
-  function updateInterval(day: number, index: number, key: "start_time" | "end_time", value: string) {
-    updateDay(day, (schedule[day] ?? []).map((item, i) => i === index ? { ...item, [key]: value } : item));
+  function chooseDate(date: string) {
+    setSelectedDate(date);
+    const row = rows.find((x) => x.available_date === date);
+    const weekday = parseDate(date).getDay();
+    const defaults = weekly.filter((x: any) => x.day_of_week === weekday)
+      .map((x: any) => ({ start_time: String(x.start_time).slice(0,5), end_time: String(x.end_time).slice(0,5) }));
+    setEnabled(row ? row.is_available : true);
+    setPeriods(row ? (row.intervals ?? []) : defaults.length ? defaults : [{ start_time: "09:00", end_time: "18:00" }]);
+    setMessage("");
   }
-  function addInterval(day: number) {
-    const current = schedule[day] ?? [];
-    if (current.length >= 6) { setMessage("Você pode cadastrar até 6 períodos por dia."); return; }
-    const lastEnd = current[current.length - 1]?.end_time ?? "09:00";
-    const start = lastEnd < "23:00" ? lastEnd : "09:00";
-    const [hour, minute] = start.split(":").map(Number);
-    const end = `${String(Math.min(23, hour! + 1)).padStart(2,"0")}:${String(minute).padStart(2,"0")}`;
-    updateDay(day, [...current, { start_time: start, end_time: end }]);
-  }
-  function copySchedule() {
-    if (!copyTargets.length) { setMessage("Selecione pelo menos um dia para receber os horários."); return; }
-    const source = schedule[Number(copySource)] ?? [];
-    setSchedule(current => {
-      const next = { ...current };
-      for (const target of copyTargets) next[target] = source.map(({ start_time, end_time }) => ({ start_time, end_time }));
-      return next;
-    });
-    setMessage("Horários copiados. Clique em Salvar disponibilidade para confirmar.");
-  }
+
+  const cells = useMemo(() => {
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const offset = (first.getDay()+6)%7;
+    const count = new Date(month.getFullYear(), month.getMonth()+1, 0).getDate();
+    return [
+      ...Array.from({length: offset}, (_,i) => ({ date: "", key: "empty-"+i })),
+      ...Array.from({length: count}, (_,i) => {
+        const d = new Date(month.getFullYear(), month.getMonth(), i+1);
+        return { date: iso(d), key: iso(d) };
+      }),
+    ];
+  }, [month]);
+  const monthLabel = month.toLocaleDateString("pt-BR", {month:"long", year:"numeric"});
+  const selectedLabel = parseDate(selectedDate).toLocaleDateString("pt-BR", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  const name = barberQuery.data?.barbers.find((b:any) => b.id === selectedBarber)?.name ?? "Profissional";
 
   return <>
-    <PageHeader demo={false} title="Minha disponibilidade" subtitle="Defina quando cada profissional pode receber agendamentos." />
-    {isLoading && <div className="panel p-6 text-muted-foreground">Carregando disponibilidade...</div>}
-    {error && <div role="alert" className="panel p-5 text-destructive">{error.message}</div>}
-    {!isLoading && data && <>
-      {!data.barbers.length ? <div className="panel p-8 text-center text-muted-foreground">Cadastre um profissional antes de configurar a disponibilidade.</div> : <>
-        <div className="panel mb-5 space-y-3 p-4 sm:p-5">
-          <label className="block text-sm font-medium">Profissional</label>
-          <select className={field} value={selected} onChange={e => { setBarberId(e.target.value); setMessage(""); }} aria-label="Selecionar profissional">
-            {data.barbers.map((b: any) => <option key={b.id} value={b.id}>{b.name}{b.active ? "" : " (inativo)"}</option>)}
-          </select>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="rounded-full bg-secondary px-2.5 py-1">Configuração individual</span><span>{totalShifts} períodos configurados na semana</span>
+    <PageHeader demo={false} title="Minha disponibilidade" subtitle="Toque em um dia para configurar quando o profissional atende." />
+    {(barberQuery.isLoading || calendarQuery.isLoading) && <div className="panel p-5 text-sm text-muted-foreground">Carregando calendário...</div>}
+    {(barberQuery.error || calendarQuery.error) && <div role="alert" className="panel p-5 text-sm text-destructive">Não foi possível carregar a disponibilidade. Atualize a página e tente novamente.</div>}
+    {!barberQuery.isLoading && barberQuery.data && (barberQuery.data.barbers.length === 0
+      ? <div className="panel p-8 text-center text-muted-foreground">Cadastre um profissional antes de configurar a disponibilidade.</div>
+      : <>
+        <section className="panel mb-4 space-y-3 p-4 sm:p-5">
+          <label className="block text-sm font-medium">Profissional
+            <select className={field+" mt-1"} value={selectedBarber} onChange={(e) => { setBarberId(e.target.value); setMessage(""); }} aria-label="Selecionar profissional">
+              {barberQuery.data.barbers.map((b:any) => <option key={b.id} value={b.id}>{b.name}{b.active ? "" : " (inativo)"}</option>)}
+            </select>
+          </label>
+          <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-emerald-500"/>Atendimento ativo</span>
+            <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-muted-foreground/40"/>Não atende</span>
+            <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-amber-500"/>Personalizado</span>
           </div>
-        </div>
-
-        <section className="panel mb-5 space-y-4 p-4 sm:p-5">
-          <div><h2 className="font-display text-xl">Copiar horários</h2><p className="mt-1 text-sm text-muted-foreground">Aplique a mesma jornada em outros dias da semana.</p></div>
-          <div className="grid gap-3 md:grid-cols-[1fr_2fr]">
-            <label className="block text-sm font-medium">Copiar de
-              <select className={field+" mt-1"} value={copySource} onChange={e=>setCopySource(e.target.value)}>{days.map(day=><option key={day.value} value={day.value}>{day.label}</option>)}</select>
-            </label>
-            <div className="space-y-2"><span className="block text-sm font-medium">Aplicar em</span><div className="flex flex-wrap gap-2">
-              {days.map(day=><label key={day.value} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-                <input type="checkbox" className="accent-primary" checked={copyTargets.includes(day.value)} onChange={e=>setCopyTargets(current=>e.target.checked?[...current,day.value]:current.filter(v=>v!==day.value))}/>{day.short}
-              </label>)}
-            </div></div>
-          </div>
-          <Button type="button" variant="outline" onClick={copySchedule}><Copy className="mr-2 h-4 w-4"/>Copiar horários</Button>
         </section>
 
-        <section className="space-y-3">
-          <div><h2 className="font-display text-xl">Horários da semana</h2><p className="text-sm text-muted-foreground">Ative os dias e adicione um ou mais períodos de atendimento.</p></div>
-          <div className="grid gap-3 lg:grid-cols-2">
-            {days.map(day => {
-              const intervals = schedule[day.value] ?? [];
-              const enabled = intervals.length > 0;
-              return <article key={day.value} className="panel space-y-4 p-4 sm:p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div><h3 className="font-semibold">{day.label}</h3><p className="text-xs text-muted-foreground">{enabled ? intervals.length+" período(s) de atendimento" : "Dia de folga"}</p></div>
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" className="h-4 w-4 accent-primary" checked={enabled} onChange={e=>toggleDay(day.value,e.target.checked)}/>{enabled?"Ativo":"Folga"}</label>
-                </div>
-                {enabled ? <div className="space-y-3">
-                  {intervals.map((interval,index)=><div key={interval.id ?? day.value+"-"+index} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-                    <label className="min-w-0 text-xs font-medium text-muted-foreground">Início<input className={field+" mt-1"} type="time" value={interval.start_time} onChange={e=>updateInterval(day.value,index,"start_time",e.target.value)} aria-label={day.label+" início do período "+(index+1)}/></label>
-                    <label className="min-w-0 text-xs font-medium text-muted-foreground">Fim<input className={field+" mt-1"} type="time" value={interval.end_time} onChange={e=>updateInterval(day.value,index,"end_time",e.target.value)} aria-label={day.label+" fim do período "+(index+1)}/></label>
-                    <Button type="button" size="icon" variant="ghost" aria-label={"Remover período "+(index+1)+" de "+day.label} onClick={()=>updateDay(day.value,intervals.filter((_,i)=>i!==index))}><Trash2 className="h-4 w-4"/></Button>
-                  </div>)}
-                  <Button type="button" size="sm" variant="outline" onClick={()=>addInterval(day.value)} disabled={intervals.length>=6}><Plus className="mr-1 h-4 w-4"/>Adicionar período</Button>
-                </div> : <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Este profissional não atende neste dia.</div>}
-              </article>;
+        <section className="panel mb-4 p-3 sm:p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <Button variant="outline" size="icon" aria-label="Mês anterior" onClick={() => { const next = new Date(month.getFullYear(), month.getMonth()-1, 1); setMonth(next); setSelectedDate(iso(next)); setMessage(""); }}><ChevronLeft className="h-4 w-4"/></Button>
+            <h2 className="flex items-center gap-2 text-base font-semibold capitalize"><CalendarDays className="h-5 w-5 text-primary"/>{monthLabel}</h2>
+            <Button variant="outline" size="icon" aria-label="Próximo mês" onClick={() => { const next = new Date(month.getFullYear(), month.getMonth()+1, 1); setMonth(next); setSelectedDate(iso(next)); setMessage(""); }}><ChevronRight className="h-4 w-4"/></Button>
+          </div>
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+            {weekdays.map((day) => <div key={day} className="py-2 text-center text-xs font-semibold text-muted-foreground">{day}</div>)}
+            {cells.map((cell) => {
+              if (!cell.date) return <div key={cell.key}/>;
+              const row = rows.find((x) => x.available_date === cell.date);
+              const weekday = parseDate(cell.date).getDay();
+              const active = row ? row.is_available : weekly.length ? weekly.some((x: any) => x.day_of_week === weekday) : true;
+              const custom = Boolean(row);
+              const chosen = selectedDate === cell.date;
+              return <button key={cell.key} type="button" onClick={() => chooseDate(cell.date)}
+                className={`relative flex min-h-12 flex-col items-center justify-center rounded-xl border p-1 text-sm transition sm:min-h-16 ${chosen ? "border-primary bg-primary/10 ring-2 ring-primary/20" : "border-border hover:bg-accent"}`}
+                aria-pressed={chosen} aria-label={`${cell.date} ${active ? "com atendimento" : "sem atendimento"}`}>
+                <span className="font-medium">{parseDate(cell.date).getDate()}</span>
+                <span className={`mt-1 h-2 w-2 rounded-full ${active ? custom ? "bg-amber-500" : "bg-emerald-500" : "bg-muted-foreground/40"}`}/>
+              </button>;
             })}
           </div>
+          <p className="mt-3 text-xs text-muted-foreground">Dias sem configuração seguem os horários semanais existentes; se não houver expediente semanal cadastrado, permanecem livres como na agenda atual.</p>
         </section>
 
-        <div className="sticky bottom-3 z-10 mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-background/95 p-3 shadow-lg backdrop-blur">
-          <div className="min-w-0 text-sm text-muted-foreground" role="status">{message || "Ajuste os horários e salve suas alterações."}</div>
-          <Button onClick={()=>save.mutate()} disabled={save.isPending||!selected}>{save.isPending?"Salvando...":<><Save className="mr-2 h-4 w-4"/>Salvar disponibilidade</>}</Button>
-        </div>
-
-        <section className="panel mt-8 space-y-4 p-4 sm:p-5">
-          <div className="flex items-center gap-2"><CalendarClock className="h-5 w-5 text-primary"/><h2 className="font-display text-xl">Bloqueios da agenda</h2></div>
-          <p className="text-sm text-muted-foreground">Os bloqueios continuam funcionando e prevalecem sobre os horários semanais.</p>
-          <div className="grid gap-5 xl:grid-cols-2">
-            <div className="space-y-3">
-              <label className="block text-sm">Data inicial<input className={field+" mt-1"} type="date" min={today()} value={blockDate} onChange={e=>{setBlockDate(e.target.value);if(e.target.value>blockEndDate)setBlockEndDate(e.target.value);}}/></label>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allDay} onChange={e=>setAllDay(e.target.checked)}/>Bloquear o dia inteiro</label>
-              {allDay ? <label className="block text-sm">Último dia do bloqueio<input className={field+" mt-1"} type="date" min={blockDate} value={blockEndDate} onChange={e=>setBlockEndDate(e.target.value)}/></label> :
-                <div className="grid grid-cols-2 gap-3"><label className="text-sm">Início<input className={field+" mt-1"} type="time" value={blockStart} onChange={e=>setBlockStart(e.target.value)}/></label><label className="text-sm">Fim<input className={field+" mt-1"} type="time" value={blockEnd} onChange={e=>setBlockEnd(e.target.value)}/></label></div>}
-              <label className="block text-sm">Motivo (opcional)<input className={field+" mt-1"} maxLength={160} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Ex.: Compromisso, folga ou férias"/></label>
-              <Button onClick={()=>block.mutate()} disabled={!selected||block.isPending||!blockDate||(allDay&&blockEndDate<blockDate)}><Plus className="mr-2 h-4 w-4"/>{block.isPending?"Salvando...":"Adicionar bloqueio"}</Button>
-            </div>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Bloqueios de {name(selected)}</h3><span className="rounded-full bg-secondary px-2 py-1 text-xs">{blocks.length}</span></div>
-              {!blocks.length&&<p className="text-sm text-muted-foreground">Nenhum bloqueio futuro cadastrado.</p>}
-              {blocks.map((b:any)=><div key={b.id} className="flex items-center justify-between gap-3 rounded-xl bg-secondary p-3 text-sm"><span className="min-w-0"><strong>{new Date(b.starts_at).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})}</strong> · {new Date(b.starts_at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"})}–{new Date(b.ends_at).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})!==new Date(b.starts_at).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})?new Date(b.ends_at).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})+" · ":""}{new Date(b.ends_at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"})}<span className="block truncate text-muted-foreground">{b.reason||"Indisponível"}</span></span><Button size="icon" variant="ghost" aria-label="Remover bloqueio" onClick={()=>removeBlock.mutate(b.id)} disabled={removeBlock.isPending}><Trash2 className="h-4 w-4"/></Button></div>)}
-            </div>
+        <section className="panel space-y-4 p-4 sm:p-5">
+          <div>
+            <h2 className="font-display text-xl capitalize">{selectedLabel}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Configuração individual de {name}.</p>
           </div>
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3">
+            <span><strong className="block text-sm">Atender neste dia</strong><span className="text-xs text-muted-foreground">Desative para bloquear o dia inteiro.</span></span>
+            <input type="checkbox" className="h-5 w-5 accent-primary" checked={enabled} onChange={(e) => { setEnabled(e.target.checked); setMessage(""); }}/>
+          </label>
+          {enabled ? <div className="space-y-3">
+            <div><h3 className="text-sm font-semibold">Horários de atendimento</h3><p className="text-xs text-muted-foreground">Cadastre intervalos separados para almoço, compromissos e pausas.</p></div>
+            {periods.map((period,index) => <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+              <label className="min-w-0 text-xs font-medium text-muted-foreground">Início<input type="time" className={field+" mt-1"} value={period.start_time} onChange={(e) => setPeriods((old) => old.map((x,i) => i===index ? {...x,start_time:e.target.value} : x))}/></label>
+              <label className="min-w-0 text-xs font-medium text-muted-foreground">Fim<input type="time" className={field+" mt-1"} value={period.end_time} onChange={(e) => setPeriods((old) => old.map((x,i) => i===index ? {...x,end_time:e.target.value} : x))}/></label>
+              <Button type="button" variant="ghost" size="icon" aria-label="Remover período" onClick={() => setPeriods((old) => old.filter((_,i) => i!==index))}><Trash2 className="h-4 w-4"/></Button>
+            </div>)}
+            <Button type="button" variant="outline" size="sm" disabled={periods.length>=6} onClick={() => setPeriods((old) => [...old,{start_time:"13:00",end_time:"18:00"}])}><Plus className="mr-1 h-4 w-4"/>Adicionar período</Button>
+          </div> : <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Este profissional não receberá novos agendamentos nesta data. Os agendamentos já existentes serão preservados.</div>}
+          {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+          <div className="flex justify-end"><Button onClick={() => save.mutate()} disabled={save.isPending || !selectedBarber}>{save.isPending ? "Salvando..." : <><Save className="mr-2 h-4 w-4"/>Salvar este dia</>}</Button></div>
         </section>
-      </>}
-    </>}
+
+        {blocks.length>0 && <section className="panel mt-4 p-4 sm:p-5"><h3 className="font-semibold">Bloqueios existentes</h3><div className="mt-3 space-y-2">{blocks.map((b:any)=><div key={b.id} className="rounded-lg bg-secondary p-3 text-sm">{new Date(b.starts_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} – {new Date(b.ends_at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"})}{b.reason ? " · "+b.reason : ""}</div>)}</div></section>}
+      </>)}
   </>;
 }

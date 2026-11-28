@@ -12,6 +12,7 @@ import { catalogQuery } from "@/lib/catalog-query";
 import { customersQuery } from "@/lib/customers-query";
 import { createAppointment, deleteAppointment, getAppointments, setAppointmentStatus } from "@/lib/appointments.functions";
 import { getBarberAvailability } from "@/lib/availability.functions";
+import { getDailyBarberAvailability } from "@/lib/daily-availability.functions";
 import { STATUSES } from "@/lib/appointment-schema";
 import { spInstant, spParts } from "@/lib/sp-time";
 import { brl } from "@/lib/format";
@@ -57,19 +58,34 @@ export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; da
     },
     enabled: open && Boolean(f.barber_id && f.date),
   });
+  const dailyAvailability = useQuery({
+    queryKey: ["daily-availability-check", f.barber_id, f.date],
+    queryFn: () => getDailyBarberAvailability({ data: { barber_id: f.barber_id, from: f.date, to: f.date } }),
+    enabled: open && Boolean(f.barber_id && f.date),
+  });
   const refresh = useRefresh(); const create = useServerFn(createAppointment);
   const m = useMutation({ mutationFn: create, onSuccess: async () => { await refresh(); toast.success("Agendamento criado."); setOpen(false); }, onError: (e) => toast.error(msg(e)) });
   const duration = Number(selectedService?.duration_minutes ?? 0);
   const overlaps = (a: string, b: string, c: string, d: string) => new Date(a).getTime() < new Date(d).getTime() && new Date(c).getTime() < new Date(b).getTime();
   const appointments = ((dayAppointments.data ?? []) as { barber_id: string | null; status: string; starts_at: string; ends_at: string | null }[]).filter((a) => a.barber_id === f.barber_id && a.status !== "cancelado");
-  const blocks = ((availability.data?.blocks ?? []) as { barber_id: string; starts_at: string; ends_at: string }[]).filter((b) => b.barber_id === f.barber_id);
+  const blocks = ((dailyAvailability.data?.blocks ?? availability.data?.blocks ?? []) as { barber_id?: string; starts_at: string; ends_at: string }[]).filter((b) => !b.barber_id || b.barber_id === f.barber_id);
+  const override = (dailyAvailability.data?.daily ?? []).find((row: any) => row.available_date === f.date);
+  const weekday = new Date(f.date + "T12:00:00").getDay();
+  const weeklyPeriods = (dailyAvailability.data?.weekly ?? [])
+    .filter((row: any) => row.day_of_week === weekday)
+    .map((row: any) => ({ start_time: String(row.start_time).slice(0,5), end_time: String(row.end_time).slice(0,5) }));
+  const periods: {start_time:string;end_time:string}[] = override
+    ? (override.is_available ? override.intervals ?? [] : [])
+    : weeklyPeriods.length ? weeklyPeriods : [{start_time:"00:00",end_time:"23:59"}];
   const availableTimes: string[] = [];
-  if (f.barber_id && f.date && duration > 0 && !availability.isError && !dayAppointments.isError) {
+  if (f.barber_id && f.date && duration > 0 && !availability.isError && !dailyAvailability.isError && !dayAppointments.isError) {
     for (let minute = 0; minute + duration <= 24 * 60; minute += 15) {
       const time = String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
       const starts = spInstant(f.date, time);
       const ends = new Date(new Date(starts).getTime() + duration * 60000).toISOString();
-      if (new Date(starts).getTime() <= Date.now()) continue;
+      const fits = periods.some((period) => time >= period.start_time &&
+        minute + duration <= Number(period.end_time.slice(0,2))*60 + Number(period.end_time.slice(3,5)));
+      if (!fits || new Date(starts).getTime() <= Date.now()) continue;
       if (appointments.some((a) => overlaps(starts, ends, a.starts_at, a.ends_at ?? a.starts_at))) continue;
       if (blocks.some((b) => overlaps(starts, ends, b.starts_at, b.ends_at))) continue;
       availableTimes.push(time);
@@ -98,16 +114,16 @@ export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; da
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5"><Label>Data</Label><Input type="date" min={spParts(new Date().toISOString()).date} value={f.date} onChange={set("date")} /></div>
-          <div className="space-y-1.5"><Label>Horário</Label><select className={sel} value={f.time} onChange={set("time")} disabled={!f.barber_id || !f.service_id || availability.isLoading || dayAppointments.isLoading || availability.isError || dayAppointments.isError || availableTimes.length === 0}>
-            <option value="">{!f.barber_id || !f.service_id ? "Selecione serviço e barbeiro" : availability.isLoading || dayAppointments.isLoading ? "Carregando horários..." : availableTimes.length ? "Selecione um horário" : "Sem horários disponíveis"}</option>
+          <div className="space-y-1.5"><Label>Horário</Label><select className={sel} value={f.time} onChange={set("time")} disabled={!f.barber_id || !f.service_id || availability.isLoading || dailyAvailability.isLoading || dayAppointments.isLoading || availability.isError || dailyAvailability.isError || dayAppointments.isError || availableTimes.length === 0}>
+            <option value="">{!f.barber_id || !f.service_id ? "Selecione serviço e barbeiro" : availability.isLoading || dailyAvailability.isLoading || dayAppointments.isLoading ? "Carregando horários..." : availableTimes.length ? "Selecione um horário" : "Sem horários disponíveis"}</option>
             {availableTimes.map((time) => <option key={time} value={time}>{time}</option>)}
           </select></div>
         </div>
         {f.barber_id && f.date && selectedService && !availability.isLoading && !dayAppointments.isLoading && availableTimes.length === 0 && <p className="rounded-lg bg-secondary p-3 text-sm text-muted-foreground">Não há horários livres para este serviço nesta data. Horários ocupados ou bloqueados foram ocultados.</p>}
-        {availability.isError && <p role="alert" className="text-sm text-destructive">Não foi possível carregar a disponibilidade. Tente novamente.</p>}
+        {(availability.isError || dailyAvailability.isError) && <p role="alert" className="text-sm text-destructive">Não foi possível carregar a disponibilidade. Tente novamente.</p>}
         {dayAppointments.isError && <p role="alert" className="text-sm text-destructive">Não foi possível verificar os horários ocupados. Tente novamente.</p>}
         <div className="space-y-1.5"><Label>Observações</Label><Textarea value={f.notes} onChange={set("notes")} /></div>
-        <DialogFooter><Button type="submit" disabled={m.isPending || availability.isLoading || dayAppointments.isLoading || availability.isError || dayAppointments.isError || !availableTimes.includes(f.time)}>{m.isPending && <Loader2 className="animate-spin" />}Agendar</Button></DialogFooter>
+        <DialogFooter><Button type="submit" disabled={m.isPending || availability.isLoading || dailyAvailability.isLoading || dayAppointments.isLoading || availability.isError || dailyAvailability.isError || dayAppointments.isError || !availableTimes.includes(f.time)}>{m.isPending && <Loader2 className="animate-spin" />}Agendar</Button></DialogFooter>
       </form></DialogContent>
     </Dialog>
   );

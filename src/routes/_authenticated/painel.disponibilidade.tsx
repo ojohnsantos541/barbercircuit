@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2 } from "lucide-react";
+import { Ban, CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/barber/ui";
 import { validateWorkingPeriods } from "@/lib/working-shifts";
@@ -203,19 +203,25 @@ function Availability() {
         <label className="flex min-h-11 items-center gap-3 rounded-xl border px-3 text-sm"><input type="checkbox" checked={block.all_day} onChange={event => updateBlock({ all_day: event.target.checked, end_date: block.date })} className="h-4 w-4"/>Dia inteiro / vários dias</label>
         <label className="block space-y-1.5 text-xs text-muted-foreground">Motivo (opcional)<input className={field} maxLength={160} placeholder="Ex.: compromisso, reunião..." value={block.reason} onChange={event => updateBlock({ reason: event.target.value })}/></label>
         <Button className="w-full sm:w-auto" onClick={() => { setNotice(""); checkBlockConflicts.mutate(); }} disabled={checkBlockConflicts.isPending || addBlock.isPending || !selectedBarber || !block.date || (block.all_day ? block.end_date < block.date : block.start_time >= block.end_time)}><Plus className="mr-2 h-4 w-4"/>{checkBlockConflicts.isPending ? "Verificando agendamentos..." : addBlock.isPending ? "Salvando..." : "Adicionar bloqueio"}</Button>
-        {blockConflicts.length > 0 && <div role="alert" aria-live="assertive" className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
-          <div><p className="font-semibold text-amber-900 dark:text-amber-200">Não é possível criar este bloqueio</p><p className="mt-1 text-sm text-muted-foreground">Já existem {blockConflicts.length} agendamento(s) marcados neste período. Para evitar conflitos com seus clientes, resolva os atendimentos abaixo antes de bloquear esse horário.</p></div>
-          <ul className="space-y-2">
-            {blockConflicts.map(appointment => <li key={appointment.id} className="rounded-lg border border-amber-500/20 bg-background/80 p-3 text-sm">
-              <p className="font-medium">{appointment.customer_name}</p>
-              <p className="text-muted-foreground">{appointment.service_name}</p>
-              <p className="mt-1 tabular-nums">{new Date(appointment.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })} – {new Date(appointment.ends_at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}</p>
-            </li>)}
-          </ul>
-          <div className="flex flex-wrap gap-2">
-            <a href="/painel/agendamentos" className="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">Abrir agenda</a>
-            <Button type="button" variant="outline" onClick={() => setBlockConflicts([])}>Entendi, voltar ao bloqueio</Button>
-          </div>
+        {blockConflicts.length > 0 && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" role="presentation">
+          <section role="alertdialog" aria-modal="true" aria-labelledby="block-conflict-title" aria-describedby="block-conflict-description" className="w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-2xl border border-amber-500/40 bg-background p-5 shadow-2xl">
+            <div className="mb-4 flex items-start gap-3">
+              <div className="min-w-0 flex-1"><h2 id="block-conflict-title" className="text-lg font-semibold text-amber-900 dark:text-amber-200">Não é possível criar este bloqueio</h2>
+                <p id="block-conflict-description" className="mt-2 text-sm text-muted-foreground">Já existem {blockConflicts.length} agendamento(s) marcados neste período. Para evitar conflitos com seus clientes, resolva os atendimentos abaixo antes de bloquear esse horário.</p></div>
+              <Button type="button" size="icon" variant="ghost" aria-label="Fechar aviso" onClick={() => setBlockConflicts([])}><X className="h-5 w-5"/></Button>
+            </div>
+            <ul className="mb-4 space-y-2">
+              {blockConflicts.map(appointment => <li key={appointment.id} className="rounded-lg border border-amber-500/20 bg-muted/40 p-3 text-sm">
+                <p className="font-medium">{appointment.customer_name}</p>
+                <p className="text-muted-foreground">{appointment.service_name}</p>
+                <p className="mt-1 tabular-nums">{new Date(appointment.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })} – {new Date(appointment.ends_at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}</p>
+              </li>)}
+            </ul>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={() => setBlockConflicts([])}>Fechar</Button>
+              <a href="/painel/agendamentos" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">Abrir agenda</a>
+            </div>
+          </section>
         </div>}
         <div className="space-y-2"><h3 className="text-sm font-semibold">Bloqueios cadastrados</h3>
           {blocks.length === 0 ? <p className="rounded-xl bg-muted/40 p-3 text-sm text-muted-foreground">Nenhum bloqueio futuro cadastrado.</p> : blocks.map((item: any) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border p-3"><div className="min-w-0"><p className="text-sm font-medium">{new Date(item.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} – {new Date(item.ends_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p><p className="text-xs text-muted-foreground">{item.reason || "Bloqueio sem descrição"}</p></div><Button type="button" size="icon" variant="ghost" aria-label="Remover bloqueio" disabled={removeBlock.isPending} onClick={() => removeBlock.mutate(item.id)}><Trash2 className="h-4 w-4 text-destructive"/></Button></div>)}

@@ -76,12 +76,13 @@ function PublicBarbershop() {
       const shop = shopRows?.[0] ?? null;
       if (!shop) return null;
 
-      const [services, barbers] = await Promise.all([
+      const [services, barbers, hours] = await Promise.all([
         supabase.from("services").select("id,name,description,price,duration_minutes").eq("barbershop_id", shop.id).eq("active", true).order("name"),
         supabase.from("barbers").select("id,name,specialty").eq("barbershop_id", shop.id).eq("active", true).order("name"),
+        supabase.rpc("get_public_barbershop_hours_by_slug", { _slug: slug }),
       ]);
-      if (services.error || barbers.error) throw new Error("Não foi possível carregar os dados públicos desta barbearia.");
-      return { shop, services: services.data ?? [], barbers: barbers.data ?? [] };
+      if (services.error || barbers.error || hours.error) throw new Error("Não foi possível carregar os dados públicos desta barbearia.");
+      return { shop, services: services.data ?? [], barbers: barbers.data ?? [], hours: hours.data ?? [] };
     },
   });
 
@@ -134,7 +135,8 @@ function PublicBarbershop() {
   if (error) return <main className="grid min-h-screen place-items-center p-6"><div role="alert" className="panel max-w-lg p-8 text-center text-destructive">{error instanceof Error ? error.message : "Não foi possível carregar esta página."}</div></main>;
   if (!data) return <main className="grid min-h-screen place-items-center p-6"><div className="panel max-w-lg p-8 text-center"><h1 className="text-2xl font-semibold">Barbearia não encontrada</h1><p className="mt-2 text-sm text-muted-foreground">Confira se o link está correto.</p></div></main>;
 
-  const { shop, services, barbers } = data;
+  const { shop, services, barbers, hours } = data;
+  const weekdays = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
   const selectedService = services.find((service) => service.id === serviceId);
   const selectedBarber = barbers.find((barber) => barber.id === barberId);
 
@@ -152,6 +154,30 @@ function PublicBarbershop() {
       </header>
 
       <main className="mx-auto max-w-4xl space-y-10 px-5 py-8">
+        <section className="panel p-5 md:p-6">
+          <div className="mb-4 flex items-center gap-2">
+            <Clock3 className="h-5 w-5 text-primary" />
+            <h2 className="text-xl font-semibold">Horário de funcionamento</h2>
+          </div>
+          {hours.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Horários de funcionamento ainda não informados.</p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {hours.map((day) => (
+                <div key={day.day_of_week} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2 text-sm">
+                  <span className="font-medium">{weekdays[day.day_of_week]}</span>
+                  {day.is_closed ? <span className="text-muted-foreground">Fechado</span> : (
+                    <span className="text-right text-muted-foreground">
+                      {day.open_time?.slice(0, 5)} às {day.close_time?.slice(0, 5)}
+                      {day.break_start && day.break_end ? " · Intervalo " + day.break_start.slice(0, 5) + "–" + day.break_end.slice(0, 5) : ""}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
         <section className="panel p-5 md:p-7">
           <div className="mb-6">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Reserve seu horário</p>

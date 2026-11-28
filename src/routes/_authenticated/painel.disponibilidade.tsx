@@ -19,7 +19,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getD
 const parseDate = (s: string) => new Date(Number(s.slice(0,4)), Number(s.slice(5,7))-1, Number(s.slice(8,10)));
 const field = "w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 const weekdays = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-const timeSlots = Array.from({ length: 48 }, (_, index) => {
+const timeSlots = Array.from({ length: 47 }, (_, index) => {
   const minute = index * 30;
   return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
 });
@@ -27,7 +27,7 @@ const slotGroups = [
   { label: "Madrugada", slots: timeSlots.slice(0, 12) },
   { label: "Manhã", slots: timeSlots.slice(12, 24) },
   { label: "Tarde", slots: timeSlots.slice(24, 36) },
-  { label: "Noite", slots: timeSlots.slice(36, 48) },
+  { label: "Noite", slots: timeSlots.slice(36, 47) },
 ];
 function periodsToSlots(periods: Period[]) {
   return timeSlots.filter((slot) => {
@@ -83,9 +83,6 @@ function Availability() {
   useEffect(() => {
     if (!calendarQuery.data) return;
     const row = (calendarQuery.data.daily as DailyRow[]).find((item) => item.available_date === selectedDate);
-    const weekday = parseDate(selectedDate).getDay();
-    const defaults = calendarQuery.data.weekly.filter((item: any) => item.day_of_week === weekday)
-      .map((item: any) => ({ start_time: String(item.start_time).slice(0,5), end_time: String(item.end_time).slice(0,5) }));
     setPeriods(row ? (row.intervals ?? []) : []);
   }, [calendarQuery.data, selectedDate]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["daily-barber-availability", selectedBarber] });
@@ -101,9 +98,6 @@ function Availability() {
   function chooseDate(date: string) {
     setSelectedDate(date);
     const row = rows.find((x) => x.available_date === date);
-    const weekday = parseDate(date).getDay();
-    const defaults = weekly.filter((x: any) => x.day_of_week === weekday)
-      .map((x: any) => ({ start_time: String(x.start_time).slice(0,5), end_time: String(x.end_time).slice(0,5) }));
     setPeriods(row ? (row.intervals ?? []) : []);
     setMessage("");
   }

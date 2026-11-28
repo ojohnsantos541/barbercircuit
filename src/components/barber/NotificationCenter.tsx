@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Bell, BellRing, Check, Smartphone, Trash2 } from "lucide-react";
+import { Bell, BellRing, Check, Smartphone, Trash2, Volume2, VolumeX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,61 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
   const [items, setItems] = useState<Notice[]>([]);
   const [open, setOpen] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>("default");
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundEnabledRef = useRef(true);
+  const audioContextRef = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("barbercircuit-notification-sound");
+    if (saved !== null) {
+      const enabled = saved !== "false";
+      setSoundEnabled(enabled);
+      soundEnabledRef.current = enabled;
+    }
+  }, []);
+
+  function playBellSound() {
+    const context = audioContextRef.current;
+    if (!context || context.state !== "running") return;
+    const now = context.currentTime;
+    for (const [frequency, offset] of [[880, 0], [1174, 0.12]] as const) {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, now + offset);
+      gain.gain.setValueAtTime(0.0001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + offset + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.48);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(now + offset);
+      oscillator.stop(now + offset + 0.5);
+    }
+  }
+
+  async function toggleSound() {
+    if (soundEnabled && audioContextRef.current?.state === "running") {
+      setSoundEnabled(false);
+      soundEnabledRef.current = false;
+      window.localStorage.setItem("barbercircuit-notification-sound", "false");
+      return;
+    }
+    const AudioContextConstructor = window.AudioContext;
+    if (!AudioContextConstructor) {
+      toast.error("Este navegador não oferece suporte ao som de notificações.");
+      return;
+    }
+    try {
+      if (!audioContextRef.current) audioContextRef.current = new AudioContextConstructor();
+      await audioContextRef.current.resume();
+      setSoundEnabled(true);
+      soundEnabledRef.current = true;
+      window.localStorage.setItem("barbercircuit-notification-sound", "true");
+      playBellSound();
+    } catch {
+      toast.error("Não foi possível ativar o som neste dispositivo.");
+    }
+  }
   const unreadCount = items.filter((item) => !item.read_at).length;
 
   useEffect(() => {
@@ -50,7 +105,12 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
         (payload) => {
           const notice = payload.new as Notice;
           setItems((current) => [notice, ...current.filter((item) => item.id !== notice.id)].slice(0, 30));
-          toast(notice.title, { description: notice.message });
+          if (soundEnabledRef.current) playBellSound();
+          toast(notice.title, {
+            description: notice.message,
+            duration: 5000,
+            action: { label: "Abrir agenda", onClick: () => { window.location.href = "/painel/agendamentos"; } },
+          });
           if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
             try {
               new Notification(notice.title, { body: notice.message, icon: "/favicon.ico", tag: notice.id });

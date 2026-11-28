@@ -28,6 +28,15 @@ const dateKey = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1)
 const parseDate = (value: string) => { const [y, m, d] = value.split("-").map(Number); return new Date(y!, m! - 1, d!, 12); };
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const monthName = (date: Date) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(date);
+const localDateKey = (value: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+const localTime = (value: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
+function blockTouchesDate(block: { starts_at: string; ends_at: string }, date: string) {
+  const startDate = localDateKey(block.starts_at);
+  const endDate = localDateKey(block.ends_at);
+  const endTime = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(block.ends_at));
+  const lastDate = endTime === "00:00" ? dateKey(new Date(parseDate(endDate).getTime() - 86400000)) : endDate;
+  return date >= startDate && date <= lastDate;
+}
 const addMinutes = (time: string, amount: number) => {
   const [h, m] = time.split(":").map(Number);
   const total = Math.min(1439, h! * 60 + m! + amount);
@@ -68,6 +77,7 @@ function Availability() {
   const pendingCount = daysInMonth - monthRows.length;
   const errors = validateWorkingPeriods(periods);
   const blocks = (query.data?.blocks ?? []).filter((item: any) => item.barber_id === selectedBarber);
+  const selectedDateBlocks = blocks.filter((item: any) => blockTouchesDate(item, selectedDate));
 
   const saveDay = useMutation({
     mutationFn: (isAvailable: boolean) => saveBarberDailyAvailability({ data: {
@@ -151,9 +161,10 @@ function Availability() {
             const row = dailyMap.get(date);
             const status = !row ? "pending" : row.is_available ? "available" : "off";
             const selected = selectedDate === date;
+            const dayBlockCount = blocks.filter((item: any) => blockTouchesDate(item, date)).length;
             const color = status === "available" ? "border-emerald-500 bg-emerald-500 text-white hover:bg-emerald-600" : status === "off" ? "border-red-500 bg-red-500 text-white hover:bg-red-600" : "border-amber-400 bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-100";
-            return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day} de ${monthName(month)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}`}
-              className={`aspect-square min-w-0 rounded-xl border-2 text-sm font-semibold transition ${color} ${selected ? "ring-2 ring-primary ring-offset-2" : "border-transparent"}`}>{day}</button>;
+            return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day} de ${monthName(month)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)" : ""}`}
+              className={`relative aspect-square min-w-0 rounded-xl border-2 text-sm font-semibold transition ${color} ${selected ? "ring-2 ring-primary ring-offset-2" : "border-transparent"}`}><span>{day}</span>{dayBlockCount > 0 && <span className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-amber-300 ring-1 ring-black/20" aria-hidden="true"/>}</button>;
           })}
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
@@ -171,6 +182,13 @@ function Availability() {
           </div>
           <span className={`rounded-full px-3 py-1 text-xs font-semibold ${selectedStatus === "available" ? "bg-emerald-500/10 text-emerald-700" : selectedStatus === "off" ? "bg-red-500/10 text-red-700" : "bg-amber-500/10 text-amber-700"}`}>{selectedStatus === "available" ? "Disponível" : selectedStatus === "off" ? "Folga" : "Pendente"}</span>
         </div>
+        {selectedDateBlocks.length > 0 && <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Bloqueios desta data</h3><span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-semibold text-amber-700">{selectedDateBlocks.length}</span></div>
+          {selectedDateBlocks.map((item: any) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border bg-background p-3">
+            <div className="min-w-0"><p className="text-sm font-medium">{localDateKey(item.starts_at) !== localDateKey(item.ends_at) || localTime(item.starts_at) === "00:00" && localTime(item.ends_at) === "00:00" ? "Dia inteiro / vários dias" : `${localTime(item.starts_at)} – ${localTime(item.ends_at)}`}</p><p className="text-xs text-muted-foreground">{item.reason || "Bloqueio sem descrição"}</p></div>
+            <Button type="button" size="icon" variant="ghost" aria-label="Remover bloqueio desta data" disabled={removeBlock.isPending} onClick={() => removeBlock.mutate(item.id)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
+          </div>)}
+        </div>}
         {selectedStatus === "available" && !editing && <div className="space-y-2">
           {(selectedRow?.intervals ?? []).map((period, index) => <div key={index} className="flex items-center justify-between rounded-xl border p-3 text-sm"><span className="font-medium">Turno {index + 1}</span><span className="tabular-nums">{period.start_time.slice(0,5)} – {period.end_time.slice(0,5)}</span></div>)}
           <Button type="button" variant="outline" className="w-full" onClick={() => { setPeriods((selectedRow?.intervals ?? []).map(p => ({ start_time: p.start_time.slice(0,5), end_time: p.end_time.slice(0,5) }))); setEditing(true); }}>Editar horários</Button>

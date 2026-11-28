@@ -1,0 +1,138 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ImagePlus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { PageHeader, Panel } from "@/components/barber/ui";
+import { myShopQuery, slugify } from "@/lib/my-shop";
+import { updateMyShop } from "@/lib/shop-settings.functions";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/_authenticated/painel/configuracoes")({
+  head: () => ({ meta: [{ title: "Configurações — BarberCircuit" }, { name: "description", content: "Dados oficiais, identidade visual e funcionamento da barbearia." }] }),
+  component: Config,
+});
+
+function Config() {
+  const { data: shop, isPending, error } = useQuery(myShopQuery);
+  const [form, setForm] = useState({ name: "", address: "", phone: "", slug: "", slogan: "", logo_url: "", public_hours_text: "" });
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [logoInputKey, setLogoInputKey] = useState(0);
+  const qc = useQueryClient();
+  const save = useServerFn(updateMyShop);
+
+  useEffect(() => {
+    if (shop) setForm({ name: shop.name, address: shop.address ?? "", phone: shop.phone ?? "", slug: shop.slug, slogan: shop.slogan ?? "", logo_url: shop.logo_url ?? "", public_hours_text: shop.public_hours_text ?? "" });
+  }, [shop]);
+
+  const publicUrl = useMemo(() => typeof window !== "undefined" ? `${window.location.origin}/b/${form.slug}` : `/b/${form.slug}`, [form.slug]);
+  const saveMutation = useMutation({
+    mutationFn: save,
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["my-shop"] }); toast.success("Dados da barbearia atualizados."); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível salvar."),
+  });
+
+  async function uploadLogo(file?: File) {
+    if (!file || !shop) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      toast.error("Use uma imagem PNG, JPG ou WebP.");
+      setLogoInputKey((key) => key + 1);
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("O logotipo deve ter no máximo 2 MB.");
+      setLogoInputKey((key) => key + 1);
+      return;
+    }
+    setLogoBusy(true);
+    try {
+      const path = `${shop.id}/logo`;
+      const { error: uploadError } = await supabase.storage.from("barbershop-logos").upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
+      if (uploadError) throw uploadError;
+      const { data } = supabase.storage.from("barbershop-logos").getPublicUrl(path);
+      const logoUrl = `${data.publicUrl}?v=${Date.now()}`;
+      await save({ data: { ...form, logo_url: logoUrl } });
+      setForm((current) => ({ ...current, logo_url: logoUrl }));
+      await qc.invalidateQueries({ queryKey: ["my-shop"] });
+      toast.success("Logotipo atualizado.");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Não foi possível enviar o logotipo.");
+    } finally {
+      setLogoBusy(false);
+      setLogoInputKey((key) => key + 1);
+    }
+  }
+
+  async function removeLogo() {
+    if (!shop) return;
+    setLogoBusy(true);
+    try {
+      const { error: removeError } = await supabase.storage.from("barbershop-logos").remove([`${shop.id}/logo`]);
+      if (removeError) throw removeError;
+      await save({ data: { ...form, logo_url: "" } });
+      setForm((current) => ({ ...current, logo_url: "" }));
+      await qc.invalidateQueries({ queryKey: ["my-shop"] });
+      toast.success("Logotipo removido.");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Não foi possível remover o logotipo.");
+    } finally {
+      setLogoBusy(false);
+    }
+  }
+
+  if (isPending) return <div className="panel p-8 text-center text-muted-foreground">Carregando configurações...</div>;
+  if (error) return <div role="alert" className="panel p-6 text-destructive">{error instanceof Error ? error.message : "Não foi possível carregar sua barbearia."}</div>;
+  if (!shop) return <div className="panel p-8 text-center text-muted-foreground">Finalize o cadastro da sua barbearia para configurar seus dados.</div>;
+
+  return <>
+    <PageHeader demo={false} title="Configurações" subtitle="Identidade, contato e horários gerais da sua barbearia" />
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Panel title="Identidade e contato">
+        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); saveMutation.mutate({ data: form }); }}>
+          <div className="space-y-1.5"><Label htmlFor="shop-name">Nome da barbearia</Label><Input id="shop-name" required minLength={2} maxLength={100} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value, slug: slugEdited ? current.slug : slugify(event.target.value) }))} /></div>
+          <div className="space-y-1.5"><Label htmlFor="shop-slogan">Slogan</Label><Input id="shop-slogan" maxLength={120} placeholder="Ex.: Seu estilo, nossa tradição" value={form.slogan} onChange={(event) => setForm((current) => ({ ...current, slogan: event.target.value }))} /></div>
+          <div className="space-y-1.5"><Label htmlFor="shop-address">Endereço</Label><Input id="shop-address" maxLength={200} value={form.address} onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))} /></div>
+          <div className="space-y-1.5"><Label htmlFor="shop-phone">Telefone / WhatsApp</Label><Input id="shop-phone" maxLength={30} value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} /></div>
+          <div className="space-y-1.5"><Label htmlFor="shop-slug">Identificador do agendamento</Label><Input id="shop-slug" required minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={form.slug} onChange={(event) => { setSlugEdited(true); setForm((current) => ({ ...current, slug: slugify(event.target.value) })); }} /><p className="text-xs text-muted-foreground">Use letras minúsculas, números e hífens. Deve ser exclusivo.</p></div>
+          <div className="rounded-lg bg-secondary p-3"><div className="text-xs uppercase text-muted-foreground">Link público</div><div className="mt-1 break-all text-sm">{publicUrl}</div></div>
+          <Button type="submit" disabled={saveMutation.isPending}>{saveMutation.isPending ? "Salvando..." : "Salvar alterações"}</Button>
+        </form>
+      </Panel>
+      <Panel title="Logotipo da barbearia">
+        <div className="space-y-4">
+          {form.logo_url ? <img src={form.logo_url} alt="Logotipo da barbearia" className="h-28 w-28 rounded-xl border bg-white object-contain p-2" /> : <div className="grid h-28 w-28 place-items-center rounded-xl border border-dashed text-muted-foreground"><ImagePlus className="h-8 w-8" /></div>}
+          <p className="text-sm text-muted-foreground">PNG, JPG ou WebP. Tamanho máximo de 2 MB. O logotipo será exibido no link público.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" disabled={logoBusy} onClick={() => document.getElementById("shop-logo-file")?.click()}>{logoBusy ? "Enviando..." : "Escolher imagem"}</Button>
+            {form.logo_url && <Button type="button" variant="ghost" disabled={logoBusy} onClick={removeLogo}><Trash2 className="mr-2 h-4 w-4" />Remover</Button>}
+          </div>
+          <input key={logoInputKey} id="shop-logo-file" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => uploadLogo(event.target.files?.[0])} />
+        </div>
+      </Panel>
+    </div>
+    <div className="mt-4">
+      <Panel title="Horário de funcionamento">
+        <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); saveMutation.mutate({ data: form }); }}>
+          <p className="text-sm text-muted-foreground">Escreva de forma simples os horários da barbearia, incluindo finais de semana e feriados. Essas informações aparecem na página pública apenas para orientar os clientes. Os agendamentos seguem exclusivamente a disponibilidade do profissional selecionado.</p>
+          <Textarea
+            id="shop-public-hours"
+            rows={6}
+            maxLength={2000}
+            value={form.public_hours_text}
+            onChange={(event) => setForm((current) => ({ ...current, public_hours_text: event.target.value }))}
+            placeholder={"Segunda a sexta: das 12:00 às 20:00.\nSábados: das 09:00 às 18:00.\nDomingos: fechado.\nFeriados: das 09:00 às 13:00."}
+            aria-label="Horário de funcionamento da barbearia"
+          />
+          <p className="text-xs text-muted-foreground">Até 2.000 caracteres. Use uma linha para cada informação, se preferir.</p>
+          <Button type="submit" disabled={saveMutation.isPending}>{saveMutation.isPending ? "Salvando..." : "Salvar horário de funcionamento"}</Button>
+        </form>
+      </Panel>
+    </div>
+  </>;
+}

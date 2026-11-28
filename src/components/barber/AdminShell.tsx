@@ -23,6 +23,7 @@ const items = [
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const path = useRouterState({ select: (r) => r.location.pathname });
+  const { data: shop } = useQuery(myShopQuery);
   return (
     <div className="flex h-full flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]">
       <div className="px-5 py-6"><Logo /></div>

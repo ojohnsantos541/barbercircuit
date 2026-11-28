@@ -18,7 +18,11 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
 
   useEffect(() => {
     const saved = window.localStorage.getItem("barbercircuit-notification-sound");
-    if (saved !== null) {\n      const enabled = saved !== "false";\n      setSoundEnabled(enabled);\n      soundEnabledRef.current = enabled;\n    }
+    if (saved !== null) {
+      const enabled = saved !== "false";
+      setSoundEnabled(enabled);
+      soundEnabledRef.current = enabled;
+    }
   }, []);
 
   function playBellSound() {
@@ -41,8 +45,9 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
   }
 
   async function toggleSound() {
-    if (soundEnabled) {
+    if (soundEnabled && audioContextRef.current?.state === "running") {
       setSoundEnabled(false);
+      soundEnabledRef.current = false;
       window.localStorage.setItem("barbercircuit-notification-sound", "false");
       return;
     }
@@ -55,6 +60,7 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
       if (!audioContextRef.current) audioContextRef.current = new AudioContextConstructor();
       await audioContextRef.current.resume();
       setSoundEnabled(true);
+      soundEnabledRef.current = true;
       window.localStorage.setItem("barbercircuit-notification-sound", "true");
       playBellSound();
     } catch {

@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/painel/agendamentos")({
 });
 
 type View = "dia" | "semana" | "mes";
-const HOURS = ["08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"];
+const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
 const WD = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -39,10 +39,7 @@ function Agenda() {
   const move = (n: number) => { const d = new Date(cursor); if (view === "dia") d.setDate(d.getDate() + n); else if (view === "semana") d.setDate(d.getDate() + 7 * n); else d.setMonth(d.getMonth() + n); setCursor(d); };
   const weekStart = new Date(cursor); weekStart.setDate(cursor.getDate() - cursor.getDay());
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(weekStart); d.setDate(weekStart.getDate() + i); return d; });
-  const weeklyHours = availability?.hours ?? [];
-  const hasConfiguredHours = weeklyHours.length > 0;
-  const hasWorkingDay = (date: Date) => weeklyHours.some((h: { barber_id: string; day_of_week: number }) => h.day_of_week === date.getDay() && barbers.some((b) => b.id === h.barber_id && b.active));
-  const agendaWeek = hasConfiguredHours ? week.filter((date) => hasWorkingDay(date) || byDate(iso(date)).length > 0) : week;
+  const agendaWeek = week;
   const label = view === "dia" ? cursor.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })
     : view === "semana" ? `${(week[0] ?? cursor).toLocaleDateString("pt-BR", { day: "numeric", month: "short" })} – ${(week[6] ?? cursor).toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}`
     : cursor.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
@@ -54,16 +51,13 @@ function Agenda() {
       </button>} />
   );
   const cols = barbers.filter((b) => b.active || list.some((a) => a.barber_id === b.id));
-  const dayCols = hasConfiguredHours ? cols.filter((b) => weeklyHours.some((h: { barber_id: string; day_of_week: number }) => h.barber_id === b.id && h.day_of_week === cursor.getDay()) || byDate(iso(cursor)).some((a) => a.barber_id === b.id)) : cols;
+  const dayCols = cols;
 
   return (
     <>
       <PageHeader demo={false} title="Agendamentos" subtitle="Acompanhe a agenda de toda a equipe" action={<NewAppointmentDialog date={iso(cursor)} trigger={<Button><Plus /> Novo agendamento</Button>} />} />
       {error && <div role="alert" className="panel mb-4 p-4 text-destructive">{error.message}</div>}
-      {availabilityError && <div role="alert" className="panel mb-4 p-4 text-destructive">Não foi possível carregar os dias disponíveis. {availabilityError.message}</div>}
-      {hasConfiguredHours && <p className="mb-3 text-xs text-muted-foreground">A agenda considera os dias de expediente cadastrados em Disponibilidade. Dias sem expediente ficam ocultos, exceto quando já possuem atendimentos.</p>}
-      {!availability && !availabilityError && <p className="mb-3 text-xs text-muted-foreground">Carregando os dias de expediente...</p>}
-      {availability && !hasConfiguredHours && <p className="mb-3 text-xs text-amber-700">Nenhum expediente semanal configurado. Cadastre os dias e horários em Disponibilidade para sincronizar a agenda.</p>}
+      {availabilityError && <div role="alert" className="panel mb-4 p-4 text-destructive">Não foi possível carregar os bloqueios. {availabilityError.message}</div>}
       <div className="panel mb-4 flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
           <Button size="icon" variant="ghost" onClick={() => move(-1)} aria-label="Anterior"><ChevronLeft /></Button>
@@ -78,7 +72,7 @@ function Agenda() {
         </div>
       </div>
 
-      {view === "dia" && (dayCols.length === 0 ? <div className="panel p-10 text-center text-muted-foreground">{hasConfiguredHours ? "Nenhum barbeiro tem expediente configurado para este dia. Confira a tela Disponibilidade." : "Cadastre barbeiros para ver a agenda do dia."}</div> : (
+      {view === "dia" && (dayCols.length === 0 ? <div className="panel p-10 text-center text-muted-foreground">Cadastre barbeiros para ver a agenda do dia.</div> : (
         <div className="panel hidden overflow-x-auto lg:block">
           <div className="grid min-w-[640px]" style={{ gridTemplateColumns: `70px repeat(${dayCols.length}, 1fr)` }}>
             <div className="border-b p-3" />
@@ -107,7 +101,7 @@ function Agenda() {
 
       {view === "semana" && (
         <>
-          {agendaWeek.length === 0 && <div className="panel p-6 text-center text-sm text-muted-foreground">Não há dias de expediente configurados para os barbeiros ativos nesta semana. Confira a tela Disponibilidade.</div>}
+          {agendaWeek.length === 0 && <div className="panel p-6 text-center text-sm text-muted-foreground">Não há barbeiros cadastrados para exibir nesta semana.</div>}
           <div className={agendaWeek.length === 0 ? "hidden" : "space-y-3 lg:hidden"}>
             {agendaWeek.map((d) => { const k = iso(d); const items = byDate(k); return <section key={k} className="panel p-3">
               <div className={`mb-2 flex items-center justify-between border-b pb-2 ${k === today ? "text-primary" : ""}`}>
@@ -145,7 +139,7 @@ function Agenda() {
           </div>
         );
       })()}
-      <p className="mt-3 text-xs text-muted-foreground">Horários no fuso de São Paulo. Clique em um atendimento para mudar o status ou excluir.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Agenda livre 24 horas no fuso de São Paulo. Clique em um atendimento para mudar o status ou excluir.</p>
     </>
   );
 }

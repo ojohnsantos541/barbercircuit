@@ -119,7 +119,8 @@ function Availability() {
             {cells.map((cell) => {
               if (!cell.date) return <div key={cell.key}/>;
               const row = rows.find((x) => x.available_date === cell.date);
-              const active = row ? row.is_available : true;
+              const weekday = parseDate(cell.date).getDay();
+              const active = row ? row.is_available : weekly.length ? weekly.some((x: any) => x.day_of_week === weekday) : true;
               const custom = Boolean(row);
               const chosen = selectedDate === cell.date;
               return <button key={cell.key} type="button" onClick={() => chooseDate(cell.date)}

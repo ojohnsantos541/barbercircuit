@@ -50,7 +50,7 @@ export const getBarberAvailability = createServerFn({ method: "POST" }).middlewa
   const shopId = await ownerShop(context);
   const db = context.supabase as any;
   const now = new Date().toISOString();
-  const [blocks, barbersResult, hoursResult] = await Promise.all([
+  const [blocks, barbersResult, hoursResult, dailyResult] = await Promise.all([
     fetchAllRows<TimeBlock>((pageFrom, pageTo) => db.from("barber_time_blocks")
       .select("id,barber_id,starts_at,ends_at,reason")
       .eq("barbershop_id", shopId).gt("ends_at", now)
@@ -58,13 +58,16 @@ export const getBarberAvailability = createServerFn({ method: "POST" }).middlewa
     db.from("barbers").select("id,name,active").eq("barbershop_id", shopId).order("name"),
     db.from("barber_weekly_hours").select("id,barber_id,day_of_week,start_time,end_time")
       .eq("barbershop_id", shopId).order("day_of_week").order("start_time"),
+    db.from("barber_daily_availability").select("id,barber_id,available_date,is_available,intervals")
+      .eq("barbershop_id", shopId).order("available_date"),
   ]);
   if (barbersResult.error) throw new Error("Não foi possível carregar os profissionais.");
   if (hoursResult.error) throw new Error("Não foi possível carregar os horários semanais.");
+  if (dailyResult.error) throw new Error("Não foi possível carregar o calendário mensal.");
   const barbers: BarberOption[] = (barbersResult.data ?? []).map((b: BarberOption) => ({
     id: b.id, name: b.name, active: b.active,
   }));
-  return { blocks, barbers, hours: (hoursResult.data ?? []) as WeeklyHour[] };
+  return { blocks, barbers, hours: (hoursResult.data ?? []) as WeeklyHour[], daily: dailyResult.data ?? [] };
 });
 
 export const saveBarberWeeklyHours = createServerFn({ method: "POST" })
@@ -179,3 +182,58 @@ export const deleteBarberTimeBlock = createServerFn({ method: "POST" }).middlewa
   if (r.error) throw new Error("Não foi possível remover o bloqueio.");
   return r.data;
 });
+
+
+const dailySchema = z.object({
+  barber_id: z.string().uuid(),
+  available_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  is_available: z.boolean(),
+  intervals: z.array(intervalSchema).max(12),
+});
+
+export const saveBarberDailyAvailability = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => dailySchema.parse(i))
+  .handler(async ({ data, context }) => {
+    const shopId = await ownerShop(context);
+    const db = context.supabase as any;
+    const { data: barber, error: barberError } = await db.from("barbers")
+      .select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
+    if (barberError || !barber) throw new Error("Profissional não encontrado nesta barbearia.");
+
+    const periods = [...data.intervals].sort((a, b) => a.start_time.localeCompare(b.start_time));
+    if (data.is_available && periods.length === 0) throw new Error("Adicione pelo menos um turno para liberar este dia.");
+    for (let index = 0; index < periods.length; index += 1) {
+      const period = periods[index]!;
+      if (period.start_time >= period.end_time) throw new Error("O fim de cada turno precisa ser posterior ao início.");
+      if (index > 0 && periods[index - 1]!.end_time > period.start_time) throw new Error("Os turnos não podem se sobrepor.");
+    }
+    if (!data.is_available && periods.length) throw new Error("Um dia de folga não pode conter turnos.");
+
+    const starts = instant(data.available_date, "00:00");
+    const ends = instant(nextDate(data.available_date), "00:00");
+    const { data: appointments, error: appointmentsError } = await db.from("appointments")
+      .select("starts_at,ends_at").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+      .neq("status", "cancelado").gte("starts_at", starts).lt("starts_at", ends);
+    if (appointmentsError) throw new Error("Não foi possível proteger os agendamentos existentes.");
+    for (const appointment of appointments ?? []) {
+      const start = new Date(appointment.starts_at);
+      const end = new Date(appointment.ends_at);
+      const time = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(start);
+      const endTime = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(end.getTime() + 5 * 60_000));
+      if (!data.is_available || !periods.some((period) => period.start_time <= time && period.end_time >= endTime)) {
+        throw new Error("Este dia possui agendamentos futuros. Preserve o horário de cada atendimento e os 5 minutos de intervalo antes de alterar a disponibilidade.");
+      }
+    }
+
+    const { error } = await db.from("barber_daily_availability").upsert({
+      barber_id: data.barber_id,
+      barbershop_id: shopId,
+      available_date: data.available_date,
+      is_available: data.is_available,
+      intervals: periods,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "barber_id,available_date" });
+    if (error) throw new Error("Não foi possível salvar a disponibilidade deste dia.");
+    return { saved: true };
+  });

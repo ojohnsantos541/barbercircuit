@@ -567,7 +567,7 @@ export type Database = {
           logo_url: string
           name: string
           phone: string
-          public_hours_text: string
+          public_hours_text: string | null
           slogan: string
           slug: string
         }[]

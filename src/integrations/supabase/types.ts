@@ -296,6 +296,7 @@ export type Database = {
           name: string
           owner_user_id: string
           phone: string | null
+          public_hours_text: string | null
           slogan: string | null
           slug: string
           timezone: string
@@ -309,6 +310,7 @@ export type Database = {
           name: string
           owner_user_id: string
           phone?: string | null
+          public_hours_text?: string | null
           slogan?: string | null
           slug: string
           timezone?: string
@@ -322,6 +324,7 @@ export type Database = {
           name?: string
           owner_user_id?: string
           phone?: string | null
+          public_hours_text?: string | null
           slogan?: string | null
           slug?: string
           timezone?: string
@@ -564,6 +567,7 @@ export type Database = {
           logo_url: string
           name: string
           phone: string
+          public_hours_text: string
           slogan: string
           slug: string
         }[]

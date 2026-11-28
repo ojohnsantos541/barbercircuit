@@ -39,6 +39,7 @@ function Availability() {
     enabled: Boolean(selectedBarber),
   });
   const rows = (calendarQuery.data?.daily ?? []) as DailyRow[];
+  const weekly = calendarQuery.data?.weekly ?? [];
   const blocks = calendarQuery.data?.blocks ?? [];
 
   useEffect(() => {

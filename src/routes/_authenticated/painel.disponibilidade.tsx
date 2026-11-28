@@ -11,6 +11,7 @@ import {
   deleteBarberTimeBlock,
   getBarberAvailability,
   saveBarberDailyAvailability,
+  resetBarberDailyAvailability,
 } from "@/lib/availability.functions";
 
 export const Route = createFileRoute("/_authenticated/painel/disponibilidade")({

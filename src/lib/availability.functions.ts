@@ -273,7 +273,7 @@ export const resetBarberDailyAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({
     barber_id: z.string().uuid(),
-    available_date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+    available_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   }).parse(i))
   .handler(async ({ data, context }) => {
     const shopId = await ownerShop(context);

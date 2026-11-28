@@ -52,6 +52,7 @@ function Availability() {
   const [periods, setPeriods] = useState<Period[]>([]);
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState("");
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [block, setBlock] = useState<BlockForm>(emptyBlock);
   const [blockConflicts, setBlockConflicts] = useState<Array<{ id: string; starts_at: string; ends_at: string; customer_name: string; service_name: string }>>([]);
   function updateBlock(patch: Partial<BlockForm>) {
@@ -209,9 +210,22 @@ function Availability() {
           <Button type="button" variant="outline" className="w-full" onClick={() => { setPeriods((selectedRow?.intervals ?? []).map(p => ({ start_time: p.start_time.slice(0,5), end_time: p.end_time.slice(0,5) }))); setEditing(true); }}>Editar horários</Button>
         </div>}
         {selectedStatus !== "available" && !editing && <Button type="button" className="w-full" onClick={() => { setPeriods([{ start_time: "09:00", end_time: "18:00" }]); setEditing(true); }}>Configurar este dia</Button>}
-        {(selectedRow || selectedDateBlocks.length > 0) && !editing && <Button type="button" variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/5" disabled={resetDay.isPending} onClick={() => {
-          if (window.confirm(`Deseja desfazer a configuração de ${selectedLabel}? O dia voltará para pendente e os bloqueios pontuais deste dia serão removidos. Trechos de bloqueios que ultrapassam esta data serão preservados.`)) resetDay.mutate();
-        }}>{resetDay.isPending ? "Desfazendo configuração..." : "Desfazer configuração do dia"}</Button>}
+        {(selectedRow || selectedDateBlocks.length > 0) && !editing && <Button type="button" variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/5" disabled={resetDay.isPending} onClick={() => setConfirmResetOpen(true)}>{resetDay.isPending ? "Desfazendo configuração..." : "Desfazer configuração do dia"}</Button>}
+        {confirmResetOpen && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-4" role="presentation">
+          <section role="alertdialog" aria-modal="true" aria-labelledby="reset-day-title" aria-describedby="reset-day-description" className="w-full max-w-md rounded-2xl border bg-background p-5 shadow-2xl">
+            <div className="mb-4 flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <h2 id="reset-day-title" className="text-lg font-semibold">Desfazer configuração do dia?</h2>
+                <p id="reset-day-description" className="mt-2 text-sm text-muted-foreground">Deseja realmente desfazer a configuração de <strong className="capitalize">{selectedLabel}</strong>? O dia voltará para pendente e os bloqueios pontuais desta data serão removidos. Trechos de bloqueios que ultrapassam esta data serão preservados.</p>
+              </div>
+              <Button type="button" size="icon" variant="ghost" aria-label="Fechar confirmação" onClick={() => setConfirmResetOpen(false)}><X className="h-5 w-5"/></Button>
+            </div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={() => setConfirmResetOpen(false)}>Cancelar</Button>
+              <Button type="button" variant="destructive" disabled={resetDay.isPending} onClick={() => { setConfirmResetOpen(false); resetDay.mutate(); }}>{resetDay.isPending ? "Desfazendo..." : "Confirmar"}</Button>
+            </div>
+          </section>
+        </div>}
         {editing && <div className="space-y-3">
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">Informe cada turno. Os espaços entre turnos serão pausas automáticas e não receberão agendamentos.</div>
           {periods.map((period, index) => <div key={index} className="rounded-xl border p-3">

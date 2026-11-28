@@ -209,8 +209,8 @@ function Availability() {
           <Button type="button" variant="outline" className="w-full" onClick={() => { setPeriods((selectedRow?.intervals ?? []).map(p => ({ start_time: p.start_time.slice(0,5), end_time: p.end_time.slice(0,5) }))); setEditing(true); }}>Editar horários</Button>
         </div>}
         {selectedStatus !== "available" && !editing && <Button type="button" className="w-full" onClick={() => { setPeriods([{ start_time: "09:00", end_time: "18:00" }]); setEditing(true); }}>Configurar este dia</Button>}
-        {selectedRow && !editing && <Button type="button" variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/5" disabled={resetDay.isPending} onClick={() => {
-          if (window.confirm(`Deseja desfazer a configuração de ${selectedLabel}? O dia voltará para pendente. Bloqueios pontuais serão preservados.`)) resetDay.mutate();
+        {(selectedRow || selectedDateBlocks.length > 0) && !editing && <Button type="button" variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/5" disabled={resetDay.isPending} onClick={() => {
+          if (window.confirm(`Deseja desfazer a configuração de ${selectedLabel}? O dia voltará para pendente e os bloqueios pontuais deste dia serão removidos. Trechos de bloqueios que ultrapassam esta data serão preservados.`)) resetDay.mutate();
         }}>{resetDay.isPending ? "Desfazendo configuração..." : "Desfazer configuração do dia"}</Button>}
         {editing && <div className="space-y-3">
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">Informe cada turno. Os espaços entre turnos serão pausas automáticas e não receberão agendamentos.</div>

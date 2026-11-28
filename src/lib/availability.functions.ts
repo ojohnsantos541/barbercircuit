@@ -293,7 +293,6 @@ export const resetBarberDailyAvailability = createServerFn({ method: "POST" })
       .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
       .eq("available_date", data.available_date).maybeSingle();
     if (dailyReadError) throw new Error("Não foi possível localizar a configuração deste dia.");
-    if (!dailyRow) throw new Error("A configuração deste dia não foi encontrada. Atualize o calendário.");
 
     const { data: overlappingBlocks, error: blocksError } = await db.from("barber_time_blocks")
       .select("id,barber_id,barbershop_id,starts_at,ends_at,reason")
@@ -339,22 +338,24 @@ export const resetBarberDailyAvailability = createServerFn({ method: "POST" })
       }
     }
 
-    const { data: removed, error: resetError } = await db.from("barber_daily_availability").delete()
-      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
-      .eq("available_date", data.available_date).select("id").maybeSingle();
-    if (resetError || !removed) {
-      let rollbackFailed = false;
-      if (originalBlocks.length) {
-        const { error: restoreError } = await db.from("barber_time_blocks").insert(originalBlocks);
-        rollbackFailed = Boolean(restoreError);
+    if (dailyRow) {
+      const { data: removed, error: resetError } = await db.from("barber_daily_availability").delete()
+        .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+        .eq("available_date", data.available_date).select("id").maybeSingle();
+      if (resetError || !removed) {
+        let rollbackFailed = false;
+        if (originalBlocks.length) {
+          const { error: restoreError } = await db.from("barber_time_blocks").insert(originalBlocks);
+          rollbackFailed = Boolean(restoreError);
+        }
+        if (insertedBlockIds.length) {
+          const { error: cleanupError } = await db.from("barber_time_blocks").delete()
+            .eq("barbershop_id", shopId).in("id", insertedBlockIds);
+          rollbackFailed = rollbackFailed || Boolean(cleanupError);
+        }
+        if (rollbackFailed) throw new Error("Não foi possível concluir a operação e a restauração automática dos bloqueios também falhou. Atualize o calendário e confira os bloqueios.");
+        throw new Error("Não foi possível desfazer a configuração deste dia. Os bloqueios originais foram preservados.");
       }
-      if (insertedBlockIds.length) {
-        const { error: cleanupError } = await db.from("barber_time_blocks").delete()
-          .eq("barbershop_id", shopId).in("id", insertedBlockIds);
-        rollbackFailed = rollbackFailed || Boolean(cleanupError);
-      }
-      if (rollbackFailed) throw new Error("Não foi possível concluir a operação e a restauração automática dos bloqueios também falhou. Atualize o calendário e confira os bloqueios.");
-      throw new Error("Não foi possível desfazer a configuração deste dia. Os bloqueios originais foram preservados.");
     }
     return { reset: true, removedBlocks: originalBlockIds.length };
   });

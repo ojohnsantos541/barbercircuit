@@ -39,12 +39,7 @@ function Availability() {
     enabled: Boolean(selectedBarber),
   });
   const rows = (calendarQuery.data?.daily ?? []) as DailyRow[];
-  const selectedRow = rows.find((row) => row.available_date === selectedDate);
-  const weekly = calendarQuery.data?.weekly ?? [];
   const blocks = calendarQuery.data?.blocks ?? [];
-  const dayOfWeek = parseDate(selectedDate).getDay();
-  const weeklyPeriods = weekly.filter((x: any) => x.day_of_week === dayOfWeek)
-    .map((x: any) => ({ start_time: String(x.start_time).slice(0,5), end_time: String(x.end_time).slice(0,5) }));
 
   useEffect(() => {
     if (!calendarQuery.data) return;

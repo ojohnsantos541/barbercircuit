@@ -59,25 +59,20 @@ export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; da
   });
   const refresh = useRefresh(); const create = useServerFn(createAppointment);
   const m = useMutation({ mutationFn: create, onSuccess: async () => { await refresh(); toast.success("Agendamento criado."); setOpen(false); }, onError: (e) => toast.error(msg(e)) });
-  const weekday = f.date ? new Date(f.date + "T12:00:00Z").getUTCDay() : -1;
-  const workingHours = ((availability.data?.hours ?? []) as { barber_id: string; day_of_week: number; start_time: string; end_time: string }[]).filter((h) => h.barber_id === f.barber_id && h.day_of_week === weekday);
   const duration = Number(selectedService?.duration_minutes ?? 0);
-  const minutes = (value: string) => { const [hours = "0", mins = "0"] = value.slice(0, 5).split(":"); return Number(hours) * 60 + Number(mins); };
   const overlaps = (a: string, b: string, c: string, d: string) => new Date(a).getTime() < new Date(d).getTime() && new Date(c).getTime() < new Date(b).getTime();
   const appointments = ((dayAppointments.data ?? []) as { barber_id: string | null; status: string; starts_at: string; ends_at: string | null }[]).filter((a) => a.barber_id === f.barber_id && a.status !== "cancelado");
   const blocks = ((availability.data?.blocks ?? []) as { barber_id: string; starts_at: string; ends_at: string }[]).filter((b) => b.barber_id === f.barber_id);
   const availableTimes: string[] = [];
-  if (f.barber_id && f.date && duration > 0 && workingHours.length && !availability.isError && !dayAppointments.isError) {
-    for (const hour of workingHours) {
-      for (let minute = minutes(hour.start_time); minute + duration <= minutes(hour.end_time); minute += 15) {
-        const time = String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
-        const starts = spInstant(f.date, time);
-        const ends = new Date(new Date(starts).getTime() + duration * 60000).toISOString();
-        if (new Date(starts).getTime() <= Date.now()) continue;
-        if (appointments.some((a) => overlaps(starts, ends, a.starts_at, a.ends_at ?? a.starts_at))) continue;
-        if (blocks.some((b) => overlaps(starts, ends, b.starts_at, b.ends_at))) continue;
-        availableTimes.push(time);
-      }
+  if (f.barber_id && f.date && duration > 0 && !availability.isError && !dayAppointments.isError) {
+    for (let minute = 0; minute + duration <= 24 * 60; minute += 15) {
+      const time = String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
+      const starts = spInstant(f.date, time);
+      const ends = new Date(new Date(starts).getTime() + duration * 60000).toISOString();
+      if (new Date(starts).getTime() <= Date.now()) continue;
+      if (appointments.some((a) => overlaps(starts, ends, a.starts_at, a.ends_at ?? a.starts_at))) continue;
+      if (blocks.some((b) => overlaps(starts, ends, b.starts_at, b.ends_at))) continue;
+      availableTimes.push(time);
     }
   }
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -87,14 +82,14 @@ export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; da
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!f.customer_id || !f.service_id || !f.barber_id) { toast.error("Escolha cliente, serviço e barbeiro."); return; }
-    if (!availableTimes.includes(f.time)) { toast.error("Escolha um horário disponível conforme o expediente do barbeiro."); return; }
+    if (!availableTimes.includes(f.time)) { toast.error("Escolha um horário disponível."); return; }
     m.mutate({ data: f });
   }
   return (
     <Dialog open={open} onOpenChange={(o) => { if (o) setF((p) => ({ ...p, date, time: "" })); setOpen(o); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent><form onSubmit={submit} className="space-y-4">
-        <DialogHeader><DialogTitle>Novo agendamento</DialogTitle><DialogDescription>Os horários seguem o expediente, bloqueios e atendimentos já cadastrados. Horário de Brasília (São Paulo).</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Novo agendamento</DialogTitle><DialogDescription>Agenda disponível 24 horas. Os horários ocupados e bloqueados são ocultados. Horário de Brasília (São Paulo).</DialogDescription></DialogHeader>
         {(cus.data?.length === 0 || (cat.data && (services.length === 0 || barbers.length === 0))) && <p className="rounded-lg bg-secondary p-3 text-sm text-muted-foreground">Cadastre ao menos um cliente, um serviço ativo e um barbeiro ativo antes de agendar.</p>}
         <div className="space-y-1.5"><Label>Cliente</Label><select className={sel} value={f.customer_id} onChange={set("customer_id")}><option value="">Selecione</option>{(cus.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -108,8 +103,7 @@ export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; da
             {availableTimes.map((time) => <option key={time} value={time}>{time}</option>)}
           </select></div>
         </div>
-        {f.barber_id && f.date && availability.data && workingHours.length === 0 && <p className="rounded-lg bg-secondary p-3 text-sm text-muted-foreground">Este barbeiro não tem expediente configurado para este dia. Escolha outra data ou ajuste em Disponibilidade.</p>}
-        {f.barber_id && f.date && workingHours.length > 0 && selectedService && !availability.isLoading && !dayAppointments.isLoading && availableTimes.length === 0 && <p className="rounded-lg bg-secondary p-3 text-sm text-muted-foreground">Não há horários livres para este serviço nesta data. Horários ocupados, bloqueados ou fora do expediente foram ocultados.</p>}
+        {f.barber_id && f.date && selectedService && !availability.isLoading && !dayAppointments.isLoading && availableTimes.length === 0 && <p className="rounded-lg bg-secondary p-3 text-sm text-muted-foreground">Não há horários livres para este serviço nesta data. Horários ocupados ou bloqueados foram ocultados.</p>}
         {availability.isError && <p role="alert" className="text-sm text-destructive">Não foi possível carregar a disponibilidade. Tente novamente.</p>}
         {dayAppointments.isError && <p role="alert" className="text-sm text-destructive">Não foi possível verificar os horários ocupados. Tente novamente.</p>}
         <div className="space-y-1.5"><Label>Observações</Label><Textarea value={f.notes} onChange={set("notes")} /></div>

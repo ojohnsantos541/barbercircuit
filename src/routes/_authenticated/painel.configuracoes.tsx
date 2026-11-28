@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ImagePlus, Trash2 } from "lucide-react";
@@ -72,7 +72,7 @@ function Config() {
     onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível salvar."),
   });
 
-  async function saveHours(event: React.FormEvent<HTMLFormElement>) {
+  async function saveHours(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!shop) return;
     for (const day of hours) {

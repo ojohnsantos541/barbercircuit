@@ -170,7 +170,7 @@ export const getBarberTimeBlockConflicts = createServerFn({ method: "POST" })
     const starts = instant(data.date, data.all_day ? "00:00" : data.start_time);
     const ends = instant(data.all_day ? nextDate(data.end_date) : data.date, data.all_day ? "00:00" : data.end_time);
     const { data: appointments, error } = await db.from("appointments")
-      .select("id,starts_at,ends_at,status,customer:customers(name),service:services(name)")
+      .select("id,starts_at,ends_at,status,customer:customers!appointments_customer_id_fkey(name),service:services!appointments_service_id_fkey(name)")
       .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).neq("status", "cancelado")
       .lt("starts_at", ends).gt("ends_at", starts).order("starts_at");
     if (error) throw new Error("Não foi possível verificar os agendamentos existentes.");

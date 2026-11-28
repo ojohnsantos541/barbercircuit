@@ -97,7 +97,8 @@ USING (
   )
 );
 
-CREATE OR REPLACE FUNCTION public.get_public_barbershop_by_slug(_slug text)
+DROP FUNCTION IF EXISTS public.get_public_barbershop_by_slug(text);
+CREATE FUNCTION public.get_public_barbershop_by_slug(_slug text)
 RETURNS TABLE(id uuid, name text, slug text, address text, phone text, slogan text, logo_url text)
 LANGUAGE sql
 STABLE

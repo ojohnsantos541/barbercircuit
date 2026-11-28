@@ -14,8 +14,21 @@ const blockSchema = z.object({
   reason: z.string().trim().max(160).optional().default(""),
 });
 const idSchema = z.object({ id: z.string().uuid() });
+const intervalSchema = z.object({
+  id: z.string().uuid().optional(),
+  start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  end_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+});
+const weeklySchema = z.object({
+  barber_id: z.string().uuid(),
+  days: z.array(z.object({
+    day_of_week: z.number().int().min(0).max(6),
+    intervals: z.array(intervalSchema).max(6),
+  })).length(7),
+});
 
 type TimeBlock = { id: string; barber_id: string; starts_at: string; ends_at: string; reason: string | null };
+type WeeklyHour = { id: string; barber_id: string; day_of_week: number; start_time: string; end_time: string };
 type BarberOption = { id: string; name: string; active: boolean };
 type PageResult<T> = { data: T[] | null; error: { message: string } | null };
 
@@ -37,19 +50,82 @@ export const getBarberAvailability = createServerFn({ method: "POST" }).middlewa
   const shopId = await ownerShop(context);
   const db = context.supabase as any;
   const now = new Date().toISOString();
-  const [blocks, barbersResult] = await Promise.all([
+  const [blocks, barbersResult, hoursResult] = await Promise.all([
     fetchAllRows<TimeBlock>((pageFrom, pageTo) => db.from("barber_time_blocks")
       .select("id,barber_id,starts_at,ends_at,reason")
       .eq("barbershop_id", shopId).gt("ends_at", now)
       .order("starts_at").order("id").range(pageFrom, pageTo) as PromiseLike<PageResult<TimeBlock>>),
     db.from("barbers").select("id,name,active").eq("barbershop_id", shopId).order("name"),
+    db.from("barber_weekly_hours").select("id,barber_id,day_of_week,start_time,end_time")
+      .eq("barbershop_id", shopId).order("day_of_week").order("start_time"),
   ]);
   if (barbersResult.error) throw new Error("Não foi possível carregar os profissionais.");
+  if (hoursResult.error) throw new Error("Não foi possível carregar os horários semanais.");
   const barbers: BarberOption[] = (barbersResult.data ?? []).map((b: BarberOption) => ({
     id: b.id, name: b.name, active: b.active,
   }));
-  return { blocks, barbers };
+  return { blocks, barbers, hours: (hoursResult.data ?? []) as WeeklyHour[] };
 });
+
+export const saveBarberWeeklyHours = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => weeklySchema.parse(i))
+  .handler(async ({ data, context }) => {
+    const shopId = await ownerShop(context);
+    const db = context.supabase as any;
+    const dayNumbers = data.days.map((day) => day.day_of_week);
+    if (new Set(dayNumbers).size !== 7) throw new Error("A configuração precisa conter os sete dias da semana.");
+    for (const day of data.days) {
+      const sorted = [...day.intervals].sort((a, b) => a.start_time.localeCompare(b.start_time));
+      for (let index = 0; index < sorted.length; index += 1) {
+        const interval = sorted[index]!;
+        if (interval.start_time >= interval.end_time) throw new Error("O fim de cada expediente precisa ser posterior ao início.");
+        if (index > 0 && sorted[index - 1]!.end_time > interval.start_time) throw new Error("Existem expedientes sobrepostos no mesmo dia.");
+      }
+    }
+    const { data: barber, error: barberError } = await db.from("barbers")
+      .select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
+    if (barberError || !barber) throw new Error("Profissional não encontrado nesta barbearia.");
+
+    const { data: existing, error: existingError } = await db.from("barber_weekly_hours")
+      .select("id,day_of_week,start_time,end_time")
+      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+      .order("day_of_week").order("start_time");
+    if (existingError) throw new Error("Não foi possível ler os horários atuais.");
+
+    const current = (existing ?? []) as Array<{id:string;day_of_week:number;start_time:string;end_time:string}>;
+    const retained = new Set<string>();
+    for (const day of data.days) {
+      const oldDay = current.filter((row) => row.day_of_week === day.day_of_week);
+      const desired = [...day.intervals].sort((a,b) => a.start_time.localeCompare(b.start_time));
+      for (let index = 0; index < Math.min(oldDay.length, desired.length); index += 1) {
+        const oldRow = oldDay[index]!;
+        const next = desired[index]!;
+        retained.add(oldRow.id);
+        if (oldRow.start_time.slice(0,5) !== next.start_time || oldRow.end_time.slice(0,5) !== next.end_time) {
+          const { error } = await db.from("barber_weekly_hours").update({
+            start_time: next.start_time, end_time: next.end_time,
+          }).eq("id", oldRow.id).eq("barbershop_id", shopId).eq("barber_id", data.barber_id);
+          if (error) throw new Error("Não foi possível atualizar um dos expedientes. Recarregue a página e confira os horários.");
+        }
+      }
+      const additions = desired.slice(oldDay.length).map((interval) => ({
+        barber_id: data.barber_id, barbershop_id: shopId, day_of_week: day.day_of_week,
+        start_time: interval.start_time, end_time: interval.end_time,
+      }));
+      if (additions.length) {
+        const { error } = await db.from("barber_weekly_hours").insert(additions);
+        if (error) throw new Error("Não foi possível adicionar um expediente. Confira se os horários não se sobrepõem.");
+      }
+    }
+    const obsolete = current.filter((row) => !retained.has(row.id)).map((row) => row.id);
+    if (obsolete.length) {
+      const { error } = await db.from("barber_weekly_hours").delete()
+        .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).in("id", obsolete);
+      if (error) throw new Error("Os horários foram atualizados, mas não foi possível remover todos os períodos antigos. Recarregue e confira.");
+    }
+    return { saved: true };
+  });
 
 export const createBarberTimeBlock = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => blockSchema.parse(i)).handler(async ({ data, context }) => {
   if (data.end_date < data.date) throw new Error("A data final precisa ser igual ou posterior à inicial.");

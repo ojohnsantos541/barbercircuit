@@ -16,6 +16,7 @@ import { getDailyBarberAvailability } from "@/lib/daily-availability.functions";
 import { STATUSES } from "@/lib/appointment-schema";
 import { spInstant, spParts } from "@/lib/sp-time";
 import { brl } from "@/lib/format";
+import { fitsShiftWithBuffer, hasRequiredAppointmentGap } from "@/lib/working-shifts";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Tente novamente.");
 const sel = "flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm";
@@ -76,18 +77,18 @@ export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; da
     .map((row: any) => ({ start_time: String(row.start_time).slice(0,5), end_time: String(row.end_time).slice(0,5) }));
   const periods: {start_time:string;end_time:string}[] = override
     ? (override.is_available ? override.intervals ?? [] : [])
-    : weeklyPeriods.length ? weeklyPeriods : [{start_time:"00:00",end_time:"23:59"}];
+    : weeklyPeriods;
   const availableTimes: string[] = [];
   if (f.barber_id && f.date && duration > 0 && !availability.isError && !dailyAvailability.isError && !dayAppointments.isError) {
-    for (let minute = 0; minute + duration <= 24 * 60; minute += 15) {
+    for (let minute = 0; minute + duration + 5 <= 24 * 60; minute += 5) {
       const time = String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
       const starts = spInstant(f.date, time);
       const ends = new Date(new Date(starts).getTime() + duration * 60000).toISOString();
-      const fits = periods.some((period) => time >= period.start_time &&
-        minute + duration <= Number(period.end_time.slice(0,2))*60 + Number(period.end_time.slice(3,5)));
+      const bufferedEnds = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
+      const fits = fitsShiftWithBuffer(time, duration, periods);
       if (!fits || new Date(starts).getTime() <= Date.now()) continue;
-      if (appointments.some((a) => overlaps(starts, ends, a.starts_at, a.ends_at ?? a.starts_at))) continue;
-      if (blocks.some((b) => overlaps(starts, ends, b.starts_at, b.ends_at))) continue;
+      if (hasRequiredAppointmentGap(new Date(starts).getTime(), new Date(ends).getTime(), appointments)) continue;
+      if (blocks.some((b) => overlaps(starts, bufferedEnds, b.starts_at, b.ends_at))) continue;
       availableTimes.push(time);
     }
   }
@@ -105,7 +106,7 @@ export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; da
     <Dialog open={open} onOpenChange={(o) => { if (o) setF((p) => ({ ...p, date, time: "" })); setOpen(o); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent><form onSubmit={submit} className="space-y-4">
-        <DialogHeader><DialogTitle>Novo agendamento</DialogTitle><DialogDescription>Agenda disponível 24 horas. Os horários ocupados e bloqueados são ocultados. Horário de Brasília (São Paulo).</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Novo agendamento</DialogTitle><DialogDescription>Horários calculados a cada 5 minutos conforme o turno, a duração do serviço e o intervalo obrigatório entre atendimentos. Horário de Brasília (São Paulo).</DialogDescription></DialogHeader>
         {(cus.data?.length === 0 || (cat.data && (services.length === 0 || barbers.length === 0))) && <p className="rounded-lg bg-secondary p-3 text-sm text-muted-foreground">Cadastre ao menos um cliente, um serviço ativo e um barbeiro ativo antes de agendar.</p>}
         <div className="space-y-1.5"><Label>Cliente</Label><select className={sel} value={f.customer_id} onChange={set("customer_id")}><option value="">Selecione</option>{(cus.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
         <div className="grid gap-3 sm:grid-cols-2">

@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { myShopQuery } from "@/lib/my-shop";
 import { ShopOnboarding } from "./ShopOnboarding";
 import { useState } from "react";
-import { BarChart3, Calendar, CalendarClock, LayoutDashboard, Menu, Scissors, Settings, Users, UserSquare2, Wallet, ExternalLink, X, LogOut } from "lucide-react";
+import { BarChart3, Calendar, CalendarClock, LayoutDashboard, Menu, Scissors, Settings, Users, UserSquare2, Wallet, X, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "./ui";
 import { NotificationCenter } from "./NotificationCenter";
@@ -23,7 +23,6 @@ const items = [
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const path = useRouterState({ select: (r) => r.location.pathname });
-  const { data: shop } = useQuery(myShopQuery);
   return (
     <div className="flex h-full flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]">
       <div className="px-5 py-6"><Logo /></div>
@@ -43,12 +42,6 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
           );
         })}
       </nav>
-      <div className="p-4">
-        {shop && <Link to="/b/$slug" params={{ slug: shop.slug }} onClick={onNavigate}
-          className="flex items-center justify-center gap-2 rounded-lg border border-primary/40 px-3 py-2.5 text-sm text-primary hover:bg-primary/10">
-          <ExternalLink className="h-4 w-4" /> Página de agendamento
-        </Link>}
-      </div>
     </div>
   );
 }

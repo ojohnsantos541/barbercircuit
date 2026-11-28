@@ -52,17 +52,25 @@ REVOKE ALL ON FUNCTION public.barber_is_available_for_interval(uuid,timestamptz,
 
 CREATE OR REPLACE FUNCTION public.enforce_barber_daily_availability()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_changed boolean;
 BEGIN
-  IF NEW.barber_id IS NOT NULL AND NEW.status <> 'cancelado'
-     AND (TG_OP = 'INSERT'
-       OR NEW.barber_id IS DISTINCT FROM OLD.barber_id
-       OR NEW.starts_at IS DISTINCT FROM OLD.starts_at
-       OR NEW.ends_at IS DISTINCT FROM OLD.ends_at)
-     AND NOT public.barber_is_available_for_interval(
-       NEW.barber_id, NEW.starts_at, NEW.ends_at + interval '5 minutes'
-     ) THEN
-    RAISE EXCEPTION 'O atendimento e o intervalo obrigatório de 5 minutos precisam caber no turno de trabalho.'
-      USING ERRCODE = '23P01';
+  IF TG_OP = 'INSERT' THEN
+    v_changed := true;
+  ELSE
+    v_changed := NEW.barber_id IS DISTINCT FROM OLD.barber_id
+      OR NEW.starts_at IS DISTINCT FROM OLD.starts_at
+      OR NEW.ends_at IS DISTINCT FROM OLD.ends_at
+      OR (OLD.status = 'cancelado' AND NEW.status <> 'cancelado');
+  END IF;
+
+  IF NEW.barber_id IS NOT NULL AND NEW.status <> 'cancelado' AND v_changed THEN
+    IF NOT public.barber_is_available_for_interval(
+      NEW.barber_id, NEW.starts_at, NEW.ends_at + interval '5 minutes'
+    ) THEN
+      RAISE EXCEPTION 'O atendimento e o intervalo obrigatório de 5 minutos precisam caber no turno de trabalho.'
+        USING ERRCODE = '23P01';
+    END IF;
   END IF;
   RETURN NEW;
 END;
@@ -75,15 +83,23 @@ RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = ''
 AS $$
+DECLARE
+  v_changed boolean;
 BEGIN
   IF NEW.barber_id IS NULL OR NEW.status = 'cancelado' THEN
     RETURN NEW;
   END IF;
 
-  IF TG_OP = 'INSERT'
-     OR NEW.barber_id IS DISTINCT FROM OLD.barber_id
-     OR NEW.starts_at IS DISTINCT FROM OLD.starts_at
-     OR NEW.ends_at IS DISTINCT FROM OLD.ends_at THEN
+  IF TG_OP = 'INSERT' THEN
+    v_changed := true;
+  ELSE
+    v_changed := NEW.barber_id IS DISTINCT FROM OLD.barber_id
+      OR NEW.starts_at IS DISTINCT FROM OLD.starts_at
+      OR NEW.ends_at IS DISTINCT FROM OLD.ends_at
+      OR (OLD.status = 'cancelado' AND NEW.status <> 'cancelado');
+  END IF;
+
+  IF v_changed THEN
     IF extract(minute FROM NEW.starts_at AT TIME ZONE 'America/Sao_Paulo')::integer % 5 <> 0
        OR extract(second FROM NEW.starts_at AT TIME ZONE 'America/Sao_Paulo') <> 0 THEN
       RAISE EXCEPTION 'Os atendimentos devem começar em intervalos de 5 minutos.'

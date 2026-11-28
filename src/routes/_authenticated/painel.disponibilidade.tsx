@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,6 +45,16 @@ function Availability() {
   const dayOfWeek = parseDate(selectedDate).getDay();
   const weeklyPeriods = weekly.filter((x: any) => x.day_of_week === dayOfWeek)
     .map((x: any) => ({ start_time: String(x.start_time).slice(0,5), end_time: String(x.end_time).slice(0,5) }));
+
+  useEffect(() => {
+    if (!calendarQuery.data) return;
+    const row = (calendarQuery.data.daily as DailyRow[]).find((item) => item.available_date === selectedDate);
+    const weekday = parseDate(selectedDate).getDay();
+    const defaults = calendarQuery.data.weekly.filter((item: any) => item.day_of_week === weekday)
+      .map((item: any) => ({ start_time: String(item.start_time).slice(0,5), end_time: String(item.end_time).slice(0,5) }));
+    setEnabled(row ? row.is_available : true);
+    setPeriods(row ? (row.intervals ?? []) : defaults.length ? defaults : [{ start_time: "09:00", end_time: "18:00" }]);
+  }, [calendarQuery.data, selectedDate]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["daily-barber-availability", selectedBarber] });
   const save = useMutation({
     mutationFn: () => saveDailyBarberAvailability({ data: {

@@ -75,6 +75,7 @@ function Config() {
   async function saveHours(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!shop) return;
+    try {
     for (const day of hours) {
       if (!day.is_closed && ((!day.open_time || !day.close_time) || day.open_time >= day.close_time)) {
         toast.error(`Confira os horários de ${weekdays[day.day_of_week]}.`);
@@ -103,6 +104,9 @@ function Config() {
     setHoursConfigured(true);
     await qc.invalidateQueries({ queryKey: ["barbershop-weekly-hours", shop.id] });
     toast.success("Horários gerais salvos. A agenda pública respeitará esse funcionamento.");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Não foi possível salvar os horários.");
+    }
   }
 
   async function uploadLogo(file?: File) {

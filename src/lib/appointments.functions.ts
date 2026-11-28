@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { apptIdSchema, newAppointmentSchema, rangeSchema, statusSchema } from "./appointment-schema";
 import { overlaps, spInstant } from "./sp-time";
+import { fitsShiftWithBuffer, hasRequiredAppointmentGap } from "./working-shifts";
 import { fetchAllRows } from "./paginated-query";
 
 type Ctx = { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string };
@@ -35,41 +36,44 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
   if (barberResult.error || !barberResult.data) throw new Error("Barbeiro não encontrado ou inativo nesta barbearia.");
   if (customerResult.error || !customerResult.data) throw new Error("Cliente não encontrado nesta barbearia.");
   const svc = serviceResult.data;
+  if (Number(data.time.slice(3, 5)) % 5 !== 0) throw new Error("Os agendamentos devem começar em intervalos de 5 minutos.");
   const starts = spInstant(data.date, data.time);
   const ends = new Date(new Date(starts).getTime() + svc.duration_minutes * 60000).toISOString();
+  const bufferedEnd = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
+  const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
   const availabilityDb = context.supabase as any;
   const weekday = new Date(`${data.date}T12:00:00Z`).getUTCDay();
-  const { data: workingHours, error: hoursError } = await availabilityDb.from("barber_weekly_hours")
-    .select("start_time,end_time").eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("day_of_week", weekday);
-  if (hoursError) throw new Error("Não foi possível validar o expediente do barbeiro. Verifique a configuração de disponibilidade no Supabase.");
-  const localStart = data.time;
-  const localEndDate = new Date(new Date(starts).getTime() + svc.duration_minutes * 60000);
-  const localEndParts = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(localEndDate);
+  const [weeklyResult, dailyResult] = await Promise.all([
+    availabilityDb.from("barber_weekly_hours").select("start_time,end_time")
+      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("day_of_week", weekday),
+    availabilityDb.from("barber_daily_availability").select("is_available,intervals")
+      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("available_date", data.date).maybeSingle(),
+  ]);
+  if (weeklyResult.error || dailyResult.error) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
+  const periods = dailyResult.data
+    ? (dailyResult.data.is_available ? dailyResult.data.intervals ?? [] : [])
+    : weeklyResult.data ?? [];
+  const localEndDate = new Date(ends);
   const localEndDateKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(localEndDate);
-  if (localEndDateKey !== data.date || !(workingHours ?? []).some((h: any) => localStart >= h.start_time.slice(0, 5) && localEndParts <= h.end_time.slice(0, 5))) {
-    throw new Error("Este horário está fora do expediente configurado para o barbeiro.");
+  if (localEndDateKey !== data.date || !fitsShiftWithBuffer(data.time, svc.duration_minutes, periods)) {
+    throw new Error("O atendimento e o intervalo obrigatório de 5 minutos precisam caber no turno de trabalho.");
   }
+
   const { data: blocks, error: blocksError } = await availabilityDb.from("barber_time_blocks")
     .select("starts_at,ends_at").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
-    .lt("starts_at", ends).gt("ends_at", starts);
+    .lt("starts_at", bufferedEnd).gt("ends_at", starts);
   if (blocksError) throw new Error("Não foi possível validar os bloqueios do barbeiro.");
-  if ((blocks ?? []).some((b: any) => overlaps(starts, ends, b.starts_at, b.ends_at))) {
+  if ((blocks ?? []).some((block: any) => overlaps(starts, bufferedEnd, block.starts_at, block.ends_at))) {
     throw new Error("O barbeiro está indisponível neste horário.");
   }
 
-  // Use interval overlap in the database query, not only appointment start time.
-  // A previous appointment may begin before this one and still extend into it.
   const { data: conflictingAppointments, error: conflictError } = await context.supabase
-    .from("appointments")
-    .select("starts_at, ends_at")
-    .eq("barbershop_id", shopId)
-    .eq("barber_id", data.barber_id)
-    .neq("status", "cancelado")
-    .lt("starts_at", ends)
-    .gt("ends_at", starts);
+    .from("appointments").select("starts_at, ends_at").eq("barbershop_id", shopId)
+    .eq("barber_id", data.barber_id).neq("status", "cancelado")
+    .lt("starts_at", bufferedEnd).gt("ends_at", bufferStart);
   if (conflictError) throw new Error("Não foi possível verificar conflitos na agenda. Tente novamente.");
-  if ((conflictingAppointments ?? []).some((a) => overlaps(starts, ends, a.starts_at, a.ends_at ?? a.starts_at))) {
-    throw new Error("Este barbeiro já tem um atendimento nesse horário.");
+  if (hasRequiredAppointmentGap(new Date(starts).getTime(), new Date(ends).getTime(), conflictingAppointments ?? [])) {
+    throw new Error("Este barbeiro precisa de 5 minutos livres entre atendimentos.");
   }
 
   const r = await context.supabase.from("appointments").insert({ barbershop_id: shopId, customer_id: data.customer_id, service_id: data.service_id, barber_id: data.barber_id, starts_at: starts, ends_at: ends, price: svc.price, notes: data.notes || null }).select("id").single();

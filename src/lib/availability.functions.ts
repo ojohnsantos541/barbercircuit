@@ -23,7 +23,7 @@ const weeklySchema = z.object({
   barber_id: z.string().uuid(),
   days: z.array(z.object({
     day_of_week: z.number().int().min(0).max(6),
-    intervals: z.array(intervalSchema).max(6),
+    intervals: z.array(intervalSchema).max(12),
   })).length(7),
 });
 
@@ -86,6 +86,31 @@ export const saveBarberWeeklyHours = createServerFn({ method: "POST" })
     const { data: barber, error: barberError } = await db.from("barbers")
       .select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
     if (barberError || !barber) throw new Error("Profissional não encontrado nesta barbearia.");
+
+    const { data: futureAppointments, error: futureAppointmentsError } = await db.from("appointments")
+      .select("starts_at,ends_at").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+      .neq("status", "cancelado").gt("starts_at", new Date().toISOString());
+    if (futureAppointmentsError) throw new Error("Não foi possível proteger os agendamentos existentes.");
+    const { data: dateOverrides, error: overridesError } = await db.from("barber_daily_availability")
+      .select("available_date,is_available,intervals").eq("barbershop_id", shopId)
+      .eq("barber_id", data.barber_id).gte("available_date", new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
+    if (overridesError) throw new Error("Não foi possível verificar as exceções de disponibilidade.");
+    const overrideByDate = new Map((dateOverrides ?? []).map((row: any) => [row.available_date, row]));
+    for (const appointment of futureAppointments ?? []) {
+      const localStart = new Date(appointment.starts_at);
+      const localEnd = new Date(appointment.ends_at);
+      const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(localStart);
+      const startTime = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(localStart);
+      const endTime = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(localEnd);
+      const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+      const override: any = overrideByDate.get(date);
+      const allowed = override
+        ? (override.is_available ? override.intervals ?? [] : [])
+        : data.days.find((day) => day.day_of_week === weekday)?.intervals ?? [];
+      if (!allowed.some((period: any) => period.start_time <= startTime && period.end_time >= endTime)) {
+        throw new Error("Não é possível reduzir este expediente: há agendamentos futuros que precisam continuar dentro do horário de trabalho. Preserve os horários desses atendimentos.");
+      }
+    }
 
     const { data: existing, error: existingError } = await db.from("barber_weekly_hours")
       .select("id,day_of_week,start_time,end_time")

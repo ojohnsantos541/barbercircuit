@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CalendarDays, ChevronLeft, ChevronRight, Clock3, Plus, Save, Trash2 } from "lucide-react";
+import { Ban, CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/barber/ui";
 import { validateWorkingPeriods } from "@/lib/working-shifts";

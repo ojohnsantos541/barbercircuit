@@ -186,7 +186,7 @@ export const deleteBarberTimeBlock = createServerFn({ method: "POST" }).middlewa
 
 const dailySchema = z.object({
   barber_id: z.string().uuid(),
-  available_date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  available_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   is_available: z.boolean(),
   intervals: z.array(intervalSchema).max(12),
 });

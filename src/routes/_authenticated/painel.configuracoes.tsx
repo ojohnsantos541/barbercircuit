@@ -6,6 +6,7 @@ import { ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { PageHeader, Panel } from "@/components/barber/ui";
 import { myShopQuery, slugify } from "@/lib/my-shop";
@@ -17,64 +18,18 @@ export const Route = createFileRoute("/_authenticated/painel/configuracoes")({
   component: Config,
 });
 
-const weekdays = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"] as const;
-type DayHours = { day_of_week: number; is_closed: boolean; open_time: string; close_time: string; break_start: string; break_end: string };
-type HoursGroup = { id: string; days: number[]; is_closed: boolean; open_time: string; close_time: string; break_start: string; break_end: string };
-const emptyHours = (): DayHours[] => weekdays.map((_, day_of_week) => ({
-  day_of_week, is_closed: true, open_time: "09:00", close_time: "18:00", break_start: "", break_end: "",
-}));
-const groupHours = (days: DayHours[]): HoursGroup[] => {
-  const groups = new Map<string, HoursGroup>();
-  for (const day of days) {
-    const key = [day.is_closed, day.open_time, day.close_time, day.break_start, day.break_end].join("|");
-    const existing = groups.get(key);
-    if (existing) existing.days.push(day.day_of_week);
-    else groups.set(key, { id: `group-${groups.size + 1}`, days: [day.day_of_week], is_closed: day.is_closed, open_time: day.open_time, close_time: day.close_time, break_start: day.break_start, break_end: day.break_end });
-  }
-  return [...groups.values()];
-};
-
 function Config() {
   const { data: shop, isPending, error } = useQuery(myShopQuery);
-  const [form, setForm] = useState({ name: "", address: "", phone: "", slug: "", slogan: "", logo_url: "" });
+  const [form, setForm] = useState({ name: "", address: "", phone: "", slug: "", slogan: "", logo_url: "", public_hours_text: "" });
   const [slugEdited, setSlugEdited] = useState(false);
-  const [hourGroups, setHourGroups] = useState<HoursGroup[]>(() => groupHours(emptyHours()));
-  const [hoursConfigured, setHoursConfigured] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoInputKey, setLogoInputKey] = useState(0);
   const qc = useQueryClient();
   const save = useServerFn(updateMyShop);
 
-  const hoursQuery = useQuery({
-    queryKey: ["barbershop-weekly-hours", shop?.id],
-    enabled: Boolean(shop?.id),
-    queryFn: async () => {
-      const { data, error } = await supabase.from("barbershop_weekly_hours").select("*").eq("barbershop_id", shop!.id).order("day_of_week");
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-
   useEffect(() => {
-    if (shop) setForm({ name: shop.name, address: shop.address ?? "", phone: shop.phone ?? "", slug: shop.slug, slogan: shop.slogan ?? "", logo_url: shop.logo_url ?? "" });
+    if (shop) setForm({ name: shop.name, address: shop.address ?? "", phone: shop.phone ?? "", slug: shop.slug, slogan: shop.slogan ?? "", logo_url: shop.logo_url ?? "", public_hours_text: shop.public_hours_text ?? "" });
   }, [shop]);
-
-  useEffect(() => {
-    if (!hoursQuery.data) return;
-    setHoursConfigured(hoursQuery.data.length > 0);
-    const next = emptyHours();
-    for (const saved of hoursQuery.data) {
-      next[saved.day_of_week] = {
-        day_of_week: saved.day_of_week,
-        is_closed: saved.is_closed,
-        open_time: saved.open_time?.slice(0, 5) ?? "09:00",
-        close_time: saved.close_time?.slice(0, 5) ?? "18:00",
-        break_start: saved.break_start?.slice(0, 5) ?? "",
-        break_end: saved.break_end?.slice(0, 5) ?? "",
-      };
-    }
-    setHourGroups(groupHours(next));
-  }, [hoursQuery.data]);
 
   const publicUrl = useMemo(() => typeof window !== "undefined" ? `${window.location.origin}/b/${form.slug}` : `/b/${form.slug}`, [form.slug]);
   const saveMutation = useMutation({
@@ -82,49 +37,6 @@ function Config() {
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["my-shop"] }); toast.success("Dados da barbearia atualizados."); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível salvar."),
   });
-
-  async function saveHours(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!shop) return;
-    try {
-    const assignedDays = hourGroups.flatMap((group) => group.days);
-    const duplicatedDays = assignedDays.filter((day, index) => assignedDays.indexOf(day) !== index);
-    const missingDays = weekdays.map((_, day) => day).filter((day) => !assignedDays.includes(day));
-    if (duplicatedDays.length || missingDays.length || hourGroups.some((group) => group.days.length === 0)) {
-      toast.error("Organize os sete dias da semana: cada dia precisa estar em apenas um grupo.");
-      return;
-    }
-    for (const group of hourGroups) {
-      const dayName = group.days.map((day) => weekdays[day]).join(", ");
-      if (!group.is_closed && ((!group.open_time || !group.close_time) || group.open_time >= group.close_time)) {
-        toast.error(`Confira os horários de ${dayName}.`);
-        return;
-      }
-      if (!group.is_closed && Boolean(group.break_start) !== Boolean(group.break_end)) {
-        toast.error(`Preencha o início e o fim do intervalo de ${dayName}.`);
-        return;
-      }
-      if (!group.is_closed && group.break_start && (group.break_start <= group.open_time || group.break_end <= group.break_start || group.break_end >= group.close_time)) {
-        toast.error(`O intervalo de ${dayName} precisa ficar dentro do expediente.`);
-        return;
-      }
-    }
-    const payload = hourGroups.flatMap((group) => group.days.map((day_of_week) => ({
-      barbershop_id: shop.id, day_of_week, is_closed: group.is_closed,
-      open_time: group.is_closed ? null : group.open_time,
-      close_time: group.is_closed ? null : group.close_time,
-      break_start: group.is_closed || !group.break_start ? null : group.break_start,
-      break_end: group.is_closed || !group.break_end ? null : group.break_end,
-    })));
-    const { error: saveError } = await supabase.from("barbershop_weekly_hours").upsert(payload, { onConflict: "barbershop_id,day_of_week" });
-    if (saveError) throw saveError;
-    setHoursConfigured(true);
-    await qc.invalidateQueries({ queryKey: ["barbershop-weekly-hours", shop.id] });
-    toast.success("Horários gerais salvos. A agenda pública respeitará esse funcionamento.");
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Não foi possível salvar os horários.");
-    }
-  }
 
   async function uploadLogo(file?: File) {
     if (!file || !shop) return;
@@ -205,37 +117,21 @@ function Config() {
       </Panel>
     </div>
     <div className="mt-4">
-      <Panel title="Horário geral de funcionamento">
-        <p className="mb-4 text-sm text-muted-foreground">Define o período em que a barbearia funciona. A agenda de cada profissional continua independente e os horários públicos precisam respeitar os dois expedientes.</p>
-        {hoursQuery.isPending ? <p className="text-sm text-muted-foreground">Carregando horários...</p> : hoursQuery.error ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar os horários gerais.</p> : (
-          <form className="space-y-3" onSubmit={saveHours}>
-            {!hoursConfigured && <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">Ainda não configurado. Até salvar pela primeira vez, a disponibilidade existente dos profissionais continua valendo.</p>}
-            <div className="space-y-3">
-              {hourGroups.map((group, index) => <section key={group.id} className="space-y-3 rounded-lg border p-3">
-                <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Grupo de horários {index + 1}</h3>
-                  <Button type="button" size="sm" variant="ghost" disabled={hourGroups.length === 1} onClick={() => setHourGroups((current) => current.filter((item) => item.id !== group.id))}>Remover grupo</Button>
-                </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-2">
-                  {weekdays.map((dayName, day) => <label key={day} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={group.days.includes(day)} onChange={(event) => setHourGroups((current) => current.map((item) => {
-                      if (event.target.checked) return item.id === group.id ? { ...item, days: [...item.days, day].sort((a, b) => a - b) } : { ...item, days: item.days.filter((value) => value !== day) };
-                      return item.id === group.id ? { ...item, days: item.days.filter((value) => value !== day) } : item;
-                    }))} />{dayName}
-                  </label>)}
-                </div>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={group.is_closed} onChange={(event) => setHourGroups((current) => current.map((item) => item.id === group.id ? { ...item, is_closed: event.target.checked } : item))} /> Barbearia fechada nesses dias</label>
-                {!group.is_closed && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <label className="space-y-1 text-xs text-muted-foreground">Abre<Input type="time" required value={group.open_time} onChange={(event) => setHourGroups((current) => current.map((item) => item.id === group.id ? { ...item, open_time: event.target.value } : item))} /></label>
-                  <label className="space-y-1 text-xs text-muted-foreground">Fecha<Input type="time" required value={group.close_time} onChange={(event) => setHourGroups((current) => current.map((item) => item.id === group.id ? { ...item, close_time: event.target.value } : item))} /></label>
-                  <label className="space-y-1 text-xs text-muted-foreground">Início do intervalo<Input type="time" value={group.break_start} onChange={(event) => setHourGroups((current) => current.map((item) => item.id === group.id ? { ...item, break_start: event.target.value } : item))} /></label>
-                  <label className="space-y-1 text-xs text-muted-foreground">Fim do intervalo<Input type="time" value={group.break_end} onChange={(event) => setHourGroups((current) => current.map((item) => item.id === group.id ? { ...item, break_end: event.target.value } : item))} /></label>
-                </div>}
-              </section>)}
-              <Button type="button" variant="outline" onClick={() => setHourGroups((current) => [...current, { id: `group-${Date.now()}`, days: [], is_closed: false, open_time: "09:00", close_time: "18:00", break_start: "", break_end: "" }])}>Adicionar grupo de horários</Button>
-            </div>
-            <Button type="submit" disabled={hoursQuery.isFetching}>Salvar horários gerais</Button>
-          </form>
-        )}
+      <Panel title="Horário de funcionamento">
+        <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); saveMutation.mutate({ data: form }); }}>
+          <p className="text-sm text-muted-foreground">Escreva de forma simples os horários da barbearia, incluindo finais de semana e feriados. Essas informações aparecem na página pública apenas para orientar os clientes. Os agendamentos seguem exclusivamente a disponibilidade do profissional selecionado.</p>
+          <Textarea
+            id="shop-public-hours"
+            rows={6}
+            maxLength={2000}
+            value={form.public_hours_text}
+            onChange={(event) => setForm((current) => ({ ...current, public_hours_text: event.target.value }))}
+            placeholder={"Segunda a sexta: das 12:00 às 20:00.\nSábados: das 09:00 às 18:00.\nDomingos: fechado.\nFeriados: das 09:00 às 13:00."}
+            aria-label="Horário de funcionamento da barbearia"
+          />
+          <p className="text-xs text-muted-foreground">Até 2.000 caracteres. Use uma linha para cada informação, se preferir.</p>
+          <Button type="submit" disabled={saveMutation.isPending}>{saveMutation.isPending ? "Salvando..." : "Salvar horário de funcionamento"}</Button>
+        </form>
       </Panel>
     </div>
   </>;

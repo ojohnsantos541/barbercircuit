@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/painel/disponibilidade")({
 type Period = { start_time: string; end_time: string };
 type DailyRow = { id: string; barber_id: string; available_date: string; is_available: boolean; intervals: Period[] };
 type BlockForm = { date: string; end_date: string; all_day: boolean; start_time: string; end_time: string; reason: string };
-const field = "h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
+const field = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const emptyBlock = (): BlockForm => ({ date: today(), end_date: today(), all_day: false, start_time: "12:00", end_time: "13:00", reason: "" });
 const dateKey = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
@@ -160,16 +160,16 @@ function Availability() {
           </select>
         </label>
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/[0.04] p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground">Disponíveis</p><p className="mt-1 text-xl font-semibold tabular-nums text-emerald-300">{availableCount}</p></div>
-          <div className="rounded-xl border border-rose-500/15 bg-rose-500/[0.04] p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground">Folgas</p><p className="mt-1 text-xl font-semibold tabular-nums text-rose-300">{offCount}</p></div>
-          <div className="rounded-xl border border-amber-500/15 bg-amber-500/[0.04] p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground">Pendentes</p><p className="mt-1 text-xl font-semibold tabular-nums text-amber-300">{pendingCount}</p></div>
+          <div className="rounded-lg border border-emerald-500/15 bg-emerald-500/[0.04] p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground">Disponíveis</p><p className="mt-1 text-xl font-semibold tabular-nums text-emerald-300">{availableCount}</p></div>
+          <div className="rounded-lg border border-rose-500/15 bg-rose-500/[0.04] p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground">Folgas</p><p className="mt-1 text-xl font-semibold tabular-nums text-rose-300">{offCount}</p></div>
+          <div className="rounded-lg border border-amber-500/15 bg-amber-500/[0.04] p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground">Pendentes</p><p className="mt-1 text-xl font-semibold tabular-nums text-amber-300">{pendingCount}</p></div>
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-xl border bg-muted/20 p-2">
+        <div className="flex items-center justify-between gap-2 rounded-lg border p-3">
           <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-lg" aria-label="Mês anterior" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1, 12))}><ChevronLeft className="h-4 w-4"/></Button>
-          <h2 className="font-display text-xl font-semibold capitalize tracking-wide">{monthName(month)}</h2>
+          <h2 className="font-display text-lg font-semibold capitalize">{monthName(month)}</h2>
           <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-lg" aria-label="Próximo mês" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1, 12))}><ChevronRight className="h-4 w-4"/></Button>
         </div>
-        <div className="grid grid-cols-7 gap-2">
+        <div className="grid grid-cols-7 gap-1">
           {weekdays.map(day => <div key={day} className="py-2 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-xs">{day}</div>)}
           {calendarCells.map((day, index) => {
             if (!day) return <div key={`blank-${index}`} />;
@@ -180,7 +180,7 @@ function Availability() {
             const dayBlockCount = blocks.filter((item: any) => blockTouchesDate(item, date)).length;
             const color = status === "available" ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15" : status === "off" ? "bg-rose-500/10 text-rose-300 hover:bg-rose-500/15" : "bg-amber-500/[0.07] text-amber-200/80 hover:bg-amber-500/10";
             return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day} de ${monthName(month)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)` : ""}`}
-              className={`relative aspect-square min-h-10 min-w-0 rounded-xl border text-sm font-semibold tabular-nums transition-all duration-150 sm:min-h-12 ${color} ${selected ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_1px_var(--color-primary)]" : "border-border/60"}`}><span>{day}</span>{dayBlockCount > 0 && <span className="absolute bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" aria-hidden="true"/>}</button>;
+              className={`relative min-h-14 min-w-0 rounded-md border px-1 py-1 text-sm font-semibold tabular-nums transition-colors hover:bg-accent ${color} ${selected ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "border-border/60"}`}><span>{day}</span>{dayBlockCount > 0 && <span className="absolute bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" aria-hidden="true"/>}</button>;
           })}
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-[11px] text-muted-foreground sm:text-xs">
@@ -193,7 +193,7 @@ function Availability() {
 
       <section className="panel space-y-4 p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-primary/10 p-2 text-primary"><CalendarDays className="h-5 w-5"/></div>
+          <div className="rounded-lg bg-primary/10 p-2 text-primary"><CalendarDays className="h-5 w-5"/></div>
           <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-semibold capitalize">{selectedLabel}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{selectedStatus === "available" ? "Dia configurado para receber agendamentos." : selectedStatus === "off" ? "Dia marcado como folga e indisponível." : "Este dia ainda não foi configurado e não recebe agendamentos."}</p>
           </div>
@@ -207,7 +207,7 @@ function Availability() {
           </div>)}
         </div>}
         {selectedStatus === "available" && !editing && <div className="space-y-2">
-          {(selectedRow?.intervals ?? []).map((period, index) => <div key={index} className="flex items-center justify-between rounded-xl border p-3 text-sm"><span className="font-medium">Turno {index + 1}</span><span className="tabular-nums">{period.start_time.slice(0,5)} – {period.end_time.slice(0,5)}</span></div>)}
+          {(selectedRow?.intervals ?? []).map((period, index) => <div key={index} className="flex items-center justify-between rounded-lg border p-3 text-sm"><span className="font-medium">Turno {index + 1}</span><span className="tabular-nums">{period.start_time.slice(0,5)} – {period.end_time.slice(0,5)}</span></div>)}
           <Button type="button" variant="outline" className="w-full" onClick={() => { setPeriods((selectedRow?.intervals ?? []).map(p => ({ start_time: p.start_time.slice(0,5), end_time: p.end_time.slice(0,5) }))); setEditing(true); }}>Editar horários</Button>
         </div>}
         {selectedStatus !== "available" && !editing && <Button type="button" className="w-full" onClick={() => { setPeriods([{ start_time: "09:00", end_time: "18:00" }]); setEditing(true); }}>Configurar este dia</Button>}
@@ -228,8 +228,8 @@ function Availability() {
           </section>
         </div>}
         {editing && <div className="space-y-3">
-          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">Informe cada turno. Os espaços entre turnos serão pausas automáticas e não receberão agendamentos.</div>
-          {periods.map((period, index) => <div key={index} className="rounded-xl border p-3">
+          <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">Informe cada turno. Os espaços entre turnos serão pausas automáticas e não receberão agendamentos.</div>
+          {periods.map((period, index) => <div key={index} className="rounded-lg border p-3">
             <div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold text-muted-foreground">TURNO {index + 1}</span><button type="button" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-destructive hover:bg-destructive/10" onClick={() => setPeriods(current => current.filter((_, i) => i !== index))}><Trash2 className="h-4 w-4"/>Remover</button></div>
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1 text-xs text-muted-foreground">Início<input className={field} type="time" step="60" value={period.start_time} onChange={event => updatePeriod(index, "start_time", event.target.value)}/></label>
@@ -242,16 +242,16 @@ function Availability() {
           <Button type="button" variant="outline" className="w-full text-red-600" disabled={saveDay.isPending} onClick={() => saveDay.mutate(false)}>Marcar como folga</Button>
           <Button type="button" variant="ghost" className="w-full" onClick={() => { setEditing(false); setPeriods(selectedRow?.is_available ? selectedRow.intervals : []); }}>Cancelar edição</Button>
         </div>}
-        {notice && <p role="status" className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">{notice}</p>}
+        {notice && <p role="status" className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">{notice}</p>}
       </section>
 
       <section className="panel space-y-4 p-4 sm:p-5">
-        <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-2 text-primary"><Ban className="h-5 w-5"/></div><div><h2 className="font-display text-xl font-semibold">Bloqueios pontuais</h2><p className="mt-1 text-sm text-muted-foreground">Use para compromissos ou pausas excepcionais em dias já configurados.</p></div></div>
+        <div className="flex items-start gap-3"><div className="rounded-lg bg-primary/10 p-2 text-primary"><Ban className="h-5 w-5"/></div><div><h2 className="font-display text-xl font-semibold">Bloqueios pontuais</h2><p className="mt-1 text-sm text-muted-foreground">Use para compromissos ou pausas excepcionais em dias já configurados.</p></div></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1.5 text-xs text-muted-foreground">Data inicial<input className={field} type="date" value={block.date} onChange={event => updateBlock({ date: event.target.value, end_date: event.target.value })}/></label>
           {block.all_day ? <label className="space-y-1.5 text-xs text-muted-foreground">Data final<input className={field} type="date" min={block.date} value={block.end_date} onChange={event => updateBlock({ end_date: event.target.value })}/></label> : <div className="grid grid-cols-2 gap-2"><label className="space-y-1.5 text-xs text-muted-foreground">Início<input className={field} type="time" step="60" value={block.start_time} onChange={event => updateBlock({ start_time: event.target.value })}/></label><label className="space-y-1.5 text-xs text-muted-foreground">Fim<input className={field} type="time" step="60" value={block.end_time} onChange={event => updateBlock({ end_time: event.target.value })}/></label></div>}
         </div>
-        <label className="flex min-h-11 items-center gap-3 rounded-xl border px-3 text-sm"><input type="checkbox" checked={block.all_day} onChange={event => updateBlock({ all_day: event.target.checked, end_date: block.date })} className="h-4 w-4"/>Dia inteiro / vários dias</label>
+        <label className="flex min-h-10 items-center gap-3 rounded-lg border px-3 text-sm"><input type="checkbox" checked={block.all_day} onChange={event => updateBlock({ all_day: event.target.checked, end_date: block.date })} className="h-4 w-4"/>Dia inteiro / vários dias</label>
         <label className="block space-y-1.5 text-xs text-muted-foreground">Motivo (opcional)<input className={field} maxLength={160} placeholder="Ex.: compromisso, reunião..." value={block.reason} onChange={event => updateBlock({ reason: event.target.value })}/></label>
         <Button className="w-full sm:w-auto" onClick={() => { setNotice(""); checkBlockConflicts.mutate(); }} disabled={checkBlockConflicts.isPending || addBlock.isPending || !selectedBarber || !block.date || (block.all_day ? block.end_date < block.date : block.start_time >= block.end_time)}><Plus className="mr-2 h-4 w-4"/>{checkBlockConflicts.isPending ? "Verificando agendamentos..." : addBlock.isPending ? "Salvando..." : "Adicionar bloqueio"}</Button>
         {blockConflicts.length > 0 && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" role="presentation">
@@ -275,7 +275,7 @@ function Availability() {
           </section>
         </div>}
         <div className="space-y-2"><h3 className="text-sm font-semibold">Bloqueios cadastrados</h3>
-          {blocks.length === 0 ? <p className="rounded-xl bg-muted/40 p-3 text-sm text-muted-foreground">Nenhum bloqueio futuro cadastrado.</p> : blocks.map((item: any) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border p-3"><div className="min-w-0"><p className="text-sm font-medium">{new Date(item.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} – {new Date(item.ends_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p><p className="text-xs text-muted-foreground">{item.reason || "Bloqueio sem descrição"}</p></div><Button type="button" size="icon" variant="ghost" aria-label="Remover bloqueio" disabled={removeBlock.isPending} onClick={() => removeBlock.mutate(item.id)}><Trash2 className="h-4 w-4 text-destructive"/></Button></div>)}
+          {blocks.length === 0 ? <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">Nenhum bloqueio futuro cadastrado.</p> : blocks.map((item: any) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><p className="text-sm font-medium">{new Date(item.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} – {new Date(item.ends_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p><p className="text-xs text-muted-foreground">{item.reason || "Bloqueio sem descrição"}</p></div><Button type="button" size="icon" variant="ghost" aria-label="Remover bloqueio" disabled={removeBlock.isPending} onClick={() => removeBlock.mutate(item.id)}><Trash2 className="h-4 w-4 text-destructive"/></Button></div>)}
         </div>
         <p className="text-xs text-muted-foreground">Os bloqueios não apagam agendamentos. Se já existir atendimento no período, o sistema impede o cadastro.</p>
       </section>

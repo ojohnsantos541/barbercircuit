@@ -24,7 +24,7 @@ export function ShopOnboarding() {
       {
         id: u.user.id,
         full_name: typeof u.user.user_metadata?.['full_name'] === "string"
-          ? u.user.user_metadata.full_name.trim() || null
+          ? u.user.user_metadata['full_name'].trim() || null
           : null,
       },
       { onConflict: "id", ignoreDuplicates: true },

@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { ArrowDownRight, ArrowUpRight, PiggyBank, Wallet, Trash2 } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Loader2, PiggyBank, Wallet, Trash2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,9 +31,11 @@ function Financeiro() {
   const qc=useQueryClient();
   const add=useServerFn(createExpense),remove=useServerFn(deleteExpense);
   const [form,setForm]=useState({description:"",category:"Geral",amount:"",expense_date:today});
+  const [deleteConfirmOpen,setDeleteConfirmOpen]=useState(false);
+  const [expenseToDelete,setExpenseToDelete]=useState<{id:string;description:string}|null>(null);
   const refresh=async()=>{await qc.invalidateQueries({queryKey:["owner-financial"]});await qc.invalidateQueries({queryKey:["owner-dashboard"]});};
   const create=useMutation({mutationFn:add,onSuccess:async()=>{setForm({description:"",category:"Geral",amount:"",expense_date:today});await refresh();toast.success("Despesa registrada.");},onError:e=>toast.error(e instanceof Error?e.message:"Não foi possível registrar.")});
-  const del=useMutation({mutationFn:remove,onSuccess:async()=>{await refresh();toast.success("Despesa excluída.");},onError:e=>toast.error(e instanceof Error?e.message:"Não foi possível excluir.")});
+  const del=useMutation({mutationFn:remove,onSuccess:async()=>{setDeleteConfirmOpen(false);setExpenseToDelete(null);await refresh();toast.success("Despesa excluída.");},onError:e=>toast.error(e instanceof Error?e.message:"Não foi possível excluir.")});
   const appointments=data?.appointments??[],expenses=data?.expenses??[];
   const months=[2,1,0].map(back=>{const key=monthOffset(today,back);const d=new Date(key+"-15T12:00:00");return {key,label:d.toLocaleDateString("pt-BR",{month:"short",timeZone:"America/Sao_Paulo"}),Receitas:appointments.filter(a=>spParts(a.starts_at).date.startsWith(key)).reduce((s,a)=>s+Number(a.price),0),Despesas:expenses.filter(e=>e.expense_date.startsWith(key)).reduce((s,e)=>s+Number(e.amount),0)};});
   const current=months[2]??{key:monthKey(today),Receitas:0,Despesas:0,label:""};
@@ -64,7 +67,7 @@ function Financeiro() {
           {recent.length===0?<p className="text-sm text-muted-foreground">Nenhum atendimento concluído neste período.</p>:<ul className="divide-y">{recent.map(a=><li key={a.id} className="flex justify-between gap-3 py-2.5 text-sm"><span>{a.services?.name??"Atendimento"} <span className="text-muted-foreground">· {dateBR(spParts(a.starts_at).date)}</span></span><span className="whitespace-nowrap text-success">+ {brl(Number(a.price))}</span></li>)}</ul>}
         </Panel>
         <Panel title="Despesas registradas" >
-          {expenses.length===0?<p className="text-sm text-muted-foreground">Nenhuma despesa cadastrada no período.</p>:<ul className="divide-y">{expenses.map(e=><li key={e.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><span className="min-w-0 flex-1"><span className="block truncate">{e.description}</span><span className="text-xs text-muted-foreground">{e.category??"Geral"} · {dateBR(e.expense_date)}</span></span><span className="whitespace-nowrap text-destructive">− {brl(Number(e.amount))}</span><Button size="icon" variant="ghost" aria-label={`Excluir despesa ${e.description}`} disabled={del.isPending} onClick={()=>{if(confirm("Excluir esta despesa?"))del.mutate({data:{id:e.id}});}}><Trash2 className="h-4 w-4"/></Button></li>)}</ul>}
+          {expenses.length===0?<p className="text-sm text-muted-foreground">Nenhuma despesa cadastrada no período.</p>:<ul className="divide-y">{expenses.map(e=><li key={e.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><span className="min-w-0 flex-1"><span className="block truncate">{e.description}</span><span className="text-xs text-muted-foreground">{e.category??"Geral"} · {dateBR(e.expense_date)}</span></span><span className="whitespace-nowrap text-destructive">− {brl(Number(e.amount))}</span><Button size="icon" variant="ghost" aria-label={`Excluir despesa ${e.description}`} disabled={del.isPending} onClick={()=>{setExpenseToDelete({id:e.id,description:e.description});setDeleteConfirmOpen(true);}}><Trash2 className="h-4 w-4"/></Button></li>)}</ul>}
         </Panel>
       </div>
     </>}

@@ -31,9 +31,9 @@ function Agenda() {
   const [section, setSection] = useState<"agenda" | "historico">("agenda");
   const [view, setView] = useState<View>("dia");
   const [cursor, setCursor] = useState(() => new Date());
-  const { data: appts = [], error } = useQuery(monthQuery(cursor));
-  const { data: cat } = useQuery(catalogQuery);
-  const { data: availability, error: availabilityError } = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability() });
+  const { data: appts = [], error } = useQuery({ ...monthQuery(cursor), enabled: section === "agenda" });
+  const { data: cat } = useQuery({ ...catalogQuery, enabled: section === "agenda" });
+  const { data: availability, error: availabilityError } = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability(), enabled: section === "agenda" });
   const barbers = cat?.barbers ?? [];
   const list = appts.map((a) => ({ ...a, ...spParts(a.starts_at) })) as (Appt & { date: string; time: string })[];
   const byDate = (d: string) => list.filter((a) => a.date === d);

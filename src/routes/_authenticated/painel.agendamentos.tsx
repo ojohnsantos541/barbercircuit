@@ -194,7 +194,7 @@ function HistoryView() {
   const moveMonth = (amount: number) => setMonthCursor((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1));
   return (
     <section className="panel mt-4 space-y-4 p-4 sm:p-5">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground"><History className="h-4 w-4" />Consulte todos os eventos por data</div>
+      <div className="flex items-center gap-2 text-sm text-muted-foreground"><History className="h-4 w-4" />Eventos organizados pelo dia marcado para o atendimento</div>
       <div className="rounded-lg border p-3">
         <div className="mb-3 flex items-center justify-between gap-2">
           <Button size="icon" variant="ghost" onClick={() => moveMonth(-1)} aria-label="Mês anterior"><ChevronLeft /></Button>
@@ -220,7 +220,7 @@ function HistoryView() {
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Histórico de {new Date(selectedDate + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}</h3>
+        <h3 className="font-semibold">Atendimentos de {new Date(selectedDate + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}</h3>
         <span className="text-xs text-muted-foreground">{data?.length ?? 0} eventos</span>
       </div>
       {isLoading && <p className="py-6 text-sm text-muted-foreground">Carregando histórico...</p>}
@@ -234,10 +234,10 @@ function HistoryView() {
         return <article key={event.id} className="space-y-2 border-l-2 pl-3 sm:pl-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h3 className="text-sm font-semibold">{labels[event.event_type] ?? "Alteração no agendamento"}</h3>
-            <time className="text-xs text-muted-foreground">{new Date(event.occurred_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</time>
+            <time className="text-xs text-muted-foreground">Registro: {new Date(event.occurred_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
           </div>
           <p className="text-xs text-muted-foreground">Responsável: {event.actor_name}</p>
-          <p className="text-xs text-muted-foreground">Agendamento: {event.appointment_id.slice(0, 8)}</p>
+          <p className="text-xs text-muted-foreground">Código do agendamento: {event.appointment_id.slice(0, 8)}</p>
           <p className="text-xs font-medium">Data do atendimento: {formatValue("starts_at", appointmentStartsAt)}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {changed.map(([key, title]) => <div key={key} className="rounded-md bg-secondary/60 px-3 py-2 text-xs">

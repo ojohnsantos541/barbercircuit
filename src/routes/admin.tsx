@@ -155,7 +155,7 @@ function PlatformAdminDashboard() {
     statusMutation.mutate({
       shopId: selectedShopId,
       isActive: confirmStatus,
-      reason: reason.trim() || undefined,
+      ...(reason.trim() ? { reason: reason.trim() } : {}),
     });
   };
 

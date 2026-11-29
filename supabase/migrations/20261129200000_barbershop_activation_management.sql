@@ -492,6 +492,13 @@ BEGIN
     FROM public.barbers AS b
     WHERE b.barbershop_id = _shop_id
       AND b.agenda_token IS NOT NULL;
+
+    PERFORM realtime.send(
+      jsonb_build_object('is_active', _is_active),
+      'shop_status_changed',
+      'barbershop-status:' || _shop_id::text,
+      false
+    );
   END IF;
 
   RETURN QUERY

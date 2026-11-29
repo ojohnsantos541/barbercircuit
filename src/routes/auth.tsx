@@ -29,9 +29,11 @@ export function AuthPage() {
     setLoading(true);
     try {
       if (mode === "entrar") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate({ to: redirect, replace: true });
+        const isPlatformAdmin =
+          data.user?.email?.trim().toLowerCase() === "barbercircuit@gmail.com";
+        navigate({ to: isPlatformAdmin ? "/admin" : redirect, replace: true });
       } else if (mode === "recuperar") {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}/reset-password`,

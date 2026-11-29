@@ -30,7 +30,7 @@ function monthQuery(cursor: Date) {
 
 function Agenda() {
   const [section, setSection] = useState<"agenda" | "historico">("agenda");
-  const [view, setView] = useState<View>("dia");
+  const [view, setView] = useState<View>("mes");
   const [selectedBarberId, setSelectedBarberId] = useState("all");
   const [cursor, setCursor] = useState(() => new Date());
   const { data: appts = [], error } = useQuery({ ...monthQuery(cursor), enabled: section === "agenda" });
@@ -90,11 +90,6 @@ function Agenda() {
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="flex w-full rounded-lg bg-secondary p-1 sm:w-auto">
-          {(["dia", "semana", "mes"] as View[]).map((v) => (
-            <button key={v} onClick={() => setView(v)} className={`min-h-10 flex-1 rounded-md px-3 py-1.5 text-xs sm:text-sm ${view === v ? "bg-primary text-primary-foreground font-semibold" : "text-muted-foreground"}`}>{v === "dia" ? "Dia" : v === "semana" ? "Semana" : "Mês"}</button>
-          ))}
         </div>
       </div>) : null}
       </div>
@@ -178,7 +173,7 @@ function Agenda() {
                   const inMonth = day.getMonth() === cursor.getMonth();
                   const selected = key === selectedDate;
                   return (
-                    <button key={key} type="button" onClick={() => { setCursor(day); setView("dia"); }}
+                    <button key={key} type="button" onClick={() => setCursor(day)}
                       aria-pressed={selected}
                       className={`min-h-14 rounded-md px-1 py-1 text-sm transition-colors hover:bg-accent ${selected ? "bg-primary text-primary-foreground hover:bg-primary/90" : inMonth ? "" : "text-muted-foreground/40"}`}>
                       <span className="block">{day.getDate()}</span>
@@ -191,6 +186,27 @@ function Agenda() {
                 <p className="text-xs text-muted-foreground">Selecione um dia para consultar a agenda.</p>
                 <Button size="sm" variant="outline" onClick={() => setCursor(new Date())}>Hoje</Button>
               </div>
+            </div>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">Agenda de {cursor.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</h3>
+                <span className="text-xs text-muted-foreground">{byDate(selectedDate).length} agendamentos</span>
+              </div>
+              {dayCols.length === 0 ? (
+                <div className="rounded-lg border p-5 text-center text-sm text-muted-foreground">Cadastre barbeiros para visualizar a agenda.</div>
+              ) : dayCols.map((barber) => {
+                const items = byDate(selectedDate).filter((appointment) => appointment.barber_id === barber.id).sort((a, b) => a.time.localeCompare(b.time));
+                return (
+                  <section key={barber.id} className="rounded-lg border p-3">
+                    <h4 className="mb-2 text-sm font-semibold">{barber.name}</h4>
+                    {items.length ? (
+                      <div className="space-y-2">{items.map((appointment) => <Card key={appointment.id} a={appointment} />)}</div>
+                    ) : (
+                      <p className="py-2 text-xs text-muted-foreground">Sem atendimentos neste dia.</p>
+                    )}
+                  </section>
+                );
+              })}
             </div>
           </div>
         );

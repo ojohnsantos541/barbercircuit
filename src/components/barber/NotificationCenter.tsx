@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Bell, BellRing, Check, Loader2, Smartphone, Trash2 } from "lucide-react";
+import { AlertTriangle, Bell, BellRing, Check, Loader2, Smartphone, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
@@ -221,7 +221,7 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
                 </Button>
               )}
               <Button size="icon" variant="ghost" aria-label="Fechar central de notificações" title="Fechar" onClick={() => setOpen(false)}>
-                <Bell className="h-4 w-4" />
+                <X className="h-4 w-4" />
               </Button>
             </div>
           </div>

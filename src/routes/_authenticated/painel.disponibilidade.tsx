@@ -178,7 +178,7 @@ function Availability() {
             const status = !row ? "pending" : row.is_available ? "available" : "off";
             const selected = selectedDate === date;
             const dayBlockCount = blocks.filter((item: any) => blockTouchesDate(item, date)).length;
-            const color = status === "available" ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15" : status === "off" ? "bg-rose-500/10 text-rose-300 hover:bg-rose-500/15" : "bg-muted/35 text-muted-foreground hover:bg-muted/60";
+            const color = status === "available" ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15" : status === "off" ? "bg-rose-500/10 text-rose-300 hover:bg-rose-500/15" : "bg-amber-500/[0.07] text-amber-200/80 hover:bg-amber-500/10";
             return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day} de ${monthName(month)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)` : ""}`}
               className={`relative aspect-square min-h-10 min-w-0 rounded-xl border text-sm font-semibold tabular-nums transition-all duration-150 sm:min-h-12 ${color} ${selected ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_1px_var(--color-primary)]" : "border-border/60"}`}><span>{day}</span>{dayBlockCount > 0 && <span className="absolute bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" aria-hidden="true"/>}</button>;
           })}

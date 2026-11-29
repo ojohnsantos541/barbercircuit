@@ -160,17 +160,17 @@ function Availability() {
           </select>
         </label>
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Disponíveis</p><p className="mt-1 text-xl font-semibold tabular-nums text-emerald-600">{availableCount}</p></div>
-          <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Folgas</p><p className="mt-1 text-xl font-semibold tabular-nums text-red-600">{offCount}</p></div>
-          <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Pendentes</p><p className="mt-1 text-xl font-semibold tabular-nums text-amber-600">{pendingCount}</p></div>
+          <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/[0.04] p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground">Disponíveis</p><p className="mt-1 text-xl font-semibold tabular-nums text-emerald-300">{availableCount}</p></div>
+          <div className="rounded-xl border border-rose-500/15 bg-rose-500/[0.04] p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground">Folgas</p><p className="mt-1 text-xl font-semibold tabular-nums text-rose-300">{offCount}</p></div>
+          <div className="rounded-xl border border-amber-500/15 bg-amber-500/[0.04] p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground">Pendentes</p><p className="mt-1 text-xl font-semibold tabular-nums text-amber-300">{pendingCount}</p></div>
         </div>
-        <div className="flex items-center justify-between gap-3">
-          <Button type="button" variant="outline" size="icon" aria-label="Mês anterior" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1, 12))}><ChevronLeft className="h-4 w-4"/></Button>
-          <h2 className="font-display text-xl font-semibold capitalize">{monthName(month)}</h2>
-          <Button type="button" variant="outline" size="icon" aria-label="Próximo mês" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1, 12))}><ChevronRight className="h-4 w-4"/></Button>
+        <div className="flex items-center justify-between gap-3 rounded-xl border bg-muted/20 p-2">
+          <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-lg" aria-label="Mês anterior" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1, 12))}><ChevronLeft className="h-4 w-4"/></Button>
+          <h2 className="font-display text-xl font-semibold capitalize tracking-wide">{monthName(month)}</h2>
+          <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-lg" aria-label="Próximo mês" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1, 12))}><ChevronRight className="h-4 w-4"/></Button>
         </div>
-        <div className="grid grid-cols-7 gap-1.5">
-          {weekdays.map(day => <div key={day} className="py-1 text-center text-xs font-semibold text-muted-foreground">{day}</div>)}
+        <div className="grid grid-cols-7 gap-2">
+          {weekdays.map(day => <div key={day} className="py-2 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-xs">{day}</div>)}
           {calendarCells.map((day, index) => {
             if (!day) return <div key={`blank-${index}`} />;
             const date = dateKey(new Date(month.getFullYear(), month.getMonth(), day, 12));
@@ -178,15 +178,16 @@ function Availability() {
             const status = !row ? "pending" : row.is_available ? "available" : "off";
             const selected = selectedDate === date;
             const dayBlockCount = blocks.filter((item: any) => blockTouchesDate(item, date)).length;
-            const color = status === "available" ? "border-emerald-500 bg-emerald-500 text-white hover:bg-emerald-600" : status === "off" ? "border-red-500 bg-red-500 text-white hover:bg-red-600" : "border-amber-400 bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-100";
+            const color = status === "available" ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15" : status === "off" ? "bg-rose-500/10 text-rose-300 hover:bg-rose-500/15" : "bg-amber-500/[0.07] text-amber-200/80 hover:bg-amber-500/10";
             return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day} de ${monthName(month)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)` : ""}`}
-              className={`relative aspect-square min-w-0 rounded-xl border-2 text-sm font-semibold transition ${color} ${selected ? "ring-2 ring-primary ring-offset-2" : "border-transparent"}`}><span>{day}</span>{dayBlockCount > 0 && <span className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-amber-300 ring-1 ring-black/20" aria-hidden="true"/>}</button>;
+              className={`relative aspect-square min-h-10 min-w-0 rounded-xl border text-sm font-semibold tabular-nums transition-all duration-150 sm:min-h-12 ${color} ${selected ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_1px_var(--color-primary)]" : "border-border/60"}`}><span>{day}</span>{dayBlockCount > 0 && <span className="absolute bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" aria-hidden="true"/>}</button>;
           })}
         </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
-          <span className="inline-flex items-center gap-1.5"><i className="h-3 w-3 rounded bg-emerald-500"/>Disponível</span>
-          <span className="inline-flex items-center gap-1.5"><i className="h-3 w-3 rounded bg-red-500"/>Folga</span>
-          <span className="inline-flex items-center gap-1.5"><i className="h-3 w-3 rounded bg-amber-400"/>Pendente de configuração</span>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-[11px] text-muted-foreground sm:text-xs">
+          <span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-emerald-400"/>Disponível</span>
+          <span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-rose-400"/>Folga</span>
+          <span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-amber-400"/>Pendente</span>
+          <span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-primary"/>Com bloqueio</span>
         </div>
       </section>
 
@@ -196,7 +197,7 @@ function Availability() {
           <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-semibold capitalize">{selectedLabel}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{selectedStatus === "available" ? "Dia configurado para receber agendamentos." : selectedStatus === "off" ? "Dia marcado como folga e indisponível." : "Este dia ainda não foi configurado e não recebe agendamentos."}</p>
           </div>
-          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${selectedStatus === "available" ? "bg-emerald-500/10 text-emerald-700" : selectedStatus === "off" ? "bg-red-500/10 text-red-700" : "bg-amber-500/10 text-amber-700"}`}>{selectedStatus === "available" ? "Disponível" : selectedStatus === "off" ? "Folga" : "Pendente"}</span>
+          <span className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${selectedStatus === "available" ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300" : selectedStatus === "off" ? "border-rose-500/20 bg-rose-500/10 text-rose-300" : "border-amber-500/20 bg-amber-500/10 text-amber-300"}`}>{selectedStatus === "available" ? "Disponível" : selectedStatus === "off" ? "Folga" : "Pendente"}</span>
         </div>
         {selectedDateBlocks.length > 0 && <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
           <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Bloqueios desta data</h3><span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-semibold text-amber-700">{selectedDateBlocks.length}</span></div>

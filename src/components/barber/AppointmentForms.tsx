@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, MessageCircle, Trash2 } from "lucide-react";
+import { Loader2, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { catalogQuery } from "@/lib/catalog-query";
 import { customersQuery } from "@/lib/customers-query";
-import { createAppointment, deleteAppointment, getAppointments, setAppointmentStatus } from "@/lib/appointments.functions";
+import { createAppointment, deleteAppointment, getAppointments, setAppointmentStatus, updateAppointment } from "@/lib/appointments.functions";
 import { getBarberAvailability } from "@/lib/availability.functions";
 import { getDailyBarberAvailability } from "@/lib/daily-availability.functions";
 import { STATUSES } from "@/lib/appointment-schema";
@@ -21,7 +21,7 @@ import { fitsShiftWithBuffer, hasRequiredAppointmentGap } from "@/lib/working-sh
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Tente novamente.");
 const sel = "flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm";
 export const STATUS_LABEL: Record<string, string> = { confirmado: "Confirmado", em_andamento: "Em andamento", concluido: "Concluído", cancelado: "Cancelado" };
-export type Appt = { id: string; starts_at: string; ends_at: string | null; status: string; price: number; notes: string | null; barber_id: string | null; customers: { name: string; phone?: string | null } | null; services: { name: string } | null };
+export type Appt = { id: string; customer_id?: string | null; service_id?: string | null; starts_at: string; ends_at: string | null; status: string; price: number; notes: string | null; barber_id: string | null; customers: { name: string; phone?: string | null } | null; services: { name: string } | null };
 
 function useRefresh() {
   const qc = useQueryClient();
@@ -41,9 +41,9 @@ function whatsappHref(phone: string | null | undefined, message: string) {
   return `https://wa.me/${international}?text=${encodeURIComponent(message)}`;
 }
 
-export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; date: string }) {
+export function NewAppointmentDialog({ trigger, date, appointment }: { trigger: ReactNode; date: string; appointment?: Appt }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ customer_id: "", service_id: "", barber_id: "", date, time: "", notes: "" });
+  const [f, setF] = useState({ customer_id: appointment?.customer_id ?? "", service_id: appointment?.service_id ?? "", barber_id: appointment?.barber_id ?? "", date: appointment ? spParts(appointment.starts_at).date : date, time: appointment ? spParts(appointment.starts_at).time : "", notes: appointment?.notes ?? "" });
   const cat = useQuery({ ...catalogQuery, enabled: open });
   const cus = useQuery({ ...customersQuery, enabled: open });
   const availability = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability(), enabled: open });
@@ -68,7 +68,7 @@ export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; da
   const m = useMutation({ mutationFn: create, onSuccess: async () => { await refresh(); toast.success("Agendamento criado."); setOpen(false); }, onError: (e) => toast.error(msg(e)) });
   const duration = Number(selectedService?.duration_minutes ?? 0);
   const overlaps = (a: string, b: string, c: string, d: string) => new Date(a).getTime() < new Date(d).getTime() && new Date(c).getTime() < new Date(b).getTime();
-  const appointments = ((dayAppointments.data ?? []) as { barber_id: string | null; status: string; starts_at: string; ends_at: string | null }[]).filter((a) => a.barber_id === f.barber_id && a.status !== "cancelado");
+  const appointments = ((dayAppointments.data ?? []) as { id: string; barber_id: string | null; status: string; starts_at: string; ends_at: string | null }[]).filter((a) => a.barber_id === f.barber_id && a.id !== appointment?.id && a.status !== "cancelado");
   const blocks = ((dailyAvailability.data?.blocks ?? availability.data?.blocks ?? []) as { barber_id?: string; starts_at: string; ends_at: string }[]).filter((b) => !b.barber_id || b.barber_id === f.barber_id);
   const override = (dailyAvailability.data?.daily ?? []).find((row: any) => row.available_date === f.date);
   const weekday = new Date(f.date + "T12:00:00").getDay();
@@ -103,10 +103,10 @@ export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; da
     m.mutate({ data: f });
   }
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (o) setF((p) => ({ ...p, date, time: "" })); setOpen(o); }}>
+    <Dialog open={open} onOpenChange={(o) => { if (o) setF(appointment ? { customer_id: appointment.customer_id ?? "", service_id: appointment.service_id ?? "", barber_id: appointment.barber_id ?? "", date: spParts(appointment.starts_at).date, time: spParts(appointment.starts_at).time, notes: appointment.notes ?? "" } : { customer_id: "", service_id: "", barber_id: "", date, time: "", notes: "" }); setOpen(o); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent><form onSubmit={submit} className="space-y-4">
-        <DialogHeader><DialogTitle>Novo agendamento</DialogTitle><DialogDescription>Horários calculados a cada 5 minutos conforme o turno, a duração do serviço e o intervalo obrigatório entre atendimentos. Horário de Brasília (São Paulo).</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{appointment ? "Editar agendamento" : "Novo agendamento"}</DialogTitle><DialogDescription>Horários calculados a cada 5 minutos conforme o turno, a duração do serviço e o intervalo obrigatório entre atendimentos. Horário de Brasília (São Paulo).</DialogDescription></DialogHeader>
         {(cus.data?.length === 0 || (cat.data && (services.length === 0 || barbers.length === 0))) && <p className="rounded-lg bg-secondary p-3 text-sm text-muted-foreground">Cadastre ao menos um cliente, um serviço ativo e um barbeiro ativo antes de agendar.</p>}
         <div className="space-y-1.5"><Label>Cliente</Label><select className={sel} value={f.customer_id} onChange={set("customer_id")}><option value="">Selecione</option>{(cus.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -124,7 +124,7 @@ export function NewAppointmentDialog({ trigger, date }: { trigger: ReactNode; da
         {(availability.isError || dailyAvailability.isError) && <p role="alert" className="text-sm text-destructive">Não foi possível carregar a disponibilidade. Tente novamente.</p>}
         {dayAppointments.isError && <p role="alert" className="text-sm text-destructive">Não foi possível verificar os horários ocupados. Tente novamente.</p>}
         <div className="space-y-1.5"><Label>Observações</Label><Textarea value={f.notes} onChange={set("notes")} /></div>
-        <DialogFooter><Button type="submit" disabled={m.isPending || availability.isLoading || dailyAvailability.isLoading || dayAppointments.isLoading || availability.isError || dailyAvailability.isError || dayAppointments.isError || !availableTimes.includes(f.time)}>{m.isPending && <Loader2 className="animate-spin" />}Agendar</Button></DialogFooter>
+        <DialogFooter><Button type="submit" disabled={m.isPending || availability.isLoading || dailyAvailability.isLoading || dayAppointments.isLoading || availability.isError || dailyAvailability.isError || dayAppointments.isError || !availableTimes.includes(f.time)}>{m.isPending && <Loader2 className="animate-spin" />}{appointment ? "Salvar alterações" : "Agendar"}</Button></DialogFooter>
       </form></DialogContent>
     </Dialog>
   );
@@ -159,6 +159,7 @@ export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barber
           ) : <p className="text-xs text-muted-foreground">Cadastre um telefone com DDD no cadastro deste cliente para habilitar as mensagens.</p>}
           <p className="mt-2 text-[11px] text-muted-foreground">O WhatsApp abrirá com a mensagem preenchida. Revise e toque em enviar.</p>
         </div>
+        {a.status !== "cancelado" && a.status !== "concluido" && <NewAppointmentDialog date={s.date} appointment={a} trigger={<Button variant="outline" className="w-full"><Pencil className="h-4 w-4" />Editar agendamento</Button>} />}
         <div className="grid grid-cols-2 gap-2">{STATUSES.map((x) => <Button key={x} variant={a.status === x ? "default" : "outline"} disabled={st.isPending || (x === "concluido" && a.status !== "concluido" && new Date(a.starts_at).getTime() > Date.now())} onClick={() => st.mutate({ data: { id: a.id, status: x } })}>{STATUS_LABEL[x]}</Button>)}</div>
         <DialogFooter><Button variant="ghost" className="text-destructive" disabled={rm.isPending} onClick={() => { if (confirm("Excluir este agendamento?")) rm.mutate({ data: { id: a.id } }); }}><Trash2 /> Excluir</Button></DialogFooter>
       </DialogContent>

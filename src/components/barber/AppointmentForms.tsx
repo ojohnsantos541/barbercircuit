@@ -22,4 +22,3 @@ import { fitsShiftWithBuffer, hasRequiredAppointmentGap } from "@/lib/working-sh
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Tente novamente.");
 const sel = "flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm";
 export const STATUS_LABEL: Record<string, string> = { confirmado: "Confirmado", em_andamento: "Em andamento", concluido: "Concluído", cancelado: "Cancelado" };
-export const HISTORY_EVENT_LABEL: Record<string, string> = { created: "Agendamento criado", updated: "Agendamento editado", cancelled: "Agendamento cancelado", deleted: "Agendamento excluído", completed: "Atendimento concluído" };

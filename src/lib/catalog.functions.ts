@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
 import { barberSchema, serviceSchema, deleteCatalogSchema } from "./catalog-schema";
 
 async function ownerShop(supabase: SupabaseClient<Database>, userId: string) {
@@ -39,10 +40,25 @@ export const saveBarber = createServerFn({ method: "POST" }).middleware([require
   const { id, ...values } = data;
   const query = id
     ? context.supabase.from("barbers").update(values).eq("id", id).eq("barbershop_id", shopId)
-    : context.supabase.from("barbers").insert({ ...values, barbershop_id: shopId });
+    : context.supabase.from("barbers").insert({ ...values, agenda_token: crypto.randomUUID(), barbershop_id: shopId });
   const result = await query.select().single();
   if (result.error) throw new Error("Não foi possível salvar o barbeiro. Tente novamente.");
   return result.data;
+});
+
+export const rotateBarberAgendaToken = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i)).handler(async ({ data, context }) => {
+ const shopId = await ownerShop(context.supabase, context.userId); if (!shopId) throw new Error("Barbearia não encontrada.");
+ const { data: row, error } = await context.supabase.from("barbers").update({ agenda_token: crypto.randomUUID() }).eq("id", data.id).eq("barbershop_id", shopId).select("agenda_token").single();
+ if (error || !row) throw new Error("Não foi possível renovar o link."); return row.agenda_token;
+});
+
+export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputValidator((i: unknown) => z.object({ token: z.string().uuid() }).parse(i)).handler(async ({ data }) => {
+ const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+ const { data: barber, error: be } = await supabaseAdmin.from("barbers").select("id,name,barbershop_id,barbershops(timezone)").eq("agenda_token", data.token).eq("active", true).maybeSingle();
+ if (be || !barber) throw new Error("Link indisponível. Solicite um novo link ao proprietário.");
+ const timezone = (barber.barbershops as { timezone?: string } | null)?.timezone || "America/Sao_Paulo";
+ const now = Date.now(); const { data: appointments, error } = await supabaseAdmin.from("appointments").select("id,starts_at,ends_at,status,price,customers!appointments_customer_id_fkey(name),services!appointments_service_id_fkey(name)").eq("barbershop_id", barber.barbershop_id).eq("barber_id", barber.id).gte("starts_at", new Date(now-12*3600000).toISOString()).lt("starts_at", new Date(now+30*86400000).toISOString()).neq("status","cancelado").order("starts_at");
+ if (error) throw new Error("Não foi possível carregar a agenda."); return { barberName: barber.name, timezone, appointments: appointments ?? [] };
 });
 
 export const deleteCatalogItem = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => deleteCatalogSchema.parse(input)).handler(async ({ data, context }) => {

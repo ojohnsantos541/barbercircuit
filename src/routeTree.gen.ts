@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
+import { Route as AgendaTokenRouteImport } from './routes/agenda.$token'
 import { Route as AuthenticatedPainelIndexRouteImport } from './routes/_authenticated/painel.index'
 import { Route as AuthenticatedPainelAgendamentosRouteImport } from './routes/_authenticated/painel.agendamentos'
 import { Route as AuthenticatedPainelBarbeirosRouteImport } from './routes/_authenticated/painel.barbeiros'
@@ -48,6 +49,11 @@ const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
   id: '/painel',
   path: '/painel',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AgendaTokenRoute = AgendaTokenRouteImport.update({
+  id: '/agenda/$token',
+  path: '/agenda/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const BSlugRoute = BSlugRouteImport.update({
   id: '/b/$slug',
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/painel': typeof AuthenticatedPainelRouteWithChildren
   '/b/$slug': typeof BSlugRoute
+  '/agenda/$token': typeof AgendaTokenRoute
   '/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
   '/painel/barbeiros': typeof AuthenticatedPainelBarbeirosRoute
   '/painel/clientes': typeof AuthenticatedPainelClientesRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/b/$slug': typeof BSlugRoute
+  '/agenda/$token': typeof AgendaTokenRoute
   '/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
   '/painel/barbeiros': typeof AuthenticatedPainelBarbeirosRoute
   '/painel/clientes': typeof AuthenticatedPainelClientesRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRouteWithChildren
   '/b/$slug': typeof BSlugRoute
+  '/agenda/$token': typeof AgendaTokenRoute
   '/_authenticated/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
   '/_authenticated/painel/barbeiros': typeof AuthenticatedPainelBarbeirosRoute
   '/_authenticated/painel/clientes': typeof AuthenticatedPainelClientesRoute
@@ -166,6 +175,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/painel'
     | '/b/$slug'
+    | '/agenda/$token'
     | '/painel/agendamentos'
     | '/painel/barbeiros'
     | '/painel/clientes'
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/b/$slug'
+    | '/agenda/$token'
     | '/painel/agendamentos'
     | '/painel/barbeiros'
     | '/painel/clientes'
@@ -198,6 +209,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/painel'
     | '/b/$slug'
+    | '/agenda/$token'
     | '/_authenticated/painel/agendamentos'
     | '/_authenticated/painel/barbeiros'
     | '/_authenticated/painel/clientes'
@@ -215,6 +227,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   BSlugRoute: typeof BSlugRoute
+  AgendaTokenRoute: typeof AgendaTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -253,6 +266,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/painel'
       preLoaderRoute: typeof AuthenticatedPainelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/agenda/$token': {
+      id: '/agenda/$token'
+      path: '/agenda/$token'
+      fullPath: '/agenda/$token'
+      preLoaderRoute: typeof AgendaTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/b/$slug': {
       id: '/b/$slug'
@@ -371,6 +391,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   BSlugRoute: BSlugRoute,
+  AgendaTokenRoute: AgendaTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

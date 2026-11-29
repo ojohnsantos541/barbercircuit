@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2, Copy, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { catalogQuery, type Barber, type Service } from "@/lib/catalog-query";
-import { deleteCatalogItem, saveBarber, saveService } from "@/lib/catalog.functions";
+import { deleteCatalogItem, saveBarber, saveService, rotateBarberAgendaToken } from "@/lib/catalog.functions";
 
 function message(e: unknown) { return e instanceof Error ? e.message.replace(/^.*?:\s(?=[A-ZÁ-Ú])/, "") : "Tente novamente."; }
 function useInvalidate() { const qc = useQueryClient(); return () => qc.invalidateQueries({ queryKey: catalogQuery.queryKey }); }
@@ -70,6 +70,12 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
       </form></DialogContent>
     </Dialog>
   );
+}
+
+export function BarberAgendaLink({ barber }: { barber: Barber }) {
+ const rotate=useServerFn(rotateBarberAgendaToken); const invalidate=useInvalidate(); const m=useMutation({mutationFn:rotate,onSuccess:async()=>{await invalidate();toast.success("Link renovado; o anterior foi desativado.");},onError:e=>toast.error(message(e))});
+ const url=typeof window!=="undefined"?`${window.location.origin}/agenda/${barber.agenda_token}`:"";
+ return <div className="mt-4 space-y-2 border-t pt-4"><p className="text-xs font-semibold uppercase text-muted-foreground">Link exclusivo da agenda</p><p className="break-all rounded-md bg-muted p-2 text-xs">{url}</p><div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={async()=>{try{await navigator.clipboard.writeText(url);toast.success("Link copiado.");}catch{toast.error("Não foi possível copiar.");}}}><Copy className="h-3.5 w-3.5"/> Copiar link</Button><Button type="button" size="sm" variant="outline" disabled={m.isPending} onClick={()=>m.mutate({data:{id:barber.id}})}><RefreshCw className="h-3.5 w-3.5"/> Renovar link</Button></div><p className="text-xs text-muted-foreground">Acesso somente para consulta. Renovar invalida o link anterior.</p></div>;
 }
 
 export function DeleteButton({ id, kind, name }: { id: string; kind: "services" | "barbers"; name: string }) {

@@ -1,59 +1,174 @@
 import { createClient } from "@supabase/supabase-js";
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requirePlatformAdmin } from "@/lib/admin-middleware";
 import type { Database } from "@/integrations/supabase/types";
+
+function createPlatformAdminClient() {
+  const supabaseUrl = process.env["SUPABASE_URL"];
+  const secretKey =
+    process.env["SUPABASE_SECRET_KEY"] ??
+    process.env["SUPABASE_SERVICE_ROLE_KEY"];
+
+  if (!supabaseUrl || !secretKey) {
+    throw new Error("A chave secreta do Supabase ainda não foi configurada no servidor.");
+  }
+
+  // This privileged client is created only inside server handlers.
+  // Never move the secret key to a VITE_ variable or browser code.
+  return createClient<Database>(supabaseUrl, secretKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
 
 export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
   .middleware([requirePlatformAdmin])
   .handler(async () => {
-    const supabaseUrl = process.env["SUPABASE_URL"];
-    const secretKey =
-      process.env["SUPABASE_SECRET_KEY"] ??
-      process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    const adminClient = createPlatformAdminClient();
 
-    if (!supabaseUrl || !secretKey) {
-      throw new Error("A chave secreta do Supabase ainda não foi configurada no servidor.");
-    }
-
-    // This privileged client is created only inside the server handler.
-    // Never move the secret key to a VITE_ variable or browser code.
-    const adminClient = createClient<Database>(supabaseUrl, secretKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-      },
-    });
-
-    const [shopsResult, barbersResult, appointmentsResult, recentShopsResult] =
-      await Promise.all([
-        adminClient.from("barbershops").select("id", { count: "exact", head: true }),
-        adminClient.from("barbers").select("id", { count: "exact", head: true }),
-        adminClient.from("appointments").select("id", { count: "exact", head: true }),
-        adminClient
-          .from("barbershops")
-          .select("id, name, address, phone, slug, created_at")
-          .order("created_at", { ascending: false })
-          .limit(100),
-      ]);
+    const [
+      shopsResult,
+      activeShopsResult,
+      inactiveShopsResult,
+      barbersResult,
+      appointmentsResult,
+      recentShopsResult,
+    ] = await Promise.all([
+      adminClient.from("barbershops").select("id", { count: "exact", head: true }),
+      adminClient.from("barbershops").select("id", { count: "exact", head: true }).eq("is_active", true),
+      adminClient.from("barbershops").select("id", { count: "exact", head: true }).eq("is_active", false),
+      adminClient.from("barbers").select("id", { count: "exact", head: true }),
+      adminClient.from("appointments").select("id", { count: "exact", head: true }),
+      adminClient
+        .from("barbershops")
+        .select("id, name, address, phone, slug, created_at, is_active")
+        .order("created_at", { ascending: false })
+        .limit(100),
+    ]);
 
     const firstError =
       shopsResult.error ??
+      activeShopsResult.error ??
+      inactiveShopsResult.error ??
       barbersResult.error ??
       appointmentsResult.error ??
       recentShopsResult.error;
 
     if (firstError) {
-      console.error("[Platform admin] Failed to load dashboard data:", firstError.message);
+      console.error("[Platform admin] Failed to load dashboard data:", firstError.code ?? "UNKNOWN");
       throw new Error("Não foi possível carregar os dados administrativos.");
     }
 
     return {
       totals: {
         shops: shopsResult.count ?? 0,
+        activeShops: activeShopsResult.count ?? 0,
+        inactiveShops: inactiveShopsResult.count ?? 0,
         barbers: barbersResult.count ?? 0,
         appointments: appointmentsResult.count ?? 0,
       },
       shops: recentShopsResult.data ?? [],
     };
+  });
+
+const shopDetailsSchema = z.object({
+  shopId: z.string().uuid(),
+});
+
+export const getPlatformAdminShopDetails = createServerFn({ method: "GET" })
+  .middleware([requirePlatformAdmin])
+  .inputValidator((input: unknown) => shopDetailsSchema.parse(input))
+  .handler(async ({ data }) => {
+    const adminClient = createPlatformAdminClient();
+    const { data: shop, error: shopError } = await adminClient
+      .from("barbershops")
+      .select("id,name,slug,address,phone,slogan,logo_url,public_hours_text,timezone,created_at,updated_at,is_active,owner_user_id")
+      .eq("id", data.shopId)
+      .maybeSingle();
+
+    if (shopError || !shop) {
+      throw new Error("Não foi possível localizar os detalhes desta barbearia.");
+    }
+
+    const [
+      profileResult,
+      ownerResult,
+      barbersResult,
+      servicesResult,
+      customersResult,
+      appointmentsResult,
+      historyResult,
+    ] = await Promise.all([
+      adminClient.from("profiles").select("full_name").eq("id", shop.owner_user_id).maybeSingle(),
+      adminClient.auth.admin.getUserById(shop.owner_user_id),
+      adminClient.from("barbers").select("id", { count: "exact", head: true }).eq("barbershop_id", shop.id),
+      adminClient.from("services").select("id", { count: "exact", head: true }).eq("barbershop_id", shop.id),
+      adminClient.from("customers").select("id", { count: "exact", head: true }).eq("barbershop_id", shop.id),
+      adminClient.from("appointments").select("id", { count: "exact", head: true }).eq("barbershop_id", shop.id),
+      adminClient
+        .from("barbershop_status_history")
+        .select("id,previous_is_active,new_is_active,reason,created_at,actor_user_id")
+        .eq("barbershop_id", shop.id)
+        .order("created_at", { ascending: false })
+        .limit(10),
+    ]);
+
+    const failed =
+      profileResult.error ??
+      ownerResult.error ??
+      barbersResult.error ??
+      servicesResult.error ??
+      customersResult.error ??
+      appointmentsResult.error ??
+      historyResult.error;
+
+    if (failed) {
+      console.error("[Platform admin] Failed to load shop details:", failed.code ?? "UNKNOWN");
+      throw new Error("Não foi possível carregar todos os detalhes da barbearia.");
+    }
+
+    return {
+      shop,
+      owner: {
+        name: profileResult.data?.full_name ?? "Nome não informado",
+        email: ownerResult.data.user?.email ?? "E-mail não disponível",
+      },
+      totals: {
+        barbers: barbersResult.count ?? 0,
+        services: servicesResult.count ?? 0,
+        customers: customersResult.count ?? 0,
+        appointments: appointmentsResult.count ?? 0,
+      },
+      statusHistory: historyResult.data ?? [],
+    };
+  });
+
+const updateShopStatusSchema = z.object({
+  shopId: z.string().uuid(),
+  isActive: z.boolean(),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const setPlatformAdminShopStatus = createServerFn({ method: "POST" })
+  .middleware([requirePlatformAdmin])
+  .inputValidator((input: unknown) => updateShopStatusSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const adminClient = createPlatformAdminClient();
+    const { data: result, error } = await adminClient.rpc("admin_set_barbershop_status", {
+      _shop_id: data.shopId,
+      _is_active: data.isActive,
+      _admin_user_id: context.adminUserId,
+      _reason: data.reason?.trim() || null,
+    });
+
+    if (error || !result?.[0]) {
+      console.error("[Platform admin] Failed to change shop status:", error?.code ?? "UNKNOWN");
+      throw new Error("Não foi possível alterar o status da barbearia. Tente novamente.");
+    }
+
+    return result[0];
   });

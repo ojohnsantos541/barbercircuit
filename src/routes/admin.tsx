@@ -1,16 +1,26 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   CalendarCheck,
+  CheckCircle2,
+  Clock3,
+  MapPin,
+  Phone,
   Search,
   Scissors,
   ShieldCheck,
   Store,
+  Users,
+  X,
 } from "lucide-react";
 import { verifyPlatformAdminAccess } from "@/lib/admin-middleware";
-import { getPlatformAdminDashboard } from "@/lib/admin-dashboard.functions";
+import {
+  getPlatformAdminDashboard,
+  getPlatformAdminShopDetails,
+  setPlatformAdminShopStatus,
+} from "@/lib/admin-dashboard.functions";
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -25,6 +35,26 @@ const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
   month: "short",
   year: "numeric",
 });
+
+const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
+function StatusPill({ active }: { active: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+        active
+          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+          : "bg-destructive/10 text-destructive"
+      }`}
+    >
+      <span className={`size-1.5 rounded-full ${active ? "bg-emerald-500" : "bg-destructive"}`} />
+      {active ? "Ativa" : "Desativada"}
+    </span>
+  );
+}
 
 function MetricCard({
   label,
@@ -55,10 +85,42 @@ function MetricCard({
 
 function PlatformAdminDashboard() {
   const [search, setSearch] = useState("");
+  const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
+  const [confirmStatus, setConfirmStatus] = useState<boolean | null>(null);
+  const [reason, setReason] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
+  const queryClient = useQueryClient();
+
   const { data, isPending, error, refetch, isFetching } = useQuery({
     queryKey: ["platform-admin-dashboard"],
     queryFn: () => getPlatformAdminDashboard(),
     staleTime: 30_000,
+  });
+
+  const detailsQuery = useQuery({
+    queryKey: ["platform-admin-shop-details", selectedShopId],
+    queryFn: () => getPlatformAdminShopDetails({ data: { shopId: selectedShopId! } }),
+    enabled: Boolean(selectedShopId),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: (input: { shopId: string; isActive: boolean; reason?: string }) =>
+      setPlatformAdminShopStatus({ data: input }),
+    onSuccess: async (result) => {
+      setConfirmStatus(null);
+      setReason("");
+      setStatusMessage(
+        result.changed
+          ? result.is_active
+            ? "Barbearia reativada com sucesso."
+            : "Barbearia desativada com sucesso. Os dados foram preservados."
+          : "A barbearia já estava nesse status.",
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["platform-admin-dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["platform-admin-shop-details", selectedShopId] }),
+      ]);
+    },
   });
 
   const filteredShops = useMemo(() => {
@@ -72,6 +134,31 @@ function PlatformAdminDashboard() {
     );
   }, [data?.shops, search]);
 
+  const openDetails = (shopId: string) => {
+    setSelectedShopId(shopId);
+    setConfirmStatus(null);
+    setReason("");
+    setStatusMessage("");
+    statusMutation.reset();
+  };
+
+  const closeDetails = () => {
+    if (statusMutation.isPending) return;
+    setSelectedShopId(null);
+    setConfirmStatus(null);
+    setReason("");
+    setStatusMessage("");
+  };
+
+  const confirmStatusChange = () => {
+    if (!selectedShopId || confirmStatus === null) return;
+    statusMutation.mutate({
+      shopId: selectedShopId,
+      isActive: confirmStatus,
+      ...(reason.trim() ? { reason: reason.trim() } : {}),
+    });
+  };
+
   return (
     <main className="min-h-dvh bg-background">
       <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
@@ -79,13 +166,13 @@ function PlatformAdminDashboard() {
           <div>
             <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
               <ShieldCheck className="size-3.5" aria-hidden="true" />
-              Área exclusiva do proprietário
+              Área exclusiva do administrador
             </div>
             <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
               Administração
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Acompanhe a operação e as barbearias cadastradas no BarberCircuit.
+              Acompanhe a operação e gerencie os estabelecimentos cadastrados no BarberCircuit.
             </p>
           </div>
           <div className="flex items-center gap-2 self-start rounded-xl border border-border bg-card px-3 py-2 text-xs text-muted-foreground sm:self-auto">
@@ -116,12 +203,24 @@ function PlatformAdminDashboard() {
           </div>
         ) : data ? (
           <>
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
               <MetricCard
                 label="Barbearias cadastradas"
                 value={data.totals.shops}
-                detail="Total de estabelecimentos na plataforma"
+                detail="Total de estabelecimentos"
                 icon={Building2}
+              />
+              <MetricCard
+                label="Barbearias ativas"
+                value={data.totals.activeShops}
+                detail="Operando normalmente"
+                icon={CheckCircle2}
+              />
+              <MetricCard
+                label="Barbearias desativadas"
+                value={data.totals.inactiveShops}
+                detail="Acesso temporariamente bloqueado"
+                icon={Store}
               />
               <MetricCard
                 label="Barbeiros cadastrados"
@@ -145,7 +244,7 @@ function PlatformAdminDashboard() {
                     <h2 className="font-display text-xl font-semibold">Barbearias</h2>
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Até 100 cadastros mais recentes.
+                    Até 100 cadastros mais recentes. Abra os detalhes para gerenciar o acesso.
                   </p>
                 </div>
                 <label className="relative block w-full sm:max-w-xs">
@@ -176,26 +275,38 @@ function PlatformAdminDashboard() {
                 <>
                   <div className="divide-y divide-border/70 md:hidden">
                     {filteredShops.map((shop) => (
-                      <article key={shop.id} className="space-y-2 p-4">
+                      <article key={shop.id} className="space-y-3 p-4">
                         <div className="flex items-start justify-between gap-3">
-                          <h3 className="font-medium">{shop.name}</h3>
-                          <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground">
-                            {dateFormatter.format(new Date(shop.created_at))}
-                          </span>
+                          <div className="min-w-0">
+                            <h3 className="font-medium">{shop.name}</h3>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Cadastro em {dateFormatter.format(new Date(shop.created_at))}
+                            </p>
+                          </div>
+                          <StatusPill active={shop.is_active} />
                         </div>
                         <p className="text-sm text-muted-foreground">{shop.address || "Endereço não informado"}</p>
                         <p className="text-xs text-muted-foreground">{shop.phone || "Telefone não informado"}</p>
+                        <button
+                          type="button"
+                          onClick={() => openDetails(shop.id)}
+                          className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-input text-sm font-medium transition-colors hover:bg-accent"
+                        >
+                          Ver detalhes e gerenciar
+                        </button>
                       </article>
                     ))}
                   </div>
                   <div className="hidden overflow-x-auto md:block">
-                    <table className="w-full min-w-[620px] text-left text-sm">
+                    <table className="w-full min-w-[760px] text-left text-sm">
                       <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                         <tr>
                           <th className="px-5 py-3 font-medium">Barbearia</th>
                           <th className="px-5 py-3 font-medium">Endereço</th>
                           <th className="px-5 py-3 font-medium">Telefone</th>
                           <th className="px-5 py-3 font-medium">Cadastro</th>
+                          <th className="px-5 py-3 font-medium">Status</th>
+                          <th className="px-5 py-3 text-right font-medium">Ações</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/70">
@@ -206,6 +317,16 @@ function PlatformAdminDashboard() {
                             <td className="px-5 py-4 text-muted-foreground">{shop.phone || "—"}</td>
                             <td className="px-5 py-4 text-muted-foreground">
                               {dateFormatter.format(new Date(shop.created_at))}
+                            </td>
+                            <td className="px-5 py-4"><StatusPill active={shop.is_active} /></td>
+                            <td className="px-5 py-4 text-right">
+                              <button
+                                type="button"
+                                onClick={() => openDetails(shop.id)}
+                                className="rounded-lg border border-input px-3 py-2 text-xs font-medium transition-colors hover:bg-accent"
+                              >
+                                Ver detalhes
+                              </button>
                             </td>
                           </tr>
                         ))}
@@ -229,6 +350,207 @@ function PlatformAdminDashboard() {
           </>
         ) : null}
       </div>
+
+      {selectedShopId && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-3 sm:p-6">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="shop-details-title"
+            className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-background shadow-2xl"
+          >
+            <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-background/95 p-5 backdrop-blur">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-primary">Gestão do estabelecimento</p>
+                <h2 id="shop-details-title" className="mt-1 font-display text-2xl font-semibold">
+                  {detailsQuery.data?.shop.name ?? "Detalhes da barbearia"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={closeDetails}
+                disabled={statusMutation.isPending}
+                aria-label="Fechar detalhes"
+                className="grid size-10 shrink-0 place-items-center rounded-xl border border-input hover:bg-accent disabled:opacity-50"
+              >
+                <X className="size-4" />
+              </button>
+            </header>
+
+            <div className="space-y-6 p-5 sm:p-6">
+              {detailsQuery.isPending ? (
+                <div className="py-12 text-center text-sm text-muted-foreground">Carregando detalhes...</div>
+              ) : detailsQuery.error ? (
+                <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+                  {detailsQuery.error instanceof Error ? detailsQuery.error.message : "Não foi possível carregar os detalhes."}
+                  <button type="button" onClick={() => void detailsQuery.refetch()} className="ml-2 underline">Tentar novamente</button>
+                </div>
+              ) : detailsQuery.data ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Status atual</p>
+                      <div className="mt-2"><StatusPill active={detailsQuery.data.shop.is_active} /></div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmStatus(!detailsQuery.data!.shop.is_active);
+                        setReason("");
+                        setStatusMessage("");
+                        statusMutation.reset();
+                      }}
+                      className={`inline-flex h-10 items-center justify-center rounded-xl px-4 text-sm font-semibold transition-colors ${
+                        detailsQuery.data.shop.is_active
+                          ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          : "bg-primary text-primary-foreground hover:bg-primary/90"
+                      }`}
+                    >
+                      {detailsQuery.data.shop.is_active ? "Desativar barbearia" : "Reativar barbearia"}
+                    </button>
+                  </div>
+
+                  {confirmStatus !== null && (
+                    <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
+                      <div>
+                        <h3 className="font-semibold">
+                          {confirmStatus ? "Confirmar reativação" : "Confirmar desativação"}
+                        </h3>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {confirmStatus
+                            ? "A barbearia voltará a acessar o painel e receber novos agendamentos."
+                            : "O proprietário e os barbeiros perderão acesso, a página pública ficará indisponível e novos agendamentos serão bloqueados. Os dados e históricos serão preservados."}
+                        </p>
+                      </div>
+                      <label className="block space-y-1.5 text-sm">
+                        Motivo (opcional)
+                        <textarea
+                          value={reason}
+                          onChange={(event) => setReason(event.target.value)}
+                          maxLength={300}
+                          rows={2}
+                          placeholder="Registre o motivo para o histórico administrativo..."
+                          className="w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        />
+                        <span className="block text-right text-xs text-muted-foreground">{reason.length}/300</span>
+                      </label>
+                      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmStatus(null)}
+                          disabled={statusMutation.isPending}
+                          className="h-10 rounded-xl border border-input px-4 text-sm font-medium hover:bg-accent disabled:opacity-50"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={confirmStatusChange}
+                          disabled={statusMutation.isPending}
+                          className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                        >
+                          {statusMutation.isPending ? "Salvando..." : "Confirmar alteração"}
+                        </button>
+                      </div>
+                      {statusMutation.error && (
+                        <p role="alert" className="text-sm text-destructive">
+                          {statusMutation.error instanceof Error ? statusMutation.error.message : "Não foi possível alterar o status."}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {statusMessage && (
+                    <p role="status" className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-700 dark:text-emerald-400">
+                      {statusMessage}
+                    </p>
+                  )}
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl border border-border p-4">
+                      <p className="text-xs text-muted-foreground">Proprietário</p>
+                      <p className="mt-1 font-medium">{detailsQuery.data.owner.name}</p>
+                      <p className="mt-1 break-all text-sm text-muted-foreground">{detailsQuery.data.owner.email}</p>
+                    </div>
+                    <div className="rounded-xl border border-border p-4">
+                      <p className="text-xs text-muted-foreground">Link público</p>
+                      <a
+                        href={`/b/${detailsQuery.data.shop.slug}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-1 inline-block break-all text-sm font-medium text-primary underline underline-offset-4"
+                      >
+                        /b/{detailsQuery.data.shop.slug}
+                      </a>
+                      <p className="mt-1 text-xs text-muted-foreground">Identificador: {detailsQuery.data.shop.id}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="flex items-start gap-3 rounded-xl border border-border p-4">
+                      <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                      <div><p className="text-xs text-muted-foreground">Endereço</p><p className="mt-1 text-sm">{detailsQuery.data.shop.address || "Não informado"}</p></div>
+                    </div>
+                    <div className="flex items-start gap-3 rounded-xl border border-border p-4">
+                      <Phone className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                      <div><p className="text-xs text-muted-foreground">Telefone</p><p className="mt-1 text-sm">{detailsQuery.data.shop.phone || "Não informado"}</p></div>
+                    </div>
+                    <div className="flex items-start gap-3 rounded-xl border border-border p-4">
+                      <Clock3 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                      <div><p className="text-xs text-muted-foreground">Cadastro</p><p className="mt-1 text-sm">{dateTimeFormatter.format(new Date(detailsQuery.data.shop.created_at))}</p></div>
+                    </div>
+                    <div className="flex items-start gap-3 rounded-xl border border-border p-4">
+                      <Clock3 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                      <div><p className="text-xs text-muted-foreground">Última atualização</p><p className="mt-1 text-sm">{dateTimeFormatter.format(new Date(detailsQuery.data.shop.updated_at))}</p></div>
+                    </div>
+                  </div>
+
+                  <section>
+                    <h3 className="mb-3 font-semibold">Resumo da operação</h3>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {[
+                        { label: "Barbeiros", value: detailsQuery.data.totals.barbers, icon: Scissors },
+                        { label: "Serviços", value: detailsQuery.data.totals.services, icon: Store },
+                        { label: "Clientes", value: detailsQuery.data.totals.customers, icon: Users },
+                        { label: "Agendamentos", value: detailsQuery.data.totals.appointments, icon: CalendarCheck },
+                      ].map((item) => (
+                        <div key={item.label} className="rounded-xl border border-border p-3">
+                          <item.icon className="size-4 text-primary" aria-hidden="true" />
+                          <p className="mt-2 text-2xl font-semibold tabular-nums">{item.value.toLocaleString("pt-BR")}</p>
+                          <p className="text-xs text-muted-foreground">{item.label}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section>
+                    <h3 className="mb-3 font-semibold">Histórico de status</h3>
+                    {detailsQuery.data.statusHistory.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+                        Nenhuma alteração de status registrada.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {detailsQuery.data.statusHistory.map((entry) => (
+                          <article key={entry.id} className="flex flex-col gap-1 rounded-xl border border-border p-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                              <p className="text-sm font-medium">
+                                {entry.new_is_active ? "Barbearia reativada" : "Barbearia desativada"}
+                              </p>
+                              <p className="text-xs text-muted-foreground">{entry.reason || "Sem motivo informado"}</p>
+                            </div>
+                            <time className="text-xs text-muted-foreground">{dateTimeFormatter.format(new Date(entry.created_at))}</time>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </>
+              ) : null}
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

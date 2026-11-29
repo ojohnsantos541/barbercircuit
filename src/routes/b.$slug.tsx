@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, CheckCircle2, Clock3, MapPin, Phone, Scissors, Users } from "lucide-react";
@@ -67,6 +67,7 @@ function PublicBarbershop() {
   const [booking, setBooking] = useState<BookingResult | null>(null);
   const [bookingError, setBookingError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [shopInactive, setShopInactive] = useState(false);
 
   const { data, isPending, error } = useQuery({
     queryKey: ["public-barbershop", slug],
@@ -84,6 +85,22 @@ function PublicBarbershop() {
       return { shop, services: services.data ?? [], barbers: barbers.data ?? [] };
     },
   });
+
+  useEffect(() => {
+    const shopId = data?.shop.id;
+    if (!shopId) return;
+
+    const channel = supabase
+      .channel(`barbershop-status:${shopId}`, { config: { private: false } })
+      .on("broadcast", { event: "shop_status_changed" }, (payload) => {
+        setShopInactive(payload["is_active"] === false);
+      })
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [data?.shop.id]);
 
   const slotsQuery = useQuery({
     queryKey: ["public-booking-slots", slug, barberId, serviceId, date],
@@ -133,6 +150,7 @@ function PublicBarbershop() {
   if (isPending) return <main className="grid min-h-screen place-items-center p-6 text-muted-foreground">Carregando barbearia...</main>;
   if (error) return <main className="grid min-h-screen place-items-center p-6"><div role="alert" className="panel max-w-lg p-8 text-center text-destructive">{error instanceof Error ? error.message : "Não foi possível carregar esta página."}</div></main>;
   if (!data) return <main className="grid min-h-screen place-items-center p-6"><div className="panel max-w-lg p-8 text-center"><h1 className="text-2xl font-semibold">Barbearia não encontrada</h1><p className="mt-2 text-sm text-muted-foreground">Confira se o link está correto.</p></div></main>;
+  if (shopInactive) return <main className="grid min-h-screen place-items-center p-6"><div className="panel max-w-lg p-8 text-center"><h1 className="text-2xl font-semibold">Barbearia temporariamente indisponível</h1><p className="mt-2 text-sm text-muted-foreground">Este estabelecimento não está recebendo agendamentos no momento.</p></div></main>;
 
   const { shop, services, barbers } = data;
   const weekdays = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];

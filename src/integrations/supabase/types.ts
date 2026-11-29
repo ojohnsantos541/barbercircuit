@@ -295,6 +295,7 @@ export type Database = {
           address: string | null
           created_at: string
           id: string
+          is_active: boolean
           logo_url: string | null
           name: string
           owner_user_id: string
@@ -309,6 +310,7 @@ export type Database = {
           address?: string | null
           created_at?: string
           id?: string
+          is_active?: boolean
           logo_url?: string | null
           name: string
           owner_user_id: string
@@ -323,6 +325,7 @@ export type Database = {
           address?: string | null
           created_at?: string
           id?: string
+          is_active?: boolean
           logo_url?: string | null
           name?: string
           owner_user_id?: string
@@ -339,6 +342,44 @@ export type Database = {
             columns: ["owner_user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      barbershop_status_history: {
+        Row: {
+          actor_user_id: string
+          barbershop_id: string
+          created_at: string
+          id: string
+          new_is_active: boolean
+          previous_is_active: boolean
+          reason: string | null
+        }
+        Insert: {
+          actor_user_id: string
+          barbershop_id: string
+          created_at?: string
+          id?: string
+          new_is_active: boolean
+          previous_is_active: boolean
+          reason?: string | null
+        }
+        Update: {
+          actor_user_id?: string
+          barbershop_id?: string
+          created_at?: string
+          id?: string
+          new_is_active?: boolean
+          previous_is_active?: boolean
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "barbershop_status_history_barbershop_id_fkey"
+            columns: ["barbershop_id"]
+            isOneToOne: false
+            referencedRelation: "barbershops"
             referencedColumns: ["id"]
           },
         ]
@@ -543,6 +584,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_set_barbershop_status: {
+        Args: {
+          _admin_user_id: string
+          _is_active: boolean
+          _reason?: string | null
+          _shop_id: string
+        }
+        Returns: {
+          changed: boolean
+          is_active: boolean
+          shop_id: string
+        }[]
+      }
       create_public_booking: {
         Args: {
           _barber_id: string

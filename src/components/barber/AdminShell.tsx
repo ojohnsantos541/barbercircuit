@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { myShopQuery } from "@/lib/my-shop";
 import { ShopOnboarding } from "./ShopOnboarding";
 import { useState } from "react";
-import { BarChart3, Calendar, CalendarClock, History, LayoutDashboard, Menu, Scissors, Settings, Users, UserSquare2, Wallet, X, LogOut } from "lucide-react";
+import { BarChart3, Calendar, CalendarClock, LayoutDashboard, Menu, Scissors, Settings, Users, UserSquare2, Wallet, X, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "./ui";
 import { NotificationCenter } from "./NotificationCenter";
@@ -12,7 +12,6 @@ import { NotificationCenter } from "./NotificationCenter";
 const items = [
   { to: "/painel", label: "Dashboard", icon: LayoutDashboard },
   { to: "/painel/agendamentos", label: "Agendamentos", icon: Calendar },
-  { to: "/painel/historico", label: "Histórico", icon: History },
   { to: "/painel/clientes", label: "Clientes", icon: Users },
   { to: "/painel/servicos", label: "Serviços", icon: Scissors },
   { to: "/painel/barbeiros", label: "Barbeiros", icon: UserSquare2 },

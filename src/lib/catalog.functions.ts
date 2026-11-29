@@ -66,9 +66,9 @@ function localMidnightUtc(date: string, timezone: string) {
 
 export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputValidator((i: unknown) => z.object({ token: z.string().uuid(), month: z.string().regex(/^[0-9]{4}-[0-9]{2}$/) }).parse(i)).handler(async ({ data }) => {
  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
- const { data: barber, error: be } = await supabaseAdmin.from("barbers").select("id,name,barbershop_id,barbershops(timezone)").eq("agenda_token", data.token).eq("active", true).maybeSingle();
+ const { data: barber, error: be } = await supabaseAdmin.from("barbers").select("id,name,barbershop_id,barbershops!inner(timezone,is_active)").eq("agenda_token", data.token).eq("active", true).eq("barbershops.is_active", true).maybeSingle();
  if (be || !barber) throw new Error("Link indisponível. Solicite um novo link ao proprietário.");
- const timezone = (barber.barbershops as { timezone?: string } | null)?.timezone || "America/Sao_Paulo";
+ const timezone = (barber.barbershops as { timezone?: string; is_active?: boolean } | null)?.timezone || "America/Sao_Paulo";
  const [yearValue, monthValue] = data.month.split("-").map(Number);
  const year = yearValue ?? 0;
  const month = monthValue ?? 0;

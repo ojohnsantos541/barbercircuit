@@ -42,7 +42,7 @@ function AuthenticatedLayout() {
     const channel = supabase
       .channel(`barbershop-status:${shopId}`, { config: { private: false } })
       .on("broadcast", { event: "shop_status_changed" }, (payload) => {
-        setIsShopInactive(payload.is_active === false);
+        setIsShopInactive(payload["is_active"] === false);
       })
       .subscribe();
 

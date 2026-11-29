@@ -5,8 +5,8 @@ const appointmentFields = {
   customer_id: z.string().uuid("Escolha o cliente."),
   service_id: z.string().uuid("Escolha o serviço."),
   barber_id: z.string().uuid("Escolha o barbeiro."),
-  date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/, "Informe a data."),
-  time: z.string().regex(/^\\d{2}:\\d{2}$/, "Informe o horário."),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data."),
+  time: z.string().regex(/^\d{2}:\d{2}$/, "Informe o horário."),
   notes: z.string().trim(),
 };
 export const newAppointmentSchema = z.object(appointmentFields);

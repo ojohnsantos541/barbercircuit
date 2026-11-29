@@ -66,7 +66,7 @@ function Agenda() {
           <button onClick={() => setSection("agenda")} className={`min-h-11 flex-1 rounded-md px-3 py-2 text-sm font-medium ${section === "agenda" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"}`}>Agenda</button>
           <button onClick={() => setSection("historico")} className={`min-h-11 flex-1 rounded-md px-3 py-2 text-sm font-medium ${section === "historico" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"}`}><History className="mr-1.5 inline h-4 w-4" />Histórico</button>
         </div>
-        {section === "agenda" && <div className="panel flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
+        {section === "agenda" ? (<div className="panel flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
           <Button size="icon" variant="ghost" onClick={() => move(-1)} aria-label="Anterior"><ChevronLeft /></Button>
           <Button size="sm" variant="outline" onClick={() => setCursor(new Date())}>Hoje</Button>
@@ -78,9 +78,9 @@ function Agenda() {
             <button key={v} onClick={() => setView(v)} className={`min-h-10 flex-1 rounded-md px-3 py-1.5 text-xs sm:text-sm ${view === v ? "bg-primary text-primary-foreground font-semibold" : "text-muted-foreground"}`}>{v === "dia" ? "Dia" : v === "semana" ? "Semana" : "Mês"}</button>
           ))}
         </div>
-      </div> }
+      </div>) : null}
 
-      {section === "agenda" && <div>
+      {section === "agenda" ? (<div>
       {view === "dia" && (dayCols.length === 0 ? <div className="panel p-10 text-center text-muted-foreground">Cadastre barbeiros para ver a agenda do dia.</div> : (
         <div className="panel hidden overflow-x-auto lg:block">
           <div className="grid min-w-[640px]" style={{ gridTemplateColumns: `70px repeat(${dayCols.length}, 1fr)` }}>
@@ -149,7 +149,7 @@ function Agenda() {
         );
       })()}
       <p className="mt-3 text-xs text-muted-foreground">Agenda livre 24 horas no fuso de São Paulo. Clique em um atendimento para mudar o status ou excluir.</p>
-      </div>}
+      </div>) : null}
       {section === "historico" && <HistoryView />}
     </>
   );

@@ -64,7 +64,7 @@ function localMidnightUtc(date: string, timezone: string) {
  return guess.toISOString();
 }
 
-export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputValidator((i: unknown) => z.object({ token: z.string().uuid(), month: z.string().regex(/^\\d{4}-\\d{2}$/) }).parse(i)).handler(async ({ data }) => {
+export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputValidator((i: unknown) => z.object({ token: z.string().uuid(), month: z.string().regex(/^[0-9]{4}-[0-9]{2}$/) }).parse(i)).handler(async ({ data }) => {
  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
  const { data: barber, error: be } = await supabaseAdmin.from("barbers").select("id,name,barbershop_id,barbershops(timezone)").eq("agenda_token", data.token).eq("active", true).maybeSingle();
  if (be || !barber) throw new Error("Link indisponível. Solicite um novo link ao proprietário.");

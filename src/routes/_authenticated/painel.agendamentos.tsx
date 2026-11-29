@@ -70,12 +70,14 @@ function Agenda() {
           <button onClick={() => setSection("historico")} className={`min-h-11 flex-1 rounded-md px-3 py-2 text-sm font-medium ${section === "historico" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"}`}><History className="mr-1.5 inline h-4 w-4" />Histórico</button>
         </div>
         {section === "agenda" ? (<div className="panel flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-          <Button size="icon" variant="ghost" onClick={() => move(-1)} aria-label="Anterior"><ChevronLeft /></Button>
-          <Button size="sm" variant="outline" onClick={() => setCursor(new Date())}>Hoje</Button>
-          <Button size="icon" variant="ghost" onClick={() => move(1)} aria-label="Próximo"><ChevronRight /></Button>
-          <span className="ml-1 min-w-0 flex-1 truncate font-display text-lg capitalize sm:ml-2 sm:text-xl">{label}</span>
-        </div>
+        {view !== "mes" && (
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+            <Button size="icon" variant="ghost" onClick={() => move(-1)} aria-label="Anterior"><ChevronLeft /></Button>
+            <Button size="sm" variant="outline" onClick={() => setCursor(new Date())}>Hoje</Button>
+            <Button size="icon" variant="ghost" onClick={() => move(1)} aria-label="Próximo"><ChevronRight /></Button>
+            <span className="ml-1 min-w-0 flex-1 truncate font-display text-lg capitalize sm:ml-2 sm:text-xl">{label}</span>
+          </div>
+        )}
         <div className="w-full sm:w-56">
           <Select value={selectedBarberId} onValueChange={setSelectedBarberId}>
             <SelectTrigger aria-label="Filtrar agenda por barbeiro" className="h-10 bg-background">
@@ -150,17 +152,45 @@ function Agenda() {
       )}
 
       {view === "mes" && (() => {
-        const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1); const start = new Date(first); start.setDate(1 - first.getDay());
-        const cells = Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+        const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+        const gridStart = new Date(first);
+        gridStart.setDate(1 - first.getDay());
+        const cells = Array.from({ length: 42 }, (_, i) => {
+          const day = new Date(gridStart);
+          day.setDate(gridStart.getDate() + i);
+          return day;
+        });
+        const selectedDate = iso(cursor);
+        const moveMonth = (amount: number) => setCursor((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1));
         return (
-          <div className="panel overflow-hidden">
-            <div className="grid grid-cols-7 border-b">{WD.map((w) => <div key={w} className="p-2 text-center text-xs uppercase text-muted-foreground">{w}</div>)}</div>
-            <div className="grid grid-cols-7">
-              {cells.map((d) => { const k = iso(d); const n = filteredList.filter((a) => a.date === k && a.status !== "cancelado").length; const inMonth = d.getMonth() === cursor.getMonth(); return (
-                <button key={k} onClick={() => { setCursor(d); setView("dia"); }} className={`min-h-16 border-b border-l p-2 text-left transition-colors hover:bg-accent md:min-h-24 ${inMonth ? "" : "opacity-30"}`}>
-                  <div className={`text-sm ${k === today ? "font-bold text-primary" : ""}`}>{d.getDate()}</div>
-                  {n > 0 && <div className="mt-1 inline-block rounded bg-primary/15 px-1.5 text-[10px] text-primary md:text-xs">{n}<span className="hidden md:inline"> agend.</span></div>}
-                </button>); })}
+          <div className="panel mt-4 space-y-4 p-3 sm:p-4">
+            <div className="rounded-lg border p-3">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <Button size="icon" variant="ghost" onClick={() => moveMonth(-1)} aria-label="Mês anterior"><ChevronLeft /></Button>
+                <h3 className="font-display text-lg capitalize">{cursor.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</h3>
+                <Button size="icon" variant="ghost" onClick={() => moveMonth(1)} aria-label="Próximo mês"><ChevronRight /></Button>
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {WD.map((day) => <div key={day} className="py-1 text-center text-xs text-muted-foreground">{day}</div>)}
+                {cells.map((day) => {
+                  const key = iso(day);
+                  const count = filteredList.filter((appointment) => appointment.date === key && appointment.status !== "cancelado").length;
+                  const inMonth = day.getMonth() === cursor.getMonth();
+                  const selected = key === selectedDate;
+                  return (
+                    <button key={key} type="button" onClick={() => { setCursor(day); setView("dia"); }}
+                      aria-pressed={selected}
+                      className={`min-h-14 rounded-md px-1 py-1 text-sm transition-colors hover:bg-accent ${selected ? "bg-primary text-primary-foreground hover:bg-primary/90" : inMonth ? "" : "text-muted-foreground/40"}`}>
+                      <span className="block">{day.getDate()}</span>
+                      {count > 0 && <span className={`mt-0.5 block text-[10px] leading-tight ${selected ? "text-primary-foreground/80" : "text-primary"}`}>{count} agend.</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">Selecione um dia para consultar a agenda.</p>
+                <Button size="sm" variant="outline" onClick={() => setCursor(new Date())}>Hoje</Button>
+              </div>
             </div>
           </div>
         );

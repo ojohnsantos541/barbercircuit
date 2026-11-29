@@ -168,6 +168,7 @@ function HistoryView() {
     updated: "Agendamento editado",
     cancelled: "Agendamento cancelado",
     deleted: "Agendamento excluído",
+    completed: "Atendimento concluído",
   };
   const fields: [string, string][] = [
     ["customer_name", "Cliente"], ["service_name", "Serviço"], ["barber_name", "Barbeiro"],

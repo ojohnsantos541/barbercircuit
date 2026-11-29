@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { apptIdSchema, newAppointmentSchema, rangeSchema, statusSchema } from "./appointment-schema";
+import { apptIdSchema, editAppointmentSchema, newAppointmentSchema, rangeSchema, statusSchema } from "./appointment-schema";
 import { overlaps, spInstant } from "./sp-time";
 import { fitsShiftWithBuffer, hasRequiredAppointmentGap } from "./working-shifts";
 import { fetchAllRows } from "./paginated-query";
@@ -17,7 +17,7 @@ export const getAppointments = createServerFn({ method: "POST" }).middleware([re
   const shopId = await shopOf(context);
   try {
     return await fetchAllRows((pageFrom, pageTo) => context.supabase.from("appointments")
-      .select("id, starts_at, ends_at, status, price, notes, barber_id, customers!appointments_customer_id_fkey(name,phone), services!appointments_service_id_fkey(name)")
+      .select("id, customer_id, service_id, starts_at, ends_at, status, price, notes, barber_id, customers!appointments_customer_id_fkey(name,phone), services!appointments_service_id_fkey(name)")
       .eq("barbershop_id", shopId).gte("starts_at", data.from).lt("starts_at", data.to)
       .order("starts_at").order("id").range(pageFrom, pageTo));
   } catch {
@@ -79,6 +79,71 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
   const r = await context.supabase.from("appointments").insert({ barbershop_id: shopId, customer_id: data.customer_id, service_id: data.service_id, barber_id: data.barber_id, starts_at: starts, ends_at: ends, price: svc.price, notes: data.notes || null }).select("id").single();
   if (r.error) throw new Error("Não foi possível salvar o agendamento.");
   return r.data;
+});
+
+
+export const updateAppointment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => editAppointmentSchema.parse(i)).handler(async ({ data, context }) => {
+  const shopId = await shopOf(context);
+  const { data: current, error: currentError } = await context.supabase.from("appointments")
+    .select("id,status").eq("id", data.id).eq("barbershop_id", shopId).maybeSingle();
+  if (currentError || !current) throw new Error("Agendamento não encontrado.");
+  if (current.status === "cancelado" || current.status === "concluido") {
+    throw new Error("Agendamentos cancelados ou concluídos não podem ser editados.");
+  }
+  const [serviceResult, barberResult, customerResult] = await Promise.all([
+    context.supabase.from("services").select("duration_minutes, price").eq("id", data.service_id).eq("barbershop_id", shopId).eq("active", true).maybeSingle(),
+    context.supabase.from("barbers").select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).eq("active", true).maybeSingle(),
+    context.supabase.from("customers").select("id").eq("id", data.customer_id).eq("barbershop_id", shopId).maybeSingle(),
+  ]);
+  if (serviceResult.error || !serviceResult.data) throw new Error("Serviço não encontrado ou inativo.");
+  if (barberResult.error || !barberResult.data) throw new Error("Barbeiro não encontrado ou inativo nesta barbearia.");
+  if (customerResult.error || !customerResult.data) throw new Error("Cliente não encontrado nesta barbearia.");
+  const svc = serviceResult.data;
+  if (Number(data.time.slice(3, 5)) % 5 !== 0) throw new Error("Os agendamentos devem começar em intervalos de 5 minutos.");
+  const starts = spInstant(data.date, data.time);
+  const ends = new Date(new Date(starts).getTime() + svc.duration_minutes * 60000).toISOString();
+  const bufferedEnd = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
+  const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
+  const availabilityDb = context.supabase as any;
+  const weekday = new Date(`${data.date}T12:00:00Z`).getUTCDay();
+  const [weeklyResult, dailyResult] = await Promise.all([
+    availabilityDb.from("barber_weekly_hours").select("start_time,end_time")
+      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("day_of_week", weekday),
+    availabilityDb.from("barber_daily_availability").select("is_available,intervals")
+      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("available_date", data.date).maybeSingle(),
+  ]);
+  if (weeklyResult.error || dailyResult.error) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
+  const periods = dailyResult.data
+    ? (dailyResult.data.is_available ? dailyResult.data.intervals ?? [] : [])
+    : weeklyResult.data ?? [];
+  const localEndDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ends));
+  if (localEndDate !== data.date || !fitsShiftWithBuffer(data.time, svc.duration_minutes, periods)) {
+    throw new Error("O atendimento e o intervalo obrigatório de 5 minutos precisam caber no turno de trabalho.");
+  }
+  const { data: blocks, error: blocksError } = await availabilityDb.from("barber_time_blocks")
+    .select("starts_at,ends_at").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+    .lt("starts_at", bufferedEnd).gt("ends_at", starts);
+  if (blocksError) throw new Error("Não foi possível validar os bloqueios do barbeiro.");
+  if ((blocks ?? []).some((block: any) => overlaps(starts, bufferedEnd, block.starts_at, block.ends_at))) {
+    throw new Error("O barbeiro está indisponível neste horário.");
+  }
+  const { data: conflicts, error: conflictError } = await context.supabase.from("appointments")
+    .select("starts_at,ends_at").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+    .neq("id", data.id).neq("status", "cancelado")
+    .lt("starts_at", bufferedEnd).gt("ends_at", bufferStart);
+  if (conflictError) throw new Error("Não foi possível verificar conflitos na agenda. Tente novamente.");
+  if (hasRequiredAppointmentGap(new Date(starts).getTime(), new Date(ends).getTime(), conflicts ?? [])) {
+    throw new Error("Este barbeiro precisa de 5 minutos livres entre atendimentos.");
+  }
+  const { data: updated, error } = await context.supabase.from("appointments").update({
+    customer_id: data.customer_id, service_id: data.service_id, barber_id: data.barber_id,
+    starts_at: starts, ends_at: ends, price: svc.price, notes: data.notes || null,
+  }).eq("id", data.id).eq("barbershop_id", shopId).select("id").single();
+  if (error) {
+    if (error.code === "23P01" || error.code === "23514") throw new Error("Este horário não está mais disponível. Escolha outro.");
+    throw new Error("Não foi possível atualizar o agendamento.");
+  }
+  return updated;
 });
 
 export const setAppointmentStatus = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => statusSchema.parse(i)).handler(async ({ data, context }) => {

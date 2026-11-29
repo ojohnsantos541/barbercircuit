@@ -80,6 +80,7 @@ function Agenda() {
         </div>
       </div> }
 
+      {section === "agenda" && <>
       {view === "dia" && (dayCols.length === 0 ? <div className="panel p-10 text-center text-muted-foreground">Cadastre barbeiros para ver a agenda do dia.</div> : (
         <div className="panel hidden overflow-x-auto lg:block">
           <div className="grid min-w-[640px]" style={{ gridTemplateColumns: `70px repeat(${dayCols.length}, 1fr)` }}>
@@ -147,7 +148,9 @@ function Agenda() {
           </div>
         );
       })()}
-      {section === "historico" ? <HistoryView /> : <p className="mt-3 text-xs text-muted-foreground">Agenda livre 24 horas no fuso de São Paulo. Clique em um atendimento para mudar o status ou excluir.</p> }
+      <p className="mt-3 text-xs text-muted-foreground">Agenda livre 24 horas no fuso de São Paulo. Clique em um atendimento para mudar o status ou excluir.</p>
+      </>}
+      {section === "historico" && <HistoryView />}
     </>
   );
 }

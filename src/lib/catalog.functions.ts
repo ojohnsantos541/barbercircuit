@@ -69,7 +69,9 @@ export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputVali
  const { data: barber, error: be } = await supabaseAdmin.from("barbers").select("id,name,barbershop_id,barbershops(timezone)").eq("agenda_token", data.token).eq("active", true).maybeSingle();
  if (be || !barber) throw new Error("Link indisponível. Solicite um novo link ao proprietário.");
  const timezone = (barber.barbershops as { timezone?: string } | null)?.timezone || "America/Sao_Paulo";
- const [yearValue, monthValue] = data.month.split("-").map(Number);\n const year = yearValue ?? 0;\n const month = monthValue ?? 0;
+ const [yearValue, monthValue] = data.month.split("-").map(Number);
+ const year = yearValue ?? 0;
+ const month = monthValue ?? 0;
  const startDate = data.month + "-01";
  const nextMonth = month === 12 ? String(year + 1) + "-01-01" : String(year) + "-" + String(month + 1).padStart(2, "0") + "-01";
  const from = localMidnightUtc(startDate, timezone);

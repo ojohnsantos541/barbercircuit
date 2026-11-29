@@ -58,7 +58,7 @@ function localMidnightUtc(date: string, timezone: string) {
  for (let i = 0; i < 2; i++) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(guess);
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  const represented = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), Number(values.hour), Number(values.minute), Number(values.second));
+  const represented = Date.UTC(Number(values['year']), Number(values['month']) - 1, Number(values['day']), Number(values['hour']), Number(values['minute']), Number(values['second']));
   guess = new Date(target.getTime() - (represented - guess.getTime()));
  }
  return guess.toISOString();
@@ -69,7 +69,7 @@ export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputVali
  const { data: barber, error: be } = await supabaseAdmin.from("barbers").select("id,name,barbershop_id,barbershops(timezone)").eq("agenda_token", data.token).eq("active", true).maybeSingle();
  if (be || !barber) throw new Error("Link indisponível. Solicite um novo link ao proprietário.");
  const timezone = (barber.barbershops as { timezone?: string } | null)?.timezone || "America/Sao_Paulo";
- const [year, month] = data.month.split("-").map(Number);
+ const [yearValue, monthValue] = data.month.split("-").map(Number);\n const year = yearValue ?? 0;\n const month = monthValue ?? 0;
  const startDate = data.month + "-01";
  const nextMonth = month === 12 ? String(year + 1) + "-01-01" : String(year) + "-" + String(month + 1).padStart(2, "0") + "-01";
  const from = localMidnightUtc(startDate, timezone);

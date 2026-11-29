@@ -202,6 +202,7 @@ export type Database = {
       barbers: {
         Row: {
           active: boolean
+          agenda_token: string
           barbershop_id: string
           created_at: string
           id: string
@@ -212,6 +213,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          agenda_token?: string
           barbershop_id: string
           created_at?: string
           id?: string
@@ -222,6 +224,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          agenda_token?: string
           barbershop_id?: string
           created_at?: string
           id?: string

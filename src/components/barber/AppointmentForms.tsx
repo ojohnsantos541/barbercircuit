@@ -64,8 +64,8 @@ export function NewAppointmentDialog({ trigger, date, appointment }: { trigger: 
     queryFn: () => getDailyBarberAvailability({ data: { barber_id: f.barber_id, from: f.date, to: f.date } }),
     enabled: open && Boolean(f.barber_id && f.date),
   });
-  const refresh = useRefresh(); const create = useServerFn(createAppointment);
-  const m = useMutation({ mutationFn: create, onSuccess: async () => { await refresh(); toast.success("Agendamento criado."); setOpen(false); }, onError: (e) => toast.error(msg(e)) });
+  const refresh = useRefresh(); const create = useServerFn(createAppointment); const update = useServerFn(updateAppointment);
+  const m = useMutation({ mutationFn: (args: { data: typeof f }) => appointment ? update({ data: { ...args.data, id: appointment.id } }) : create(args), onSuccess: async () => { await refresh(); toast.success(appointment ? "Agendamento atualizado." : "Agendamento criado."); setOpen(false); }, onError: (e) => toast.error(msg(e)) });
   const duration = Number(selectedService?.duration_minutes ?? 0);
   const overlaps = (a: string, b: string, c: string, d: string) => new Date(a).getTime() < new Date(d).getTime() && new Date(c).getTime() < new Date(b).getTime();
   const appointments = ((dayAppointments.data ?? []) as { id: string; barber_id: string | null; status: string; starts_at: string; ends_at: string | null }[]).filter((a) => a.barber_id === f.barber_id && a.id !== appointment?.id && a.status !== "cancelado");

@@ -119,6 +119,7 @@ export const getPlatformAdminShopDetails = createServerFn({ method: "GET" })
 
     const failed =
       profileResult.error ??
+      ownerResult.error ??
       barbersResult.error ??
       servicesResult.error ??
       customersResult.error ??

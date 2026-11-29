@@ -15,8 +15,15 @@ Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
 connected, `send_message` asks Lovable to do it; otherwise ask the user to
 use the editor.
 
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
+- **Database.** Database schema changes may be proposed through versioned SQL files
+  in `supabase/migrations/`, committed on a dedicated GitHub branch and submitted
+  as a pull request for review. Never apply a migration to the connected Supabase
+  project without the user's separate, explicit approval after reviewing the exact
+  SQL and its impact. A pull-request approval or merge does not authorize applying
+  the migration. Before proposing a migration, inspect the current remote schema
+  and migration history, preserve existing data, and document rollback/risks.
+  Never run `supabase db reset`. Do not use Lovable as a prerequisite for database
+  changes; the reviewed GitHub migration workflow is the approved path.
 - **Generated files.** Do not edit a file whose header says it is automatically
   generated.
 - **AI gateway.** Keep model calls on Lovable's gateway, and keep

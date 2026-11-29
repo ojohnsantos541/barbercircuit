@@ -68,8 +68,13 @@ function Availability() {
   const selectedStatus = !selectedRow ? "pending" : selectedRow.is_available ? "available" : "off";
   const selectedLabel = parseDate(selectedDate).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const firstWeekday = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
-  const calendarCells = [...Array(firstWeekday).fill(null), ...Array.from({ length: daysInMonth }, (_, index) => index + 1)];
+  const calendarStart = new Date(month.getFullYear(), month.getMonth(), 1, 12);
+  calendarStart.setDate(1 - calendarStart.getDay());
+  const calendarCells = Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(calendarStart);
+    day.setDate(calendarStart.getDate() + index);
+    return day;
+  });
   const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0);
   const monthStartKey = dateKey(new Date(month.getFullYear(), month.getMonth(), 1, 12));
   const monthEndKey = dateKey(monthEnd);
@@ -132,11 +137,17 @@ function Availability() {
   });
 
   function chooseDate(date: string) {
+    const parsed = parseDate(date);
+    setMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1, 12));
     setSelectedDate(date);
     const row = dailyMap.get(date);
     setPeriods(row?.is_available ? (row.intervals ?? []).map(p => ({ start_time: p.start_time.slice(0, 5), end_time: p.end_time.slice(0, 5) })) : []);
     setEditing(false);
     setNotice("");
+  }
+  function moveCalendarMonth(amount: number) {
+    const next = new Date(month.getFullYear(), month.getMonth() + amount, 1, 12);
+    chooseDate(dateKey(next));
   }
   function updatePeriod(index: number, key: keyof Period, value: string) {
     setPeriods(current => current.map((period, i) => i === index ? { ...period, [key]: value } : period));
@@ -164,24 +175,36 @@ function Availability() {
           <div className="rounded-lg border border-rose-500/15 bg-rose-500/[0.04] p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground">Folgas</p><p className="mt-1 text-xl font-semibold tabular-nums text-rose-300">{offCount}</p></div>
           <div className="rounded-lg border border-amber-500/15 bg-amber-500/[0.04] p-3"><p className="text-[11px] font-medium tracking-wide text-muted-foreground">Pendentes</p><p className="mt-1 text-xl font-semibold tabular-nums text-amber-300">{pendingCount}</p></div>
         </div>
-        <div className="flex items-center justify-between gap-2 rounded-lg border p-3">
-          <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-lg" aria-label="Mês anterior" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1, 12))}><ChevronLeft className="h-4 w-4"/></Button>
-          <h2 className="font-display text-lg font-semibold capitalize">{monthName(month)}</h2>
-          <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-lg" aria-label="Próximo mês" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1, 12))}><ChevronRight className="h-4 w-4"/></Button>
-        </div>
-        <div className="grid grid-cols-7 gap-1">
-          {weekdays.map(day => <div key={day} className="py-2 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-xs">{day}</div>)}
-          {calendarCells.map((day, index) => {
-            if (!day) return <div key={`blank-${index}`} />;
-            const date = dateKey(new Date(month.getFullYear(), month.getMonth(), day, 12));
-            const row = dailyMap.get(date);
-            const status = !row ? "pending" : row.is_available ? "available" : "off";
-            const selected = selectedDate === date;
-            const dayBlockCount = blocks.filter((item: any) => blockTouchesDate(item, date)).length;
-            const color = status === "available" ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15" : status === "off" ? "bg-rose-500/10 text-rose-300 hover:bg-rose-500/15" : "bg-amber-500/[0.07] text-amber-200/80 hover:bg-amber-500/10";
-            return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day} de ${monthName(month)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)` : ""}`}
-              className={`relative min-h-14 min-w-0 rounded-md border px-1 py-1 text-sm font-semibold tabular-nums transition-colors hover:bg-accent ${color} ${selected ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "border-border/60"}`}><span>{day}</span>{dayBlockCount > 0 && <span className="absolute bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" aria-hidden="true"/>}</button>;
-          })}
+        <div className="rounded-lg border p-3">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <Button type="button" size="icon" variant="ghost" onClick={() => moveCalendarMonth(-1)} aria-label="Mês anterior"><ChevronLeft /></Button>
+            <h3 className="font-display text-lg capitalize">{monthName(month)}</h3>
+            <Button type="button" size="icon" variant="ghost" onClick={() => moveCalendarMonth(1)} aria-label="Próximo mês"><ChevronRight /></Button>
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {weekdays.map(day => <div key={day} className="py-1 text-center text-xs text-muted-foreground">{day}</div>)}
+            {calendarCells.map(day => {
+              const date = dateKey(day);
+              const row = dailyMap.get(date);
+              const status = !row ? "pending" : row.is_available ? "available" : "off";
+              const selected = selectedDate === date;
+              const inMonth = day.getMonth() === month.getMonth();
+              const dayBlockCount = blocks.filter((item: any) => blockTouchesDate(item, date)).length;
+              const statusDot = status === "available" ? "bg-emerald-400" : status === "off" ? "bg-rose-400" : "bg-amber-400";
+              return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day.getDate()} de ${monthName(day)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)` : ""}`}
+                className={`min-h-14 rounded-md px-1 py-1 text-sm transition-colors hover:bg-accent ${selected ? "bg-primary text-primary-foreground hover:bg-primary/90" : inMonth ? "" : "text-muted-foreground/40"}`}>
+                <span className="block">{day.getDate()}</span>
+                <span className="mt-1 flex min-h-1 items-center justify-center gap-1" aria-hidden="true">
+                  <i className={`h-1 w-1 rounded-full ${selected ? "bg-primary-foreground/80" : statusDot}`} />
+                  {dayBlockCount > 0 && <i className={`h-1 w-1 rounded-full ${selected ? "bg-primary-foreground/60" : "bg-primary"}`} />}
+                </span>
+              </button>;
+            })}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">Selecione um dia para configurar a disponibilidade.</p>
+            <Button type="button" size="sm" variant="outline" onClick={() => chooseDate(today())}>Hoje</Button>
+          </div>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-[11px] text-muted-foreground sm:text-xs">
           <span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-emerald-400"/>Disponível</span>

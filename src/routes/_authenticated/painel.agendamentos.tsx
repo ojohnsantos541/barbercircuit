@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/barber/ui";
 import { AppointmentDetails, NewAppointmentDialog, STATUS_LABEL, type Appt } from "@/components/barber/AppointmentForms";
 import { catalogQuery } from "@/lib/catalog-query";
-import { getAppointments, getRecentAppointmentHistory } from "@/lib/appointments.functions";
+import { getAppointments, getAppointmentHistoryForDate } from "@/lib/appointments.functions";
 import { brl } from "@/lib/format";
 import { getBarberAvailability } from "@/lib/availability.functions";
 import { spInstant, spParts } from "@/lib/sp-time";
@@ -158,10 +158,12 @@ function Agenda() {
 
 
 function HistoryView() {
-  const getHistory = useServerFn(getRecentAppointmentHistory);
+  const getHistory = useServerFn(getAppointmentHistoryForDate);
+  const [selectedDate, setSelectedDate] = useState(() => iso(new Date()));
+  const [monthCursor, setMonthCursor] = useState(() => new Date());
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["owner-appointment-history"],
-    queryFn: () => getHistory(),
+    queryKey: ["owner-appointment-history", selectedDate],
+    queryFn: () => getHistory({ data: { date: selectedDate } }),
   });
   const labels: Record<string, string> = {
     created: "Agendamento criado",
@@ -181,12 +183,49 @@ function HistoryView() {
     if (key === "starts_at" || key === "ends_at") return new Date(String(value)).toLocaleString("pt-BR");
     return String(value);
   };
+  const first = new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 1);
+  const gridStart = new Date(first);
+  gridStart.setDate(1 - first.getDay());
+  const days = Array.from({ length: 42 }, (_, i) => {
+    const day = new Date(gridStart);
+    day.setDate(gridStart.getDate() + i);
+    return day;
+  });
+  const moveMonth = (amount: number) => setMonthCursor((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1));
   return (
     <section className="panel mt-4 space-y-4 p-4 sm:p-5">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground"><History className="h-4 w-4" />Últimos 100 eventos registrados</div>
+      <div className="flex items-center gap-2 text-sm text-muted-foreground"><History className="h-4 w-4" />Consulte todos os eventos por data</div>
+      <div className="rounded-lg border p-3">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <Button size="icon" variant="ghost" onClick={() => moveMonth(-1)} aria-label="Mês anterior"><ChevronLeft /></Button>
+          <h3 className="font-display text-lg capitalize">{monthCursor.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</h3>
+          <Button size="icon" variant="ghost" onClick={() => moveMonth(1)} aria-label="Próximo mês"><ChevronRight /></Button>
+        </div>
+        <div className="grid grid-cols-7 gap-1">
+          {WD.map((day) => <div key={day} className="py-1 text-center text-xs text-muted-foreground">{day}</div>)}
+          {days.map((day) => {
+            const key = iso(day);
+            const inMonth = day.getMonth() === monthCursor.getMonth();
+            const selected = key === selectedDate;
+            return <button key={key} type="button" onClick={() => setSelectedDate(key)}
+              aria-pressed={selected}
+              className={`min-h-10 rounded-md text-sm transition-colors hover:bg-accent ${selected ? "bg-primary text-primary-foreground hover:bg-primary/90" : inMonth ? "" : "text-muted-foreground/40"}`}>
+              {day.getDate()}
+            </button>;
+          })}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">Selecione um dia para consultar os registros.</p>
+          <Button size="sm" variant="outline" onClick={() => { const now = new Date(); setMonthCursor(now); setSelectedDate(iso(now)); }}>Hoje</Button>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">Histórico de {new Date(selectedDate + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}</h3>
+        <span className="text-xs text-muted-foreground">{data?.length ?? 0} eventos</span>
+      </div>
       {isLoading && <p className="py-6 text-sm text-muted-foreground">Carregando histórico...</p>}
-      {isError && <p role="alert" className="py-6 text-sm text-destructive">Não foi possível carregar o histórico.</p>}
-      {data?.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nenhum evento registrado ainda. Os registros começam após a ativação deste recurso.</p>}
+      {isError && <p role="alert" className="py-6 text-sm text-destructive">Não foi possível carregar o histórico desta data.</p>}
+      {!isLoading && !isError && data?.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nenhum evento registrado nesta data.</p>}
       {data?.map((event: any) => {
         const oldValues = event.old_values ?? {};
         const newValues = event.new_values ?? {};
@@ -194,9 +233,10 @@ function HistoryView() {
         return <article key={event.id} className="space-y-2 border-l-2 pl-3 sm:pl-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h3 className="text-sm font-semibold">{labels[event.event_type] ?? "Alteração no agendamento"}</h3>
-            <time className="text-xs text-muted-foreground">{new Date(event.occurred_at).toLocaleString("pt-BR")}</time>
+            <time className="text-xs text-muted-foreground">{new Date(event.occurred_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</time>
           </div>
           <p className="text-xs text-muted-foreground">Responsável: {event.actor_name}</p>
+          <p className="text-xs text-muted-foreground">Agendamento: {event.appointment_id.slice(0, 8)}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {changed.map(([key, title]) => <div key={key} className="rounded-md bg-secondary/60 px-3 py-2 text-xs">
               <p className="mb-1 font-medium text-muted-foreground">{title}</p>

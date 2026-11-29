@@ -193,3 +193,32 @@ export const getRecentAppointmentHistory = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível carregar o histórico dos agendamentos.");
     return rows ?? [];
   });
+
+
+const appointmentHistoryDateSchema = (input: unknown) => {
+  if (!input || typeof input !== "object" || !("date" in input) || typeof (input as {date?:unknown}).date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test((input as {date:string}).date)) {
+    throw new Error("Data inválida para consultar o histórico.");
+  }
+  return input as { date: string };
+};
+
+export const getAppointmentHistoryForDate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(appointmentHistoryDateSchema)
+  .handler(async ({ data, context }) => {
+    const shopId = await shopOf(context);
+    const start = spInstant(data.date, "00:00");
+    const nextDate = new Date(data.date + "T12:00:00Z");
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+    const end = spInstant(nextDate.toISOString().slice(0, 10), "00:00");
+    const db = context.supabase as any;
+    const { data: rows, error } = await db.from("appointment_history")
+      .select("id, appointment_id, event_type, actor_name, actor_type, occurred_at, old_values, new_values")
+      .eq("barbershop_id", shopId)
+      .gte("occurred_at", start)
+      .lt("occurred_at", end)
+      .order("occurred_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (error) throw new Error("Não foi possível carregar o histórico desta data.");
+    return rows ?? [];
+  });

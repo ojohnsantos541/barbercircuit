@@ -2,12 +2,13 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, MessageCircle, Pencil, Trash2 } from "lucide-react";
+import { AlertTriangle, Loader2, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { catalogQuery } from "@/lib/catalog-query";
 import { customersQuery } from "@/lib/customers-query";
 import { createAppointment, deleteAppointment, getAppointments, setAppointmentStatus, updateAppointment } from "@/lib/appointments.functions";
@@ -133,9 +134,10 @@ export function NewAppointmentDialog({ trigger, date, appointment }: { trigger: 
 
 export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barberName: string; trigger: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const refresh = useRefresh(); const setStatus = useServerFn(setAppointmentStatus); const del = useServerFn(deleteAppointment);
   const st = useMutation({ mutationFn: setStatus, onSuccess: async () => { await refresh(); toast.success("Status atualizado."); }, onError: (e) => toast.error(msg(e)) });
-  const rm = useMutation({ mutationFn: del, onSuccess: async () => { setOpen(false); await refresh(); toast.success("Agendamento excluído."); }, onError: (e) => toast.error(msg(e)) });
+  const rm = useMutation({ mutationFn: del, onSuccess: async () => { setDeleteConfirmOpen(false); setOpen(false); await refresh(); toast.success("Agendamento excluído."); }, onError: (e) => toast.error(msg(e)) });
   const s = spParts(a.starts_at); const e = a.ends_at ? spParts(a.ends_at).time : "";
   const dateLabel = s.date.split("-").reverse().join("/");
   const customerName = a.customers?.name ?? "Cliente";
@@ -162,8 +164,28 @@ export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barber
         </div>
         {a.status !== "cancelado" && a.status !== "concluido" && <NewAppointmentDialog date={s.date} appointment={a} trigger={<Button variant="outline" className="w-full"><Pencil className="h-4 w-4" />Editar agendamento</Button>} />}
         <div className="grid grid-cols-2 gap-2">{STATUSES.map((x) => <Button key={x} variant={a.status === x ? "default" : "outline"} disabled={st.isPending || (x === "concluido" && a.status !== "concluido" && new Date(a.starts_at).getTime() > Date.now())} onClick={() => st.mutate({ data: { id: a.id, status: x } })}>{STATUS_LABEL[x]}</Button>)}</div>
-        <DialogFooter><Button variant="ghost" className="text-destructive" disabled={rm.isPending} onClick={() => { if (confirm("Excluir este agendamento?")) rm.mutate({ data: { id: a.id } }); }}><Trash2 /> Excluir</Button></DialogFooter>
+        <DialogFooter><Button variant="ghost" className="text-destructive" disabled={rm.isPending} onClick={() => setDeleteConfirmOpen(true)}><Trash2 /> Excluir</Button></DialogFooter>
       </DialogContent>
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={(nextOpen) => { if (!rm.isPending) setDeleteConfirmOpen(nextOpen); }}>
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-xl">
+          <AlertDialogHeader className="items-center text-center sm:items-start sm:text-left">
+            <div className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive"><AlertTriangle className="h-6 w-6" /></div>
+            <AlertDialogTitle>Excluir agendamento?</AlertDialogTitle>
+            <AlertDialogDescription>Tem certeza de que deseja excluir o agendamento de {customerName}? Essa ação não poderá ser desfeita.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:gap-2">
+            <AlertDialogCancel disabled={rm.isPending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={rm.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => { event.preventDefault(); if (!rm.isPending) rm.mutate({ data: { id: a.id } }); }}
+            >
+              {rm.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {rm.isPending ? "Excluindo..." : "Excluir agendamento"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

@@ -1,4 +1,5 @@
 import { createMiddleware, createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 // This allowlist is evaluated only on the server. It is not an authorization
@@ -8,9 +9,21 @@ const PLATFORM_ADMIN_EMAIL = "barbercircuit@gmail.com";
 export const requirePlatformAdmin = createMiddleware({ type: "function" })
   .middleware([requireSupabaseAuth])
   .server(async ({ next, context }) => {
+    // requireSupabaseAuth already validates the bearer token with getClaims.
+    // Pass that same request token explicitly to getUser: this server client
+    // has persistSession disabled and therefore has no stored session to read.
+    const authHeader = getRequest()?.headers.get("authorization");
+    const accessToken = authHeader?.startsWith("Bearer ")
+      ? authHeader.slice("Bearer ".length)
+      : null;
+
+    if (!accessToken) {
+      throw new Error("Acesso restrito ao administrador da plataforma.");
+    }
+
     // Re-fetch the authenticated user from Supabase so authorization is based
     // on the verified user record, not client-provided profile metadata.
-    const { data, error } = await context.supabase.auth.getUser();
+    const { data, error } = await context.supabase.auth.getUser(accessToken);
     const email = data.user?.email?.trim().toLowerCase();
 
     if (

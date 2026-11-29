@@ -203,10 +203,10 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
         {unreadCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">{unreadCount > 9 ? "9+" : unreadCount}</span>}
       </Button>
       {open && (
-        <div className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border bg-card p-3 shadow-xl">
-          <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="fixed right-2 top-16 z-50 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-1rem))] overflow-y-auto rounded-xl border bg-card p-3 shadow-xl">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="font-semibold">Notificações</div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center justify-end gap-1">
               {unreadCount > 0 && <Button size="sm" variant="ghost" onClick={() => void markAllRead()}>Marcar todas como lidas</Button>}
               {items.length > 0 && (
                 <Button size="sm" variant="ghost" onClick={() => void clearAllNotifications()} className="text-destructive hover:text-destructive">

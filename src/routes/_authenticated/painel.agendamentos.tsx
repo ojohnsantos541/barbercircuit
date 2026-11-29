@@ -59,8 +59,8 @@ function Agenda() {
   return (
     <>
       <PageHeader demo={false} title="Agendamentos" subtitle={section === "agenda" ? "Acompanhe a agenda de toda a equipe" : "Consulte o registro de alterações dos agendamentos"} action={section === "agenda" ? <NewAppointmentDialog date={iso(cursor)} trigger={<Button><Plus /> Novo agendamento</Button>} /> : undefined} />
-      {error && <div role="alert" className="panel mb-4 p-4 text-destructive">{error.message}</div>}
-      {availabilityError && <div role="alert" className="panel mb-4 p-4 text-destructive">Não foi possível carregar os bloqueios. {availabilityError.message}</div>}
+      {section === "agenda" && error && <div role="alert" className="panel mb-4 p-4 text-destructive">{error.message}</div>}
+      {section === "agenda" && availabilityError && <div role="alert" className="panel mb-4 p-4 text-destructive">Não foi possível carregar os bloqueios. {availabilityError.message}</div>}
       <div className="mb-4 flex flex-col gap-3">
         <div className="panel flex w-full rounded-lg bg-secondary p-1">
           <button onClick={() => setSection("agenda")} className={`min-h-11 flex-1 rounded-md px-3 py-2 text-sm font-medium ${section === "agenda" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"}`}>Agenda</button>
@@ -80,7 +80,7 @@ function Agenda() {
         </div>
       </div> }
 
-      {section === "agenda" && <>
+      {section === "agenda" && <div>
       {view === "dia" && (dayCols.length === 0 ? <div className="panel p-10 text-center text-muted-foreground">Cadastre barbeiros para ver a agenda do dia.</div> : (
         <div className="panel hidden overflow-x-auto lg:block">
           <div className="grid min-w-[640px]" style={{ gridTemplateColumns: `70px repeat(${dayCols.length}, 1fr)` }}>
@@ -149,7 +149,7 @@ function Agenda() {
         );
       })()}
       <p className="mt-3 text-xs text-muted-foreground">Agenda livre 24 horas no fuso de São Paulo. Clique em um atendimento para mudar o status ou excluir.</p>
-      </>}
+      </div>}
       {section === "historico" && <HistoryView />}
     </>
   );

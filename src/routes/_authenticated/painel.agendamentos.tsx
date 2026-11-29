@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/painel/agendamentos")({
   component: Agenda,
 });
 
-type View = "dia" | "semana" | "mes" | "historico";
+type View = "dia" | "semana" | "mes";
 const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
 const WD = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -28,21 +28,22 @@ function monthQuery(cursor: Date) {
 }
 
 function Agenda() {
+  const [section, setSection] = useState<"agenda" | "historico">("agenda");
   const [view, setView] = useState<View>("dia");
   const [cursor, setCursor] = useState(() => new Date());
-  const { data: appts = [], error } = useQuery(monthQuery(cursor));
-  const { data: cat } = useQuery(catalogQuery);
-  const { data: availability, error: availabilityError } = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability() });
+  const { data: appts = [], error } = useQuery({ ...monthQuery(cursor), enabled: section === "agenda" });
+  const { data: cat } = useQuery({ ...catalogQuery, enabled: section === "agenda" });
+  const { data: availability, error: availabilityError } = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability(), enabled: section === "agenda" });
   const barbers = cat?.barbers ?? [];
   const list = appts.map((a) => ({ ...a, ...spParts(a.starts_at) })) as (Appt & { date: string; time: string })[];
   const byDate = (d: string) => list.filter((a) => a.date === d);
   const bName = (id: string | null) => barbers.find((b) => b.id === id)?.name ?? "Barbeiro removido";
   const today = iso(new Date());
-  const move = (n: number) => { if (view === "historico") return; const d = new Date(cursor); if (view === "dia") d.setDate(d.getDate() + n); else if (view === "semana") d.setDate(d.getDate() + 7 * n); else d.setMonth(d.getMonth() + n); setCursor(d); };
+  const move = (n: number) => { const d = new Date(cursor); if (view === "dia") d.setDate(d.getDate() + n); else if (view === "semana") d.setDate(d.getDate() + 7 * n); else d.setMonth(d.getMonth() + n); setCursor(d); };
   const weekStart = new Date(cursor); weekStart.setDate(cursor.getDate() - cursor.getDay());
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(weekStart); d.setDate(weekStart.getDate() + i); return d; });
   const agendaWeek = week;
-  const label = view === "historico" ? "Histórico recente" : view === "dia" ? cursor.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })
+  const label = view === "dia" ? cursor.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })
     : view === "semana" ? `${(week[0] ?? cursor).toLocaleDateString("pt-BR", { day: "numeric", month: "short" })} – ${(week[6] ?? cursor).toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}`
     : cursor.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
@@ -57,10 +58,15 @@ function Agenda() {
 
   return (
     <>
-      <PageHeader demo={false} title="Agendamentos" subtitle="Acompanhe a agenda de toda a equipe" action={<NewAppointmentDialog date={iso(cursor)} trigger={<Button><Plus /> Novo agendamento</Button>} />} />
-      {error && <div role="alert" className="panel mb-4 p-4 text-destructive">{error.message}</div>}
-      {availabilityError && <div role="alert" className="panel mb-4 p-4 text-destructive">Não foi possível carregar os bloqueios. {availabilityError.message}</div>}
-      <div className="panel mb-4 flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
+      <PageHeader demo={false} title="Agendamentos" subtitle={section === "agenda" ? "Acompanhe a agenda de toda a equipe" : "Consulte o registro de alterações dos agendamentos"} action={section === "agenda" ? <NewAppointmentDialog date={iso(cursor)} trigger={<Button><Plus /> Novo agendamento</Button>} /> : undefined} />
+      {section === "agenda" && error && <div role="alert" className="panel mb-4 p-4 text-destructive">{error.message}</div>}
+      {section === "agenda" && availabilityError && <div role="alert" className="panel mb-4 p-4 text-destructive">Não foi possível carregar os bloqueios. {availabilityError.message}</div>}
+      <div className="mb-4 flex flex-col gap-3">
+        <div className="panel flex w-full rounded-lg bg-secondary p-1">
+          <button onClick={() => setSection("agenda")} className={`min-h-11 flex-1 rounded-md px-3 py-2 text-sm font-medium ${section === "agenda" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"}`}>Agenda</button>
+          <button onClick={() => setSection("historico")} className={`min-h-11 flex-1 rounded-md px-3 py-2 text-sm font-medium ${section === "historico" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"}`}><History className="mr-1.5 inline h-4 w-4" />Histórico</button>
+        </div>
+        {section === "agenda" ? (<div className="panel flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
           <Button size="icon" variant="ghost" onClick={() => move(-1)} aria-label="Anterior"><ChevronLeft /></Button>
           <Button size="sm" variant="outline" onClick={() => setCursor(new Date())}>Hoje</Button>
@@ -68,12 +74,14 @@ function Agenda() {
           <span className="ml-1 min-w-0 flex-1 truncate font-display text-lg capitalize sm:ml-2 sm:text-xl">{label}</span>
         </div>
         <div className="flex w-full rounded-lg bg-secondary p-1 sm:w-auto">
-          {(["dia", "semana", "mes", "historico"] as View[]).map((v) => (
-            <button key={v} onClick={() => setView(v)} className={`min-h-10 flex-1 rounded-md px-2 py-1.5 text-xs sm:px-3 sm:text-sm ${view === v ? "bg-primary text-primary-foreground font-semibold" : "text-muted-foreground"}`}>{v === "dia" ? "Dia" : v === "semana" ? "Semana" : v === "mes" ? "Mês" : <><History className="mr-1 inline h-3.5 w-3.5" />Histórico</>}</button>
+          {(["dia", "semana", "mes"] as View[]).map((v) => (
+            <button key={v} onClick={() => setView(v)} className={`min-h-10 flex-1 rounded-md px-3 py-1.5 text-xs sm:text-sm ${view === v ? "bg-primary text-primary-foreground font-semibold" : "text-muted-foreground"}`}>{v === "dia" ? "Dia" : v === "semana" ? "Semana" : "Mês"}</button>
           ))}
         </div>
+      </div>) : null}
       </div>
 
+      {section === "agenda" ? (<div>
       {view === "dia" && (dayCols.length === 0 ? <div className="panel p-10 text-center text-muted-foreground">Cadastre barbeiros para ver a agenda do dia.</div> : (
         <div className="panel hidden overflow-x-auto lg:block">
           <div className="grid min-w-[640px]" style={{ gridTemplateColumns: `70px repeat(${dayCols.length}, 1fr)` }}>
@@ -141,8 +149,9 @@ function Agenda() {
           </div>
         );
       })()}
-      {view === "historico" && <HistoryView />}
-      <p className="mt-3 text-xs text-muted-foreground">{view === "historico" ? "Exibindo os últimos 100 eventos. O histórico é preservado mesmo após a exclusão do agendamento." : "Agenda livre 24 horas no fuso de São Paulo. Clique em um atendimento para mudar o status ou excluir."}</p>
+      <p className="mt-3 text-xs text-muted-foreground">Agenda livre 24 horas no fuso de São Paulo. Clique em um atendimento para mudar o status ou excluir.</p>
+      </div>) : null}
+      {section === "historico" && <HistoryView />}
     </>
   );
 }

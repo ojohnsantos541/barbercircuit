@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Bell, BellRing, Check, Smartphone, Trash2, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, Bell, BellRing, Check, Loader2, Smartphone, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 
 type Notice = Tables<"notifications">;
@@ -11,6 +12,8 @@ type Notice = Tables<"notifications">;
 export function NotificationCenter({ shopId }: { shopId: string }) {
   const [items, setItems] = useState<Notice[]>([]);
   const [open, setOpen] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [clearPending, setClearPending] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>("default");
   const [soundEnabled, setSoundEnabled] = useState(true);
   const soundEnabledRef = useRef(true);
@@ -153,7 +156,8 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
   }
 
   async function clearAllNotifications() {
-    if (!window.confirm("Deseja apagar todas as notificações? Os agendamentos serão mantidos.")) return;
+    if (clearPending) return;
+    setClearPending(true);
     const { error } = await supabase
       .from("notifications")
       .delete()
@@ -161,9 +165,12 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
     if (error) {
       console.warn("Não foi possível limpar as notificações:", error.message);
       toast.error("Não foi possível limpar as notificações.");
+      setClearPending(false);
       return;
     }
     setItems([]);
+    setClearConfirmOpen(false);
+    setClearPending(false);
     toast.success("Todas as notificações foram apagadas.");
   }
 
@@ -209,7 +216,7 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
             <div className="flex flex-wrap items-center justify-end gap-1">
               {unreadCount > 0 && <Button size="sm" variant="ghost" onClick={() => void markAllRead()}>Marcar todas como lidas</Button>}
               {items.length > 0 && (
-                <Button size="sm" variant="ghost" onClick={() => void clearAllNotifications()} className="text-destructive hover:text-destructive">
+                <Button size="sm" variant="ghost" onClick={() => setClearConfirmOpen(true)} className="text-destructive hover:text-destructive">
                   <Trash2 className="mr-1 h-3.5 w-3.5" /> Limpar
                 </Button>
               )}
@@ -244,6 +251,26 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
           <div className="mt-3 flex items-center gap-2 border-t pt-2 text-[11px] text-muted-foreground"><Check className="h-3 w-3 text-success" /> Avisos salvos no sistema</div>
         </div>
       )}
+      <AlertDialog open={clearConfirmOpen} onOpenChange={(nextOpen) => { if (!clearPending) setClearConfirmOpen(nextOpen); }}>
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-xl">
+          <AlertDialogHeader className="items-center text-center sm:items-start sm:text-left">
+            <div className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive"><AlertTriangle className="h-6 w-6" /></div>
+            <AlertDialogTitle>Limpar notificações?</AlertDialogTitle>
+            <AlertDialogDescription>Tem certeza de que deseja apagar todas as notificações? Seus agendamentos continuarão salvos e não serão alterados.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:gap-2">
+            <AlertDialogCancel disabled={clearPending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={clearPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => { event.preventDefault(); void clearAllNotifications(); }}
+            >
+              {clearPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {clearPending ? "Limpando..." : "Limpar notificações"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { AppointmentDetails, NewAppointmentDialog, STATUS_LABEL, type Appt } fro
 import { catalogQuery } from "@/lib/catalog-query";
 import { getAppointments, getAppointmentHistoryForDate } from "@/lib/appointments.functions";
 import { brl } from "@/lib/format";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getBarberAvailability } from "@/lib/availability.functions";
 import { spInstant, spParts } from "@/lib/sp-time";
 
@@ -30,13 +31,15 @@ function monthQuery(cursor: Date) {
 function Agenda() {
   const [section, setSection] = useState<"agenda" | "historico">("agenda");
   const [view, setView] = useState<View>("dia");
+  const [selectedBarberId, setSelectedBarberId] = useState("all");
   const [cursor, setCursor] = useState(() => new Date());
   const { data: appts = [], error } = useQuery({ ...monthQuery(cursor), enabled: section === "agenda" });
   const { data: cat } = useQuery({ ...catalogQuery, enabled: section === "agenda" });
   const { data: availability, error: availabilityError } = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability(), enabled: section === "agenda" });
   const barbers = cat?.barbers ?? [];
   const list = appts.map((a) => ({ ...a, ...spParts(a.starts_at) })) as (Appt & { date: string; time: string })[];
-  const byDate = (d: string) => list.filter((a) => a.date === d);
+  const filteredList = selectedBarberId === "all" ? list : list.filter((a) => a.barber_id === selectedBarberId);
+  const byDate = (d: string) => filteredList.filter((a) => a.date === d);
   const bName = (id: string | null) => barbers.find((b) => b.id === id)?.name ?? "Barbeiro removido";
   const today = iso(new Date());
   const move = (n: number) => { const d = new Date(cursor); if (view === "dia") d.setDate(d.getDate() + n); else if (view === "semana") d.setDate(d.getDate() + 7 * n); else d.setMonth(d.getMonth() + n); setCursor(d); };
@@ -54,7 +57,7 @@ function Agenda() {
       </button>} />
   );
   const cols = barbers.filter((b) => b.active || list.some((a) => a.barber_id === b.id));
-  const dayCols = cols;
+  const dayCols = selectedBarberId === "all" ? cols : cols.filter((b) => b.id === selectedBarberId);
 
   return (
     <>
@@ -72,6 +75,19 @@ function Agenda() {
           <Button size="sm" variant="outline" onClick={() => setCursor(new Date())}>Hoje</Button>
           <Button size="icon" variant="ghost" onClick={() => move(1)} aria-label="Próximo"><ChevronRight /></Button>
           <span className="ml-1 min-w-0 flex-1 truncate font-display text-lg capitalize sm:ml-2 sm:text-xl">{label}</span>
+        </div>
+        <div className="w-full sm:w-56">
+          <Select value={selectedBarberId} onValueChange={setSelectedBarberId}>
+            <SelectTrigger aria-label="Filtrar agenda por barbeiro" className="h-10 bg-background">
+              <SelectValue placeholder="Todos os barbeiros" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os barbeiros</SelectItem>
+              {barbers.map((barber) => (
+                <SelectItem key={barber.id} value={barber.id}>{barber.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex w-full rounded-lg bg-secondary p-1 sm:w-auto">
           {(["dia", "semana", "mes"] as View[]).map((v) => (
@@ -140,7 +156,7 @@ function Agenda() {
           <div className="panel overflow-hidden">
             <div className="grid grid-cols-7 border-b">{WD.map((w) => <div key={w} className="p-2 text-center text-xs uppercase text-muted-foreground">{w}</div>)}</div>
             <div className="grid grid-cols-7">
-              {cells.map((d) => { const k = iso(d); const n = byDate(k).filter((a) => a.status !== "cancelado").length; const inMonth = d.getMonth() === cursor.getMonth(); return (
+              {cells.map((d) => { const k = iso(d); const n = filteredList.filter((a) => a.date === k && a.status !== "cancelado").length; const inMonth = d.getMonth() === cursor.getMonth(); return (
                 <button key={k} onClick={() => { setCursor(d); setView("dia"); }} className={`min-h-16 border-b border-l p-2 text-left transition-colors hover:bg-accent md:min-h-24 ${inMonth ? "" : "opacity-30"}`}>
                   <div className={`text-sm ${k === today ? "font-bold text-primary" : ""}`}>{d.getDate()}</div>
                   {n > 0 && <div className="mt-1 inline-block rounded bg-primary/15 px-1.5 text-[10px] text-primary md:text-xs">{n}<span className="hidden md:inline"> agend.</span></div>}

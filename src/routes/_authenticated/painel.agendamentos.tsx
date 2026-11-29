@@ -302,8 +302,14 @@ function HistoryView() {
           <div className="grid gap-2 sm:grid-cols-2">
             {fields.map(([key, title]) => <div key={key} className="rounded-md bg-secondary/60 px-3 py-2 text-xs">
               <p className="mb-1 font-medium text-muted-foreground">{title}</p>
-              <p className="break-words">{formatValue(key, values[key])}</p>
+              <p className="break-words">{key === "status" && event.event_type === "deleted" ? "Excluído" : formatValue(key, values[key])}</p>
             </div>)}
+            {event.event_type === "deleted" && values.status && (
+              <div className="rounded-md bg-secondary/60 px-3 py-2 text-xs">
+                <p className="mb-1 font-medium text-muted-foreground">Status antes da exclusão</p>
+                <p className="break-words">{formatValue("status", values.status)}</p>
+              </div>
+            )}
           </div>
           <p className="text-xs text-muted-foreground">Criado em: {new Date(event.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
         </article>;

@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { ChevronLeft, ChevronRight, History, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/barber/ui";
-import { AppointmentDetails, NewAppointmentDialog, type Appt } from "@/components/barber/AppointmentForms";
+import { AppointmentDetails, NewAppointmentDialog, STATUS_LABEL, type Appt } from "@/components/barber/AppointmentForms";
 import { catalogQuery } from "@/lib/catalog-query";
-import { getAppointments } from "@/lib/appointments.functions";
+import { getAppointments, getRecentAppointmentHistory } from "@/lib/appointments.functions";
+import { brl } from "@/lib/format";
 import { getBarberAvailability } from "@/lib/availability.functions";
 import { spInstant, spParts } from "@/lib/sp-time";
 
@@ -15,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/painel/agendamentos")({
   component: Agenda,
 });
 
-type View = "dia" | "semana" | "mes";
+type View = "dia" | "semana" | "mes" | "historico";
 const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
 const WD = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -36,11 +38,11 @@ function Agenda() {
   const byDate = (d: string) => list.filter((a) => a.date === d);
   const bName = (id: string | null) => barbers.find((b) => b.id === id)?.name ?? "Barbeiro removido";
   const today = iso(new Date());
-  const move = (n: number) => { const d = new Date(cursor); if (view === "dia") d.setDate(d.getDate() + n); else if (view === "semana") d.setDate(d.getDate() + 7 * n); else d.setMonth(d.getMonth() + n); setCursor(d); };
+  const move = (n: number) => { if (view === "historico") return; const d = new Date(cursor); if (view === "dia") d.setDate(d.getDate() + n); else if (view === "semana") d.setDate(d.getDate() + 7 * n); else d.setMonth(d.getMonth() + n); setCursor(d); };
   const weekStart = new Date(cursor); weekStart.setDate(cursor.getDate() - cursor.getDay());
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(weekStart); d.setDate(weekStart.getDate() + i); return d; });
   const agendaWeek = week;
-  const label = view === "dia" ? cursor.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })
+  const label = view === "historico" ? "Histórico recente" : view === "dia" ? cursor.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })
     : view === "semana" ? `${(week[0] ?? cursor).toLocaleDateString("pt-BR", { day: "numeric", month: "short" })} – ${(week[6] ?? cursor).toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}`
     : cursor.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
@@ -66,8 +68,8 @@ function Agenda() {
           <span className="ml-1 min-w-0 flex-1 truncate font-display text-lg capitalize sm:ml-2 sm:text-xl">{label}</span>
         </div>
         <div className="flex w-full rounded-lg bg-secondary p-1 sm:w-auto">
-          {(["dia", "semana", "mes"] as View[]).map((v) => (
-            <button key={v} onClick={() => setView(v)} className={`min-h-10 flex-1 rounded-md px-3 py-1.5 text-sm sm:px-4 ${view === v ? "bg-primary text-primary-foreground font-semibold" : "text-muted-foreground"}`}>{v === "dia" ? "Dia" : v === "semana" ? "Semana" : "Mês"}</button>
+          {(["dia", "semana", "mes", "historico"] as View[]).map((v) => (
+            <button key={v} onClick={() => setView(v)} className={`min-h-10 flex-1 rounded-md px-2 py-1.5 text-xs sm:px-3 sm:text-sm ${view === v ? "bg-primary text-primary-foreground font-semibold" : "text-muted-foreground"}`}>{v === "dia" ? "Dia" : v === "semana" ? "Semana" : v === "mes" ? "Mês" : <><History className="mr-1 inline h-3.5 w-3.5" />Histórico</>}</button>
           ))}
         </div>
       </div>
@@ -139,7 +141,62 @@ function Agenda() {
           </div>
         );
       })()}
-      <p className="mt-3 text-xs text-muted-foreground">Agenda livre 24 horas no fuso de São Paulo. Clique em um atendimento para mudar o status ou excluir.</p>
+      {view === "historico" && <HistoryView />}
+      <p className="mt-3 text-xs text-muted-foreground">{view === "historico" ? "Exibindo os últimos 100 eventos. O histórico é preservado mesmo após a exclusão do agendamento." : "Agenda livre 24 horas no fuso de São Paulo. Clique em um atendimento para mudar o status ou excluir."}</p>
     </>
+  );
+}
+
+
+function HistoryView() {
+  const getHistory = useServerFn(getRecentAppointmentHistory);
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["owner-appointment-history"],
+    queryFn: () => getHistory(),
+  });
+  const labels: Record<string, string> = {
+    created: "Agendamento criado",
+    updated: "Agendamento editado",
+    cancelled: "Agendamento cancelado",
+    deleted: "Agendamento excluído",
+  };
+  const fields: [string, string][] = [
+    ["customer_name", "Cliente"], ["service_name", "Serviço"], ["barber_name", "Barbeiro"],
+    ["starts_at", "Início"], ["ends_at", "Término"], ["status", "Status"], ["price", "Valor"],
+  ];
+  const formatValue = (key: string, value: unknown) => {
+    if (value === null || value === undefined || value === "") return "—";
+    if (key === "price") return brl(Number(value));
+    if (key === "status") return STATUS_LABEL[String(value)] ?? String(value);
+    if (key === "starts_at" || key === "ends_at") return new Date(String(value)).toLocaleString("pt-BR");
+    return String(value);
+  };
+  return (
+    <section className="panel mt-4 space-y-4 p-4 sm:p-5">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground"><History className="h-4 w-4" />Últimos 100 eventos registrados</div>
+      {isLoading && <p className="py-6 text-sm text-muted-foreground">Carregando histórico...</p>}
+      {isError && <p role="alert" className="py-6 text-sm text-destructive">Não foi possível carregar o histórico.</p>}
+      {data?.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nenhum evento registrado ainda. Os registros começam após a ativação deste recurso.</p>}
+      {data?.map((event: any) => {
+        const oldValues = event.old_values ?? {};
+        const newValues = event.new_values ?? {};
+        const changed = fields.filter(([key]) => oldValues[key] !== newValues[key] && (oldValues[key] !== undefined || newValues[key] !== undefined));
+        return <article key={event.id} className="space-y-2 border-l-2 pl-3 sm:pl-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <h3 className="text-sm font-semibold">{labels[event.event_type] ?? "Alteração no agendamento"}</h3>
+            <time className="text-xs text-muted-foreground">{new Date(event.occurred_at).toLocaleString("pt-BR")}</time>
+          </div>
+          <p className="text-xs text-muted-foreground">Responsável: {event.actor_name}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {changed.map(([key, title]) => <div key={key} className="rounded-md bg-secondary/60 px-3 py-2 text-xs">
+              <p className="mb-1 font-medium text-muted-foreground">{title}</p>
+              {event.event_type === "created" ? <p>{formatValue(key, newValues[key])}</p>
+                : event.event_type === "deleted" ? <p>{formatValue(key, oldValues[key])}</p>
+                  : <p className="break-words">{formatValue(key, oldValues[key])} <span className="text-muted-foreground">→</span> {formatValue(key, newValues[key])}</p>}
+            </div>)}
+          </div>
+        </article>;
+      })}
+    </section>
   );
 }

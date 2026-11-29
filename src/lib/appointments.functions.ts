@@ -160,3 +160,36 @@ export const deleteAppointment = createServerFn({ method: "POST" }).middleware([
   if (r.error) throw new Error("Não foi possível excluir o agendamento.");
   return r.data;
 });
+
+const appointmentHistorySchema = apptIdSchema;
+
+export const getAppointmentHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => appointmentHistorySchema.parse(i))
+  .handler(async ({ data, context }) => {
+    const shopId = await shopOf(context);
+    const db = context.supabase as any;
+    const { data: rows, error } = await db.from("appointment_history")
+      .select("id, appointment_id, event_type, actor_name, actor_type, occurred_at, old_values, new_values")
+      .eq("barbershop_id", shopId)
+      .eq("appointment_id", data.id)
+      .order("occurred_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (error) throw new Error("Não foi possível carregar o histórico do agendamento.");
+    return rows ?? [];
+  });
+
+export const getRecentAppointmentHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const shopId = await shopOf(context);
+    const db = context.supabase as any;
+    const { data: rows, error } = await db.from("appointment_history")
+      .select("id, appointment_id, event_type, actor_name, actor_type, occurred_at, old_values, new_values")
+      .eq("barbershop_id", shopId)
+      .order("occurred_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(100);
+    if (error) throw new Error("Não foi possível carregar o histórico dos agendamentos.");
+    return rows ?? [];
+  });

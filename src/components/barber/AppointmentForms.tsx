@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, Loader2, MessageCircle, Pencil, Trash2 } from "lucide-react";
+import { AlertTriangle, History, Loader2, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { catalogQuery } from "@/lib/catalog-query";
 import { customersQuery } from "@/lib/customers-query";
-import { createAppointment, deleteAppointment, getAppointments, setAppointmentStatus, updateAppointment } from "@/lib/appointments.functions";
+import { createAppointment, deleteAppointment, getAppointments, getAppointmentHistory, setAppointmentStatus, updateAppointment } from "@/lib/appointments.functions";
 import { getBarberAvailability } from "@/lib/availability.functions";
 import { getDailyBarberAvailability } from "@/lib/daily-availability.functions";
 import { STATUSES } from "@/lib/appointment-schema";
@@ -32,6 +32,7 @@ function useRefresh() {
       qc.invalidateQueries({ queryKey: ["owner-dashboard"] }),
       qc.invalidateQueries({ queryKey: ["owner-financial"] }),
       qc.invalidateQueries({ queryKey: ["owner-appointment-history"] }),
+      qc.invalidateQueries({ queryKey: ["appointment-history"] }),
     ]);
   };
 }
@@ -135,6 +136,17 @@ export function NewAppointmentDialog({ trigger, date, appointment }: { trigger: 
 export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barberName: string; trigger: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const loadHistory = useServerFn(getAppointmentHistory);
+  const historyQuery = useQuery({
+    queryKey: ["appointment-history", a.id],
+    queryFn: () => loadHistory({ data: { id: a.id } }),
+    enabled: open,
+  });
+  const historyLabels: Record<string, string> = {
+    created: "Agendamento criado", updated: "Agendamento editado",
+    cancelled: "Agendamento cancelado", deleted: "Agendamento excluído",
+    completed: "Atendimento concluído",
+  };
   const refresh = useRefresh(); const setStatus = useServerFn(setAppointmentStatus); const del = useServerFn(deleteAppointment);
   const st = useMutation({ mutationFn: setStatus, onSuccess: async () => { await refresh(); toast.success("Status atualizado."); }, onError: (e) => toast.error(msg(e)) });
   const rm = useMutation({ mutationFn: del, onSuccess: async () => { setDeleteConfirmOpen(false); setOpen(false); await refresh(); toast.success("Agendamento excluído."); }, onError: (e) => toast.error(msg(e)) });
@@ -152,6 +164,18 @@ export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barber
       <DialogContent>
         <DialogHeader><DialogTitle>{a.customers?.name ?? "Cliente removido"}</DialogTitle><DialogDescription>{a.services?.name ?? "Serviço removido"} · {barberName} · {dateLabel} {s.time}{e && `–${e}`} · {brl(Number(a.price))}</DialogDescription></DialogHeader>
         {a.notes && <p className="rounded-lg bg-secondary p-3 text-sm">{a.notes}</p>}
+        <section className="rounded-lg border p-3">
+          <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><History className="h-4 w-4" />Histórico deste agendamento</div>
+          {historyQuery.isLoading && <p className="text-xs text-muted-foreground">Carregando histórico...</p>}
+          {historyQuery.isError && <p role="alert" className="text-xs text-destructive">Não foi possível carregar o histórico.</p>}
+          {!historyQuery.isLoading && !historyQuery.isError && historyQuery.data?.length === 0 && <p className="text-xs text-muted-foreground">Nenhum evento registrado.</p>}
+          <div className="max-h-56 space-y-3 overflow-y-auto">
+            {historyQuery.data?.map((event: { id: string; event_type: string; occurred_at: string; actor_name: string }) => <div key={event.id} className="border-l-2 pl-3">
+              <p className="text-xs font-medium">{historyLabels[event.event_type] ?? "Alteração no agendamento"}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{new Date(event.occurred_at).toLocaleString("pt-BR")} · {event.actor_name}</p>
+            </div>)}
+          </div>
+        </section>
         <div className="rounded-lg border p-3">
           <p className="mb-2 text-sm font-medium">WhatsApp do cliente</p>
           {confirmationHref && reminderHref ? (

@@ -3,7 +3,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Pencil, Phone, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/barber/ui";
-import { BarberDialog, DeleteButton } from "@/components/barber/CatalogForms";
+import { BarberDialog, BarberAgendaLink, DeleteButton } from "@/components/barber/CatalogForms";
 import { catalogQuery } from "@/lib/catalog-query";
 
 export const Route = createFileRoute("/_authenticated/painel/barbeiros")({
@@ -33,6 +33,7 @@ function Barbeiros() {
               <span className="flex items-center gap-1.5 text-muted-foreground"><Phone className="h-4 w-4" />{b.phone || "Sem telefone"}</span>
               <span className={b.active ? "text-primary" : "text-muted-foreground"}>{b.active ? "Ativo" : "Inativo"}</span>
             </div>
+            <BarberAgendaLink barber={b} />
           </div>
         ))}
       </div>

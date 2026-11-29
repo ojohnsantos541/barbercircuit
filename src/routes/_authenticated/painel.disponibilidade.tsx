@@ -191,10 +191,10 @@ function Availability() {
               const inMonth = day.getMonth() === month.getMonth();
               const dayBlockCount = blocks.filter((item: any) => blockTouchesDate(item, date)).length;
               const statusColor = status === "available"
-                ? "border-emerald-500/20 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/25 dark:text-emerald-200"
+                ? "border-emerald-500/30 bg-emerald-500/20 text-emerald-800 hover:bg-emerald-500/30 dark:text-emerald-200"
                 : status === "off"
-                  ? "border-rose-500/20 bg-rose-500/15 text-rose-800 hover:bg-rose-500/25 dark:text-rose-200"
-                  : "border-amber-500/20 bg-amber-500/15 text-amber-800 hover:bg-amber-500/25 dark:text-amber-200";
+                  ? "border-rose-500/30 bg-rose-500/20 text-rose-800 hover:bg-rose-500/30 dark:text-rose-200"
+                  : "";
               return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day.getDate()} de ${monthName(day)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)` : ""}`}
                 className={`min-h-14 rounded-md border px-1 py-1 text-sm font-medium transition-colors ${selected ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : `${statusColor} ${!inMonth ? "opacity-40" : ""} ${dayBlockCount > 0 ? "ring-2 ring-inset ring-primary" : ""}`}`}>
                 <span className="block">{day.getDate()}</span>
@@ -209,7 +209,7 @@ function Availability() {
         <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-[11px] text-muted-foreground sm:text-xs">
           <span className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-sm border border-emerald-500/30 bg-emerald-500/20"/>Disponível</span>
           <span className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-sm border border-rose-500/30 bg-rose-500/20"/>Folga</span>
-          <span className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-sm border border-amber-500/30 bg-amber-500/20"/>Pendente</span>
+          <span className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-sm border border-border bg-transparent"/>Pendente</span>
           <span className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-sm border-2 border-primary"/>Com bloqueio</span>
         </div>
       </section>

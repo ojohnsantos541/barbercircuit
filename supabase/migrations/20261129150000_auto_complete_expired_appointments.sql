@@ -4,6 +4,16 @@
 create schema if not exists private authorization postgres;
 revoke all on schema private from public, anon, authenticated;
 
+create table if not exists private.appointment_auto_completion_config (
+  singleton boolean primary key default true check (singleton),
+  enabled_at timestamptz not null default pg_catalog.now()
+);
+revoke all on table private.appointment_auto_completion_config from public, anon, authenticated;
+
+insert into private.appointment_auto_completion_config (singleton)
+values (true)
+on conflict (singleton) do nothing;
+
 create index if not exists appointments_auto_completion_idx
   on public.appointments (ends_at)
   where status in ('confirmado', 'em_andamento');
@@ -20,7 +30,12 @@ begin
   update public.appointments
   set status = 'concluido'
   where status in ('confirmado', 'em_andamento')
-    and ends_at <= pg_catalog.now() - interval '10 minutes';
+    and ends_at <= pg_catalog.now() - interval '10 minutes'
+    and created_at >= (
+      select enabled_at
+      from private.appointment_auto_completion_config
+      where singleton = true
+    );
 
   get diagnostics v_completed_count = row_count;
   return v_completed_count;

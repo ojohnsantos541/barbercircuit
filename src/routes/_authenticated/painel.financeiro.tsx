@@ -70,6 +70,22 @@ function Financeiro() {
           {expenses.length===0?<p className="text-sm text-muted-foreground">Nenhuma despesa cadastrada no período.</p>:<ul className="divide-y">{expenses.map(e=><li key={e.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><span className="min-w-0 flex-1"><span className="block truncate">{e.description}</span><span className="text-xs text-muted-foreground">{e.category??"Geral"} · {dateBR(e.expense_date)}</span></span><span className="whitespace-nowrap text-destructive">− {brl(Number(e.amount))}</span><Button size="icon" variant="ghost" aria-label={`Excluir despesa ${e.description}`} disabled={del.isPending} onClick={()=>{setExpenseToDelete({id:e.id,description:e.description});setDeleteConfirmOpen(true);}}><Trash2 className="h-4 w-4"/></Button></li>)}</ul>}
         </Panel>
       </div>
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={nextOpen=>{if(!del.isPending){setDeleteConfirmOpen(nextOpen);if(!nextOpen)setExpenseToDelete(null);}}}>
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-xl">
+          <AlertDialogHeader className="items-center text-center sm:items-start sm:text-left">
+            <div className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive"><AlertTriangle className="h-6 w-6"/></div>
+            <AlertDialogTitle>Excluir despesa?</AlertDialogTitle>
+            <AlertDialogDescription>Tem certeza de que deseja excluir a despesa {expenseToDelete?.description ? `“${expenseToDelete.description}”` : "selecionada"}? Essa ação não poderá ser desfeita.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:gap-2">
+            <AlertDialogCancel disabled={del.isPending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction disabled={del.isPending || !expenseToDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={event=>{event.preventDefault();if(!del.isPending&&expenseToDelete)del.mutate({data:{id:expenseToDelete.id}});}}>
+              {del.isPending&&<Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+              {del.isPending?"Excluindo...":"Excluir despesa"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>}
   </>;
 }

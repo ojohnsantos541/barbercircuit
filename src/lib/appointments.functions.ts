@@ -196,7 +196,7 @@ export const getRecentAppointmentHistory = createServerFn({ method: "POST" })
 
 
 const appointmentHistoryDateSchema = (input: unknown) => {
-  if (!input || typeof input !== "object" || !("date" in input) || typeof (input as {date?:unknown}).date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test((input as {date:string}).date)) {
+  if (!input || typeof input !== "object" || !("date" in input) || typeof (input as {date?:unknown}).date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test((input as {date:string}).date)) {
     throw new Error("Data inválida para consultar o histórico.");
   }
   return input as { date: string };

@@ -104,7 +104,7 @@ function Agenda() {
                 const selected = key === selectedDate;
                 const count = countForDay(date);
                 return (
-                  <button key={key} type="button" onClick={() => setSelectedDate(key)} aria-pressed={selected}
+                  <button key={key} type="button" onClick={() => { setSelectedDate(key); if (!inMonth) setCursor(new Date(date.getFullYear(), date.getMonth(), 1)); }} aria-pressed={selected}
                     className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1 text-sm transition-colors hover:bg-accent sm:min-h-14 ${selected ? "bg-primary text-primary-foreground hover:bg-primary/90" : inMonth ? "" : "text-muted-foreground/40"}`}>
                     <span>{date.getDate()}</span>
                     {count > 0 && <span className={`text-[9px] leading-tight sm:text-[10px] ${selected ? "text-primary-foreground/80" : "text-primary"}`}>{count} ag.</span>}

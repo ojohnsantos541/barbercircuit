@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/_authenticated")({
 
     const { data: shop, error } = await supabase
       .from("barbershops")
-      .select("is_active")
+      .select("id,is_active")
       .eq("owner_user_id", data.user.id)
       .maybeSingle();
 
@@ -19,13 +20,36 @@ export const Route = createFileRoute("/_authenticated")({
       throw new Error("Não foi possível verificar o status da barbearia. Atualize a página.");
     }
 
-    return { isShopInactive: shop?.is_active === false };
+    return {
+      shopId: shop?.id ?? null,
+      isShopInactive: shop?.is_active === false,
+    };
   },
   component: AuthenticatedLayout,
 });
 
 function AuthenticatedLayout() {
-  const { isShopInactive } = Route.useRouteContext();
+  const { shopId, isShopInactive: initialInactive } = Route.useRouteContext();
+  const [isShopInactive, setIsShopInactive] = useState(initialInactive);
+
+  useEffect(() => {
+    setIsShopInactive(initialInactive);
+  }, [initialInactive]);
+
+  useEffect(() => {
+    if (!shopId) return;
+
+    const channel = supabase
+      .channel(`barbershop-status:${shopId}`, { config: { private: false } })
+      .on("broadcast", { event: "shop_status_changed" }, (payload) => {
+        setIsShopInactive(payload.is_active === false);
+      })
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [shopId]);
 
   if (isShopInactive) {
     return (

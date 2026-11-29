@@ -180,7 +180,7 @@ function HistoryView() {
     if (value === null || value === undefined || value === "") return "—";
     if (key === "price") return brl(Number(value));
     if (key === "status") return STATUS_LABEL[String(value)] ?? String(value);
-    if (key === "starts_at" || key === "ends_at") return new Date(String(value)).toLocaleString("pt-BR");
+    if (key === "starts_at" || key === "ends_at") return new Date(String(value)).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
     return String(value);
   };
   const first = new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 1);
@@ -229,6 +229,7 @@ function HistoryView() {
       {data?.map((event: any) => {
         const oldValues = event.old_values ?? {};
         const newValues = event.new_values ?? {};
+        const appointmentStartsAt = newValues.starts_at ?? oldValues.starts_at;
         const changed = fields.filter(([key]) => oldValues[key] !== newValues[key] && (oldValues[key] !== undefined || newValues[key] !== undefined));
         return <article key={event.id} className="space-y-2 border-l-2 pl-3 sm:pl-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -237,6 +238,7 @@ function HistoryView() {
           </div>
           <p className="text-xs text-muted-foreground">Responsável: {event.actor_name}</p>
           <p className="text-xs text-muted-foreground">Agendamento: {event.appointment_id.slice(0, 8)}</p>
+          <p className="text-xs font-medium">Data do atendimento: {formatValue("starts_at", appointmentStartsAt)}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {changed.map(([key, title]) => <div key={key} className="rounded-md bg-secondary/60 px-3 py-2 text-xs">
               <p className="mb-1 font-medium text-muted-foreground">{title}</p>

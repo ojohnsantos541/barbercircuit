@@ -52,12 +52,29 @@ export const rotateBarberAgendaToken = createServerFn({ method: "POST" }).middle
  if (error || !row) throw new Error("Não foi possível renovar o link."); return row.agenda_token;
 });
 
-export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputValidator((i: unknown) => z.object({ token: z.string().uuid() }).parse(i)).handler(async ({ data }) => {
+function localMidnightUtc(date: string, timezone: string) {
+ const target = new Date(date + "T00:00:00Z");
+ let guess = target;
+ for (let i = 0; i < 2; i++) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(guess);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const represented = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), Number(values.hour), Number(values.minute), Number(values.second));
+  guess = new Date(target.getTime() - (represented - guess.getTime()));
+ }
+ return guess.toISOString();
+}
+
+export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputValidator((i: unknown) => z.object({ token: z.string().uuid(), month: z.string().regex(/^\\d{4}-\\d{2}$/) }).parse(i)).handler(async ({ data }) => {
  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
  const { data: barber, error: be } = await supabaseAdmin.from("barbers").select("id,name,barbershop_id,barbershops(timezone)").eq("agenda_token", data.token).eq("active", true).maybeSingle();
  if (be || !barber) throw new Error("Link indisponível. Solicite um novo link ao proprietário.");
  const timezone = (barber.barbershops as { timezone?: string } | null)?.timezone || "America/Sao_Paulo";
- const now = Date.now(); const { data: appointments, error } = await supabaseAdmin.from("appointments").select("id,starts_at,ends_at,status,price,customers!appointments_customer_id_fkey(name),services!appointments_service_id_fkey(name)").eq("barbershop_id", barber.barbershop_id).eq("barber_id", barber.id).gte("starts_at", new Date(now-12*3600000).toISOString()).lt("starts_at", new Date(now+30*86400000).toISOString()).neq("status","cancelado").order("starts_at");
+ const [year, month] = data.month.split("-").map(Number);
+ const startDate = data.month + "-01";
+ const nextMonth = month === 12 ? String(year + 1) + "-01-01" : String(year) + "-" + String(month + 1).padStart(2, "0") + "-01";
+ const from = localMidnightUtc(startDate, timezone);
+ const to = localMidnightUtc(nextMonth, timezone);
+ const { data: appointments, error } = await supabaseAdmin.from("appointments").select("id,starts_at,ends_at,status,price,customers!appointments_customer_id_fkey(name),services!appointments_service_id_fkey(name)").eq("barbershop_id", barber.barbershop_id).eq("barber_id", barber.id).gte("starts_at", from).lt("starts_at", to).neq("status","cancelado").order("starts_at");
  if (error) throw new Error("Não foi possível carregar a agenda."); return { barberName: barber.name, timezone, appointments: appointments ?? [] };
 });
 

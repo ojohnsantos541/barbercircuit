@@ -79,6 +79,7 @@ function Agenda() {
           ))}
         </div>
       </div>) : null}
+      </div>
 
       {section === "agenda" ? (<div>
       {view === "dia" && (dayCols.length === 0 ? <div className="panel p-10 text-center text-muted-foreground">Cadastre barbeiros para ver a agenda do dia.</div> : (

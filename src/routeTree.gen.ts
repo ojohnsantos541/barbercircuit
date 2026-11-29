@@ -137,6 +137,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/b/$slug': typeof BSlugRoute
+  '/agenda/$token': typeof AgendaTokenRoute
   '/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
   '/painel/barbeiros': typeof AuthenticatedPainelBarbeirosRoute
   '/painel/clientes': typeof AuthenticatedPainelClientesRoute
@@ -155,6 +156,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRouteWithChildren
   '/b/$slug': typeof BSlugRoute
+  '/agenda/$token': typeof AgendaTokenRoute
   '/_authenticated/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
   '/_authenticated/painel/barbeiros': typeof AuthenticatedPainelBarbeirosRoute
   '/_authenticated/painel/clientes': typeof AuthenticatedPainelClientesRoute
@@ -189,6 +191,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/b/$slug'
+    | '/agenda/$token'
     | '/painel/agendamentos'
     | '/painel/barbeiros'
     | '/painel/clientes'
@@ -206,6 +209,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/painel'
     | '/b/$slug'
+    | '/agenda/$token'
     | '/_authenticated/painel/agendamentos'
     | '/_authenticated/painel/barbeiros'
     | '/_authenticated/painel/clientes'

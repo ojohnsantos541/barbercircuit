@@ -54,10 +54,11 @@ export const rotateBarberAgendaToken = createServerFn({ method: "POST" }).middle
 
 export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputValidator((i: unknown) => z.object({ token: z.string().uuid() }).parse(i)).handler(async ({ data }) => {
  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
- const { data: barber, error: be } = await supabaseAdmin.from("barbers").select("id,name,barbershop_id").eq("agenda_token", data.token).eq("active", true).maybeSingle();
+ const { data: barber, error: be } = await supabaseAdmin.from("barbers").select("id,name,barbershop_id,barbershops(timezone)").eq("agenda_token", data.token).eq("active", true).maybeSingle();
  if (be || !barber) throw new Error("Link indisponível. Solicite um novo link ao proprietário.");
- const now = Date.now(); const { data: appointments, error } = await supabaseAdmin.from("appointments").select("id,starts_at,ends_at,status,price,customers!appointments_customer_id_fkey(name,phone),services!appointments_service_id_fkey(name)").eq("barbershop_id", barber.barbershop_id).eq("barber_id", barber.id).gte("starts_at", new Date(now-12*3600000).toISOString()).lt("starts_at", new Date(now+30*86400000).toISOString()).neq("status","cancelado").order("starts_at");
- if (error) throw new Error("Não foi possível carregar a agenda."); return { barberName: barber.name, appointments: appointments ?? [] };
+ const timezone = (barber.barbershops as { timezone?: string } | null)?.timezone || "America/Sao_Paulo";
+ const now = Date.now(); const { data: appointments, error } = await supabaseAdmin.from("appointments").select("id,starts_at,ends_at,status,price,customers!appointments_customer_id_fkey(name),services!appointments_service_id_fkey(name)").eq("barbershop_id", barber.barbershop_id).eq("barber_id", barber.id).gte("starts_at", new Date(now-12*3600000).toISOString()).lt("starts_at", new Date(now+30*86400000).toISOString()).neq("status","cancelado").order("starts_at");
+ if (error) throw new Error("Não foi possível carregar a agenda."); return { barberName: barber.name, timezone, appointments: appointments ?? [] };
 });
 
 export const deleteCatalogItem = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => deleteCatalogSchema.parse(input)).handler(async ({ data, context }) => {

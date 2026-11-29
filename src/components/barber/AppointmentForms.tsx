@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { catalogQuery } from "@/lib/catalog-query";
 import { customersQuery } from "@/lib/customers-query";
-import { createAppointment, deleteAppointment, getAppointments, setAppointmentStatus, updateAppointment } from "@/lib/appointments.functions";
+import { createAppointment, deleteAppointment, getAppointmentHistory, getAppointments, setAppointmentStatus, updateAppointment } from "@/lib/appointments.functions";
 import { getBarberAvailability } from "@/lib/availability.functions";
 import { getDailyBarberAvailability } from "@/lib/daily-availability.functions";
 import { STATUSES } from "@/lib/appointment-schema";
@@ -132,6 +132,12 @@ export function NewAppointmentDialog({ trigger, date, appointment }: { trigger: 
 
 export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barberName: string; trigger: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const historyFn = useServerFn(getAppointmentHistory);
+  const history = useQuery({
+    queryKey: ["appointment-history", a.id],
+    queryFn: () => historyFn({ data: { id: a.id } }),
+    enabled: open,
+  });
   const refresh = useRefresh(); const setStatus = useServerFn(setAppointmentStatus); const del = useServerFn(deleteAppointment);
   const st = useMutation({ mutationFn: setStatus, onSuccess: async () => { await refresh(); toast.success("Status atualizado."); }, onError: (e) => toast.error(msg(e)) });
   const rm = useMutation({ mutationFn: del, onSuccess: async () => { setOpen(false); await refresh(); toast.success("Agendamento excluído."); }, onError: (e) => toast.error(msg(e)) });
@@ -148,6 +154,37 @@ export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barber
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader><DialogTitle>{a.customers?.name ?? "Cliente removido"}</DialogTitle><DialogDescription>{a.services?.name ?? "Serviço removido"} · {barberName} · {dateLabel} {s.time}{e && `–${e}`} · {brl(Number(a.price))}</DialogDescription></DialogHeader>
+        <section className="space-y-3 rounded-lg border p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">Histórico do agendamento</p>
+            {history.data && <span className="text-xs text-muted-foreground">{history.data.length} {history.data.length === 1 ? "registro" : "registros"}</span>}
+          </div>
+          {history.isLoading && <p className="text-sm text-muted-foreground">Carregando histórico...</p>}
+          {history.isError && <p role="alert" className="text-sm text-destructive">Não foi possível carregar o histórico.</p>}
+          {history.data?.length === 0 && <p className="text-sm text-muted-foreground">Nenhum histórico disponível. Os registros começam após a ativação deste recurso.</p>}
+          {history.data?.map((event: any) => {
+            const labels: Record<string, string> = { created: "Agendamento criado", updated: "Agendamento editado", cancelled: "Agendamento cancelado", deleted: "Agendamento excluído" };
+            const fields: [string, string][] = [["customer_name", "Cliente"], ["service_name", "Serviço"], ["barber_name", "Barbeiro"], ["starts_at", "Início"], ["ends_at", "Término"], ["status", "Status"], ["price", "Valor"]];
+            const oldValues = event.old_values ?? {};
+            const newValues = event.new_values ?? {};
+            const changed = fields.filter(([key]) => oldValues[key] !== newValues[key] && (oldValues[key] !== undefined || newValues[key] !== undefined));
+            const formatValue = (key: string, value: unknown) => {
+              if (value === null || value === undefined || value === "") return "—";
+              if (key === "price") return brl(Number(value));
+              if (key === "status") return STATUS_LABEL[String(value)] ?? String(value);
+              if (key === "starts_at" || key === "ends_at") return new Date(String(value)).toLocaleString("pt-BR");
+              return String(value);
+            };
+            return <div key={event.id} className="space-y-1 border-l-2 pl-3">
+              <p className="text-sm font-medium">{labels[event.event_type] ?? "Alteração"}</p>
+              <p className="text-xs text-muted-foreground">{new Date(event.occurred_at).toLocaleString("pt-BR")} · {event.actor_name}</p>
+              {changed.map(([key, label]) => <p key={key} className="text-xs">
+                <span className="text-muted-foreground">{label}: </span>
+                {event.event_type === "created" ? formatValue(key, newValues[key]) : event.event_type === "deleted" ? formatValue(key, oldValues[key]) : <>{formatValue(key, oldValues[key])} <span className="text-muted-foreground">→</span> {formatValue(key, newValues[key])}</>}
+              </p>)}
+            </div>;
+          })}
+        </section>
         {a.notes && <p className="rounded-lg bg-secondary p-3 text-sm">{a.notes}</p>}
         <div className="rounded-lg border p-3">
           <p className="mb-2 text-sm font-medium">WhatsApp do cliente</p>

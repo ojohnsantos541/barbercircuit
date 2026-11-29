@@ -58,7 +58,7 @@ function Agenda() {
 
   return (
     <>
-      <PageHeader demo={false} title="Agendamentos" subtitle={section === "agenda" ? "Acompanhe a agenda de toda a equipe" : "Consulte o registro de alterações dos agendamentos"} action={section === "agenda" ? <NewAppointmentDialog date={iso(cursor)} trigger={<Button><Plus /> Novo agendamento</Button>} /> : undefined} />
+      <PageHeader demo={false} title="Agendamentos" subtitle={section === "agenda" ? "Acompanhe a agenda de toda a equipe" : "Consulte um registro atualizado por agendamento"} action={section === "agenda" ? <NewAppointmentDialog date={iso(cursor)} trigger={<Button><Plus /> Novo agendamento</Button>} /> : undefined} />
       {section === "agenda" && error && <div role="alert" className="panel mb-4 p-4 text-destructive">{error.message}</div>}
       {section === "agenda" && availabilityError && <div role="alert" className="panel mb-4 p-4 text-destructive">Não foi possível carregar os bloqueios. {availabilityError.message}</div>}
       <div className="mb-4 flex flex-col gap-3">
@@ -166,8 +166,8 @@ function HistoryView() {
     queryFn: () => getHistory({ data: { date: selectedDate } }),
   });
   const labels: Record<string, string> = {
-    created: "Agendamento criado",
-    updated: "Agendamento editado",
+    created: "Agendamento registrado",
+    updated: "Agendamento atualizado",
     cancelled: "Agendamento cancelado",
     deleted: "Agendamento excluído",
     completed: "Atendimento concluído",
@@ -194,7 +194,7 @@ function HistoryView() {
   const moveMonth = (amount: number) => setMonthCursor((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1));
   return (
     <section className="panel mt-4 space-y-4 p-4 sm:p-5">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground"><History className="h-4 w-4" />Eventos organizados pelo dia marcado para o atendimento</div>
+      <div className="flex items-center gap-2 text-sm text-muted-foreground"><History className="h-4 w-4" />Um registro atualizado para cada agendamento</div>
       <div className="rounded-lg border p-3">
         <div className="mb-3 flex items-center justify-between gap-2">
           <Button size="icon" variant="ghost" onClick={() => moveMonth(-1)} aria-label="Mês anterior"><ChevronLeft /></Button>
@@ -221,32 +221,29 @@ function HistoryView() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">Atendimentos de {new Date(selectedDate + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}</h3>
-        <span className="text-xs text-muted-foreground">{data?.length ?? 0} eventos</span>
+        <span className="text-xs text-muted-foreground">{data?.length ?? 0} agendamentos</span>
       </div>
       {isLoading && <p className="py-6 text-sm text-muted-foreground">Carregando histórico...</p>}
       {isError && <p role="alert" className="py-6 text-sm text-destructive">Não foi possível carregar o histórico desta data.</p>}
       {!isLoading && !isError && data?.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nenhum evento registrado nesta data.</p>}
       {data?.map((event: any) => {
-        const oldValues = event.old_values ?? {};
-        const newValues = event.new_values ?? {};
-        const appointmentStartsAt = newValues.starts_at ?? oldValues.starts_at;
-        const changed = fields.filter(([key]) => oldValues[key] !== newValues[key] && (oldValues[key] !== undefined || newValues[key] !== undefined));
+        const values = event.new_values ?? event.old_values ?? {};
+        const appointmentStartsAt = values.starts_at;
         return <article key={event.id} className="space-y-2 border-l-2 pl-3 sm:pl-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <h3 className="text-sm font-semibold">{labels[event.event_type] ?? "Alteração no agendamento"}</h3>
-            <time className="text-xs text-muted-foreground">Registro: {new Date(event.occurred_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
+            <h3 className="text-sm font-semibold">{labels[event.event_type] ?? "Agendamento registrado"}</h3>
+            <time className="text-xs text-muted-foreground">Última atualização: {new Date(event.occurred_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
           </div>
-          <p className="text-xs text-muted-foreground">Responsável: {event.actor_name}</p>
+          <p className="text-xs text-muted-foreground">Responsável pela última atualização: {event.actor_name}</p>
           <p className="text-xs text-muted-foreground">Código do agendamento: {event.appointment_id.slice(0, 8)}</p>
           <p className="text-xs font-medium">Data do atendimento: {formatValue("starts_at", appointmentStartsAt)}</p>
           <div className="grid gap-2 sm:grid-cols-2">
-            {changed.map(([key, title]) => <div key={key} className="rounded-md bg-secondary/60 px-3 py-2 text-xs">
+            {fields.map(([key, title]) => <div key={key} className="rounded-md bg-secondary/60 px-3 py-2 text-xs">
               <p className="mb-1 font-medium text-muted-foreground">{title}</p>
-              {event.event_type === "created" ? <p>{formatValue(key, newValues[key])}</p>
-                : event.event_type === "deleted" ? <p>{formatValue(key, oldValues[key])}</p>
-                  : <p className="break-words">{formatValue(key, oldValues[key])} <span className="text-muted-foreground">→</span> {formatValue(key, newValues[key])}</p>}
+              <p className="break-words">{formatValue(key, values[key])}</p>
             </div>)}
           </div>
+          <p className="text-xs text-muted-foreground">Criado em: {new Date(event.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
         </article>;
       })}
     </section>

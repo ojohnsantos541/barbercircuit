@@ -170,7 +170,7 @@ export const getAppointmentHistory = createServerFn({ method: "POST" })
     const shopId = await shopOf(context);
     const db = context.supabase as any;
     const { data: rows, error } = await db.from("appointment_history")
-      .select("id, appointment_id, event_type, actor_name, actor_type, occurred_at, old_values, new_values")
+      .select("id, appointment_id, event_type, actor_name, actor_type, created_at, occurred_at, new_values")
       .eq("barbershop_id", shopId)
       .eq("appointment_id", data.id)
       .order("occurred_at", { ascending: false })
@@ -185,7 +185,7 @@ export const getRecentAppointmentHistory = createServerFn({ method: "POST" })
     const shopId = await shopOf(context);
     const db = context.supabase as any;
     const { data: rows, error } = await db.from("appointment_history")
-      .select("id, appointment_id, event_type, actor_name, actor_type, occurred_at, old_values, new_values")
+      .select("id, appointment_id, event_type, actor_name, actor_type, created_at, occurred_at, new_values")
       .eq("barbershop_id", shopId)
       .order("occurred_at", { ascending: false })
       .order("id", { ascending: false })
@@ -215,7 +215,8 @@ export const getAppointmentHistoryForDate = createServerFn({ method: "POST" })
     const { data: rows, error } = await db.from("appointment_history")
       .select("id, appointment_id, event_type, actor_name, actor_type, occurred_at, old_values, new_values")
       .eq("barbershop_id", shopId)
-      .or(`and(new_values->>starts_at.gte.${start},new_values->>starts_at.lt.${end}),and(old_values->>starts_at.gte.${start},old_values->>starts_at.lt.${end})`)
+      .gte("new_values->>starts_at", start)
+      .lt("new_values->>starts_at", end)
       .order("occurred_at", { ascending: false })
       .order("id", { ascending: false });
     if (error) throw new Error("Não foi possível carregar o histórico dos atendimentos desta data.");

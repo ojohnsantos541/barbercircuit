@@ -108,7 +108,7 @@ CREATE POLICY "Owner updates barbershop"
   FOR UPDATE
   TO authenticated
   USING (public.is_shop_owner(id))
-  WITH CHECK (public.is_shop_owner(id) AND is_active = true);
+  WITH CHECK ((SELECT auth.uid()) = owner_user_id AND is_active = true);
 
 DROP POLICY IF EXISTS "Owner deletes barbershop" ON public.barbershops;
 CREATE POLICY "Owner deletes barbershop"

@@ -173,7 +173,7 @@ function Agenda() {
                   const inMonth = day.getMonth() === cursor.getMonth();
                   const selected = key === selectedDate;
                   return (
-                    <button key={key} type="button" onClick={() => setCursor(day))
+                    <button key={key} type="button" onClick={() => setCursor(day)}
                       aria-pressed={selected}
                       className={`min-h-14 rounded-md px-1 py-1 text-sm transition-colors hover:bg-accent ${selected ? "bg-primary text-primary-foreground hover:bg-primary/90" : inMonth ? "" : "text-muted-foreground/40"}`}>
                       <span className="block">{day.getDate()}</span>
@@ -187,7 +187,6 @@ function Agenda() {
                 <Button size="sm" variant="outline" onClick={() => setCursor(new Date())}>Hoje</Button>
               </div>
             </div>
-          </div>
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold">Agenda de {cursor.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</h3>

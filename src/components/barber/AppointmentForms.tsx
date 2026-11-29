@@ -170,7 +170,7 @@ export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barber
           {historyQuery.isError && <p role="alert" className="text-xs text-destructive">Não foi possível carregar o histórico.</p>}
           {!historyQuery.isLoading && !historyQuery.isError && historyQuery.data?.length === 0 && <p className="text-xs text-muted-foreground">Nenhum evento registrado.</p>}
           <div className="max-h-56 space-y-3 overflow-y-auto">
-            {historyQuery.data?.map((event) => <div key={event.id} className="border-l-2 pl-3">
+            {historyQuery.data?.map((event: { id: string; event_type: string; occurred_at: string; actor_name: string }) => <div key={event.id} className="border-l-2 pl-3">
               <p className="text-xs font-medium">{historyLabels[event.event_type] ?? "Alteração no agendamento"}</p>
               <p className="mt-1 text-xs text-muted-foreground">{new Date(event.occurred_at).toLocaleString("pt-BR")} · {event.actor_name}</p>
             </div>)}

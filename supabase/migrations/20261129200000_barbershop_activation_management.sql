@@ -481,6 +481,17 @@ BEGIN
       nullif(trim(_reason), ''),
       _admin_user_id
     );
+
+    -- Immediately invalidate any open private barber agenda for this shop.
+    PERFORM realtime.send(
+      jsonb_build_object('shop_active', _is_active),
+      'agenda_changed',
+      'barber-agenda:' || b.agenda_token::text,
+      false
+    )
+    FROM public.barbers AS b
+    WHERE b.barbershop_id = _shop_id
+      AND b.agenda_token IS NOT NULL;
   END IF;
 
   RETURN QUERY

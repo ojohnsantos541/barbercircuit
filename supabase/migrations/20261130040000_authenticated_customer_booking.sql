@@ -167,3 +167,52 @@ GRANT EXECUTE ON FUNCTION public.create_customer_booking(text,uuid,uuid,date,tex
 -- From this migration onward, new reservations must use a verified account.
 -- The old anonymous endpoint remains defined for rollback but is no longer callable.
 REVOKE ALL ON FUNCTION public.create_public_booking(text,uuid,uuid,date,text,text,text) FROM PUBLIC, anon, authenticated;
+
+
+-- Customer-facing history is returned by a narrow RPC so a user who also owns
+-- a shop cannot accidentally see the shop-wide owner dataset in Minha Conta.
+CREATE OR REPLACE FUNCTION public.get_my_customer_appointments()
+RETURNS TABLE(
+  appointment_id uuid,
+  barbershop_id uuid,
+  barbershop_name text,
+  barbershop_slug text,
+  service_name text,
+  barber_name text,
+  starts_at timestamptz,
+  ends_at timestamptz,
+  status text,
+  price numeric
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT
+    a.id,
+    a.barbershop_id,
+    shop.name,
+    shop.slug,
+    service.name,
+    barber.name,
+    a.starts_at,
+    a.ends_at,
+    a.status,
+    a.price
+  FROM public.appointments AS a
+  JOIN public.customers AS customer
+    ON customer.id = a.customer_id
+   AND customer.barbershop_id = a.barbershop_id
+  JOIN public.barbershops AS shop
+    ON shop.id = a.barbershop_id
+  LEFT JOIN public.services AS service
+    ON service.id = a.service_id
+  LEFT JOIN public.barbers AS barber
+    ON barber.id = a.barber_id
+  WHERE customer.user_id = (SELECT auth.uid())
+  ORDER BY a.starts_at DESC;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_my_customer_appointments() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_my_customer_appointments() TO authenticated;

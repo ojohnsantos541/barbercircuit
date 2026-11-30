@@ -87,6 +87,12 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
           </div>
           <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>Trocar conta</Button>
         </div>
+        {!customerName.trim() && (
+          <div className="mt-3 space-y-1.5">
+            <Label htmlFor="customer-account-existing-name">Seu nome completo</Label>
+            <Input id="customer-account-existing-name" autoComplete="name" required minLength={2} maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Informe seu nome" />
+          </div>
+        )}
       </section>
     );
   }

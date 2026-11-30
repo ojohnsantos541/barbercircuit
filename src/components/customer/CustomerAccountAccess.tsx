@@ -17,7 +17,7 @@ type Props = {
 };
 
 function normalizeWhatsApp(value: string) {
-  const digits = value.replace(/\\D/g, "");
+  const digits = value.replace(/\D/g, "");
   if (digits.length === 10 || digits.length === 11) return `+55${digits}`;
   if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) return `+${digits}`;
   return "";
@@ -85,7 +85,7 @@ export function CustomerAccountAccess({
 
   async function submit() {
     setError("");
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Informe um e-mail válido.");
       return;
     }

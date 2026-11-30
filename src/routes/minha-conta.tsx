@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CalendarCheck2, CalendarDays, Clock3, History, LogOut, Scissors } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +30,17 @@ export const Route = createFileRoute("/minha-conta")({
   head: () => ({ meta: [{ title: "Minha Conta — BarberCircuit" }, { name: "description", content: "Consulte seus agendamentos em todas as barbearias." }] }),
   component: MyCustomerAccount,
 });
+
+function saoPauloDate(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values["year"]}-${values["month"]}-${values["day"]}`;
+}
+
+function addDays(date: string, days: number) {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year!, month! - 1, day! + days)).toISOString().slice(0, 10);
+}
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("pt-BR", {
@@ -61,12 +73,53 @@ function MyCustomerAccount() {
   const { user } = Route.useRouteContext();
   const queryClient = useQueryClient();
   const [appointmentToCancel, setAppointmentToCancel] = useState<{ appointment_id: string; starts_at: string; barbershop_name: string } | null>(null);
+  const [appointmentToReschedule, setAppointmentToReschedule] = useState<{ appointment_id: string; starts_at: string; barbershop_name: string } | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState(saoPauloDate());
+  const [rescheduleTime, setRescheduleTime] = useState("");
+  const today = saoPauloDate();
   const { data: appointments, isPending, error } = useQuery({
     queryKey: ["my-customer-appointments", user.id],
     queryFn: async () => {
       const { data, error: queryError } = await supabase.rpc("get_my_customer_appointments");
       if (queryError) throw queryError;
       return data ?? [];
+    },
+  });
+
+  const rescheduleSlots = useQuery({
+    queryKey: ["my-customer-reschedule-slots", appointmentToReschedule?.appointment_id, rescheduleDate],
+    enabled: Boolean(appointmentToReschedule && rescheduleDate),
+    queryFn: async () => {
+      const { data, error: slotsError } = await supabase.rpc("get_my_customer_reschedule_slots", {
+        _appointment_id: appointmentToReschedule!.appointment_id,
+        _date: rescheduleDate,
+      });
+      if (slotsError) throw slotsError;
+      return data ?? [];
+    },
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
+  });
+
+  const rescheduleAppointment = useMutation({
+    mutationFn: async () => {
+      if (!appointmentToReschedule || !rescheduleTime) throw new Error("Escolha uma nova data e horário.");
+      const { error: rescheduleError } = await supabase.rpc("reschedule_my_customer_appointment", {
+        _appointment_id: appointmentToReschedule.appointment_id,
+        _date: rescheduleDate,
+        _time: rescheduleTime,
+      });
+      if (rescheduleError) throw rescheduleError;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["my-customer-appointments", user.id] });
+      setAppointmentToReschedule(null);
+      setRescheduleTime("");
+      toast.success("Agendamento remarcado com sucesso.");
+    },
+    onError: (rescheduleError: Error) => {
+      toast.error(rescheduleError.message || "Não foi possível remarcar o agendamento.");
+      void rescheduleSlots.refetch();
     },
   });
 
@@ -125,6 +178,24 @@ function MyCustomerAccount() {
           <span className={appointment.status === "confirmado" ? "rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary" : "rounded-full bg-muted px-3 py-1 text-xs font-medium"}>{statusLabel(appointment.status)}</span>
           <span className="font-semibold">R$ {Number(appointment.price).toFixed(2).replace(".", ",")}</span>
           <Link to="/b/$slug" params={{ slug: appointment.barbershop_slug }} className="text-sm text-primary underline-offset-4 hover:underline">Agendar novamente</Link>
+          {canCancelAppointment(appointment) ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setRescheduleDate(today);
+                setRescheduleTime("");
+                setAppointmentToReschedule({
+                  appointment_id: appointment.appointment_id,
+                  starts_at: appointment.starts_at,
+                  barbershop_name: appointment.barbershop_name,
+                });
+              }}
+            >
+              Remarcar horário
+            </Button>
+          ) : null}
           {canCancelAppointment(appointment) ? (
             <Button
               type="button"
@@ -236,6 +307,77 @@ function MyCustomerAccount() {
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
                 {cancelAppointment.isPending ? "Cancelando..." : "Confirmar cancelamento"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        <AlertDialog
+          open={Boolean(appointmentToReschedule)}
+          onOpenChange={(open) => {
+            if (!open && !rescheduleAppointment.isPending) {
+              setAppointmentToReschedule(null);
+              setRescheduleTime("");
+            }
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remarcar agendamento</AlertDialogTitle>
+              <AlertDialogDescription>
+                Escolha uma nova data e horário para seu atendimento em {appointmentToReschedule?.barbershop_name}.
+                O serviço e o profissional serão mantidos.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="space-y-4">
+              <label className="block space-y-2 text-sm font-medium">
+                Nova data
+                <Input
+                  type="date"
+                  min={today}
+                  max={addDays(today, 60)}
+                  value={rescheduleDate}
+                  onChange={(event) => {
+                    setRescheduleDate(event.target.value);
+                    setRescheduleTime("");
+                  }}
+                />
+              </label>
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Horários disponíveis</p>
+                {rescheduleSlots.isFetching ? (
+                  <p className="text-sm text-muted-foreground">Consultando a agenda...</p>
+                ) : rescheduleSlots.error ? (
+                  <p role="alert" className="text-sm text-destructive">Não foi possível consultar os horários. Tente novamente.</p>
+                ) : rescheduleSlots.data?.length ? (
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                    {rescheduleSlots.data.map((slot) => (
+                      <button
+                        key={slot.slot_time}
+                        type="button"
+                        onClick={() => setRescheduleTime(slot.slot_time)}
+                        aria-pressed={rescheduleTime === slot.slot_time}
+                        className={`rounded-md border px-3 py-2.5 text-sm font-medium transition-colors ${rescheduleTime === slot.slot_time ? "border-primary bg-primary text-primary-foreground" : "border-input hover:border-primary hover:bg-primary/5"}`}
+                      >
+                        {slot.slot_time}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Não há horários livres nesta data. Escolha outro dia.</p>
+                )}
+              </div>
+              {rescheduleTime && <p className="text-sm text-muted-foreground">Novo horário selecionado: <strong>{rescheduleDate.split("-").reverse().join("/")} às {rescheduleTime}</strong></p>}
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={rescheduleAppointment.isPending}>Voltar</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={rescheduleAppointment.isPending || !rescheduleTime || rescheduleSlots.isFetching}
+                onClick={(event) => {
+                  event.preventDefault();
+                  rescheduleAppointment.mutate();
+                }}
+              >
+                {rescheduleAppointment.isPending ? "Remarcando..." : "Confirmar remarcação"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

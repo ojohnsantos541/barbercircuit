@@ -7,7 +7,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { brl } from "@/lib/format";
-import { CustomerAccountAccess } from "@/components/customer/CustomerAccountAccess";
 
 export const Route = createFileRoute("/b/$slug")({
   head: ({ params }) => ({
@@ -77,6 +76,8 @@ function PublicBarbershop() {
     void supabase.auth.getUser().then(({ data }) => {
       if (active) {
         setCustomerUser(data.user);
+        const savedName = data.user?.user_metadata?.["full_name"];
+        if (typeof savedName === "string") setCustomerName(savedName);
         const savedWhatsApp = data.user?.user_metadata?.["whatsapp"];
         if (typeof savedWhatsApp === "string") setCustomerPhone(savedWhatsApp);
       }
@@ -84,8 +85,10 @@ function PublicBarbershop() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       const nextUser = session?.user ?? null;
       setCustomerUser(nextUser);
+      const savedName = nextUser?.user_metadata?.["full_name"];
+      setCustomerName(typeof savedName === "string" ? savedName : "");
       const savedWhatsApp = nextUser?.user_metadata?.["whatsapp"];
-      if (typeof savedWhatsApp === "string") setCustomerPhone(savedWhatsApp);
+      setCustomerPhone(typeof savedWhatsApp === "string" ? savedWhatsApp : "");
     });
     return () => {
       active = false;
@@ -236,6 +239,20 @@ function PublicBarbershop() {
                 <Button asChild variant="outline"><Link to="/minha-conta">Minha Conta</Link></Button>
               </div>
             </div>
+          ) : !customerUser ? (
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
+              <div className="flex items-start gap-3">
+                <div className="rounded-full bg-primary/10 p-2 text-primary"><CalendarDays className="h-5 w-5" /></div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-lg font-semibold">Entre na sua conta para agendar</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">Crie sua conta ou entre em uma existente. Depois do acesso, você poderá escolher o serviço, profissional, data e horário desta barbearia.</p>
+                  <Button asChild className="mt-4 w-full sm:w-auto">
+                    <Link to="/cliente/entrar" search={{ redirect: `/b/${slug}` }}>Criar conta ou entrar</Link>
+                  </Button>
+                  <p className="mt-3 text-xs text-muted-foreground">Sua conta funciona em todas as barbearias que utilizam o BarberCircuit.</p>
+                </div>
+              </div>
+            </div>
           ) : services.length === 0 || barbers.length === 0 ? (
             <div className="rounded-lg border p-4 text-sm text-muted-foreground">Esta barbearia ainda não possui serviços ou profissionais ativos para agendamento.</div>
           ) : (
@@ -280,20 +297,6 @@ function PublicBarbershop() {
                 </div>
               )}
 
-              <CustomerAccountAccess
-                user={customerUser}
-                customerName={customerName}
-                setCustomerName={setCustomerName}
-                customerPhone={customerPhone}
-                setCustomerPhone={setCustomerPhone}
-                onAuthenticated={(user, name) => {
-                  setCustomerUser(user);
-                  if (name) setCustomerName(name);
-                  const savedWhatsApp = user.user_metadata?.["whatsapp"];
-                  if (typeof savedWhatsApp === "string") setCustomerPhone(savedWhatsApp);
-                }}
-                onSignOut={() => { void supabase.auth.signOut(); setCustomerUser(null); setCustomerName(""); setCustomerPhone(""); }}
-              />
               {bookingError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{bookingError}</p>}
               <div className="rounded-lg bg-muted/40 p-4 text-sm">
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Serviço</span><span className="text-right font-medium">{selectedService?.name ?? "Não selecionado"}</span></div>

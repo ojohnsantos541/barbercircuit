@@ -112,7 +112,7 @@ export function CustomerAccountAccess({
           email: email.trim().toLowerCase(),
           password,
           options: {
-            emailRedirectTo: window.location.origin + window.location.pathname,
+            emailRedirectTo: window.location.href,
             data: {
               full_name: customerName.trim(),
               whatsapp: normalizedPhone,

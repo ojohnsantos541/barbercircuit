@@ -104,12 +104,13 @@ function PublicBarbershop() {
       const shop = shopRows?.[0] ?? null;
       if (!shop) return null;
 
-      const [services, barbers] = await Promise.all([
+      const [cover, services, barbers] = await Promise.all([
+        supabase.from("barbershops").select("cover_image_url").eq("slug", slug).maybeSingle(),
         supabase.from("services").select("id,name,description,price,duration_minutes").eq("barbershop_id", shop.id).eq("active", true).order("name"),
         supabase.from("barbers").select("id,name,specialty").eq("barbershop_id", shop.id).eq("active", true).order("name"),
       ]);
-      if (services.error || barbers.error) throw new Error("Não foi possível carregar os dados públicos desta barbearia.");
-      return { shop, services: services.data ?? [], barbers: barbers.data ?? [] };
+      if (cover.error || services.error || barbers.error) throw new Error("Não foi possível carregar os dados públicos desta barbearia.");
+      return { shop, coverImageUrl: cover.data?.cover_image_url ?? null, services: services.data ?? [], barbers: barbers.data ?? [] };
     },
   });
 
@@ -180,28 +181,32 @@ function PublicBarbershop() {
   if (!data) return <main className="grid min-h-screen place-items-center p-6"><div className="panel max-w-lg p-8 text-center"><h1 className="text-2xl font-semibold">Barbearia não encontrada</h1><p className="mt-2 text-sm text-muted-foreground">Confira se o link está correto.</p></div></main>;
   if (shopInactive) return <main className="grid min-h-screen place-items-center p-6"><div className="panel max-w-lg p-8 text-center"><h1 className="text-2xl font-semibold">Barbearia temporariamente indisponível</h1><p className="mt-2 text-sm text-muted-foreground">Este estabelecimento não está recebendo agendamentos no momento.</p></div></main>;
 
-  const { shop, services, barbers } = data;
+  const { shop, coverImageUrl, services, barbers } = data;
   const weekdays = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
   const selectedService = services.find((service) => service.id === serviceId);
   const selectedBarber = barbers.find((barber) => barber.id === barberId);
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b">
-        <div className="mx-auto max-w-4xl px-5 py-6 md:py-8">
-          <div className="mb-6 flex items-center justify-between gap-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">BarberCircuit</p>
-            {customerUser && (
-              <Button asChild variant="outline" size="sm">
-                <Link to="/minha-conta">Minha Conta</Link>
-              </Button>
-            )}
+      <header className="border-b bg-card">
+        <div className="mx-auto max-w-5xl px-4 pb-6 pt-4 sm:px-6">
+          <div className="mb-3 flex justify-end">
+            {customerUser && <Button asChild variant="outline" size="sm"><Link to="/minha-conta">Minha Conta</Link></Button>}
           </div>
-          {shop.logo_url && <img src={shop.logo_url} alt={`Logotipo de ${shop.name}`} className="mb-4 h-20 w-20 rounded-xl border bg-white object-contain p-2" />}
-          <h1 className="mt-3 text-4xl font-semibold md:text-5xl">{shop.name}</h1>
-          {shop.slogan && <p className="mt-2 text-base text-muted-foreground">{shop.slogan}</p>}
-          {shop.address && <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><MapPin className="h-4 w-4" />{shop.address}</p>}
-          {shop.phone && <a href={`tel:${shop.phone.replace(/[^+0-9]/g, "")}`} className="mt-2 inline-flex items-center gap-2 text-sm text-primary"><Phone className="h-4 w-4" />{shop.phone}</a>}
+          <div className="relative isolate flex min-h-64 items-end overflow-hidden rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-800 to-primary/40 p-6 text-white shadow-sm sm:min-h-80 sm:p-9">
+            {coverImageUrl && <img src={coverImageUrl} alt={`Ambiente da ${shop.name}`} className="absolute inset-0 -z-20 h-full w-full object-cover" />}
+            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/35 to-black/10" />
+            <div className="max-w-3xl">
+              {shop.logo_url && <img src={shop.logo_url} alt={`Logotipo de ${shop.name}`} className="mb-4 h-14 w-14 rounded-xl border border-white/30 bg-white object-contain p-1.5 shadow" />}
+              <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">{shop.name}</h1>
+              {shop.slogan && <p className="mt-2 max-w-2xl text-base text-white/85 sm:text-lg">{shop.slogan}</p>}
+              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/90">
+                {shop.address && <span className="inline-flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0" />{shop.address}</span>}
+                {shop.phone && <a href={`tel:${shop.phone.replace(/[^+0-9]/g, "")}`} className="inline-flex items-center gap-2 hover:text-white"><Phone className="h-4 w-4" />{shop.phone}</a>}
+              </div>
+              <Button asChild className="mt-6 bg-white text-zinc-950 hover:bg-white/90"><a href="#agendamento"><CalendarDays className="mr-2 h-4 w-4" />Agendar agora</a></Button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -218,11 +223,11 @@ function PublicBarbershop() {
           )}
         </section>
 
-        <section className="panel p-5 md:p-7">
+        <section id="agendamento" className="panel scroll-mt-6 p-5 md:p-7">
           <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Reserve seu horário</p>
-            <h2 className="mt-2 text-2xl font-semibold">Agendamento online</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Escolha o serviço, profissional e horário. Os horários disponíveis seguem a agenda do profissional selecionado.</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Agendamento online</p>
+            <h2 className="mt-2 text-2xl font-semibold">Agende seu horário</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Escolha o serviço, o profissional, a data e um horário disponível. Tudo em poucos passos.</p>
           </div>
 
           {booking ? (
@@ -251,12 +256,11 @@ function PublicBarbershop() {
               <div className="flex items-start gap-3">
                 <div className="rounded-full bg-primary/10 p-2 text-primary"><CalendarDays className="h-5 w-5" /></div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-lg font-semibold">Entre na sua conta para agendar</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">Crie sua conta ou entre em uma existente. Depois do acesso, você poderá escolher o serviço, profissional, data e horário desta barbearia.</p>
+                  <h3 className="text-lg font-semibold">Entre ou crie sua conta para continuar</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">Com sua conta, você agenda com segurança e acompanha seus horários em todas as barbearias participantes.</p>
                   <Button asChild className="mt-4 w-full sm:w-auto">
-                    <Link to="/cliente/entrar" search={{ redirect: `/b/${slug}` }}>Criar conta ou entrar</Link>
+                    <Link to="/cliente/entrar" search={{ redirect: `/b/${slug}` }}>Entrar ou criar conta</Link>
                   </Button>
-                  <p className="mt-3 text-xs text-muted-foreground">Sua conta funciona em todas as barbearias que utilizam o BarberCircuit.</p>
                 </div>
               </div>
             </div>

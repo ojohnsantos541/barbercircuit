@@ -93,7 +93,17 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
         console.warn("Não foi possível carregar as notificações:", error.message);
         return;
       }
-      if (active && data) setItems(data);
+      if (active && data) {
+        setItems((current) => {
+          const merged = new Map(current.map((item) => [item.id, item]));
+          for (const notice of data) {
+            if (!merged.has(notice.id)) merged.set(notice.id, notice);
+          }
+          return [...merged.values()]
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+            .slice(0, 30);
+        });
+      }
     };
 
     void loadNotifications();
@@ -185,21 +195,7 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
     else toast.info("A permissão não foi concedida. Você pode alterá-la nas configurações do navegador.");
   }
 
-  async function toggleNotifications() {
-    if (!open) {
-      const { data, error } = await supabase
-        .from("notifications")
-        .select("*")
-        .eq("barbershop_id", shopId)
-        .order("created_at", { ascending: false })
-        .limit(30);
-      if (error) {
-        console.warn("Não foi possível atualizar as notificações:", error.message);
-        toast.error("Não foi possível carregar as notificações. Tente novamente.");
-      } else if (data) {
-        setItems(data);
-      }
-    }
+  function toggleNotifications() {
     setOpen((value) => !value);
   }
 

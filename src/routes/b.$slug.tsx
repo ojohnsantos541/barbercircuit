@@ -67,6 +67,7 @@ function PublicBarbershop() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerUser, setCustomerUser] = useState<User | null>(null);
   const [customerIsShopOwner, setCustomerIsShopOwner] = useState(false);
+  const [customerProfileBlocked, setCustomerProfileBlocked] = useState(false);
   const [booking, setBooking] = useState<BookingResult | null>(null);
   const [bookingError, setBookingError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -101,6 +102,7 @@ function PublicBarbershop() {
         setCustomerUser(null);
         setCustomerName("");
         setCustomerPhone("");
+        setCustomerProfileBlocked(false);
         return;
       }
 
@@ -118,6 +120,7 @@ function PublicBarbershop() {
           setCustomerUser(null);
           setCustomerName("");
           setCustomerPhone("");
+          setCustomerProfileBlocked(true);
           return;
         }
         if (ownedShop) {
@@ -125,16 +128,23 @@ function PublicBarbershop() {
           setCustomerUser(null);
           setCustomerName("");
           setCustomerPhone("");
+          setCustomerProfileBlocked(false);
           return;
         }
       }
 
+      const { data: linkedProfiles, error: linkError } = await supabase.rpc("claim_my_customer_profile", {
+        _slug: slug,
+      });
+      if (!active) return;
+      const linkedProfile = linkedProfiles?.[0];
+      setCustomerProfileBlocked(Boolean(linkError) || linkedProfile?.status === "ambiguous");
       setCustomerIsShopOwner(false);
       setCustomerUser(nextUser);
       const savedName = nextUser.user_metadata?.["full_name"];
-      setCustomerName(typeof savedName === "string" ? savedName : "");
+      setCustomerName(linkedProfile?.customer_name || (typeof savedName === "string" ? savedName : ""));
       const savedWhatsApp = nextUser.user_metadata?.["whatsapp"];
-      setCustomerPhone(typeof savedWhatsApp === "string" ? savedWhatsApp : "");
+      setCustomerPhone(linkedProfile?.customer_phone || (typeof savedWhatsApp === "string" ? savedWhatsApp : ""));
     }
 
     void supabase.auth.getUser().then(({ data: authData }) => syncCustomerSession(authData.user));
@@ -145,7 +155,7 @@ function PublicBarbershop() {
       active = false;
       subscription.unsubscribe();
     };
-  }, [data?.shop.id]);
+  }, [data?.shop.id, slug]);
 
   useEffect(() => {
     const shopId = data?.shop.id;
@@ -309,6 +319,7 @@ function PublicBarbershop() {
             <div className="rounded-lg border p-4 text-sm text-muted-foreground">Esta barbearia ainda não possui serviços ou profissionais ativos para agendamento.</div>
           ) : (
             <form className="space-y-5" onSubmit={handleBooking}>
+              {customerProfileBlocked && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">Não foi possível confirmar a vinculação do seu cadastro. Para proteger seus dados e evitar duplicidade, fale com a barbearia antes de continuar.</p>}
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block space-y-2 text-sm font-medium">
                   Serviço
@@ -356,7 +367,7 @@ function PublicBarbershop() {
                 <div className="mt-2 flex justify-between gap-3"><span className="text-muted-foreground">Horário</span><span className="text-right font-medium">{date && time ? `${date.split("-").reverse().join("/")} às ${time}` : "Não selecionado"}</span></div>
                 <div className="mt-3 flex justify-between border-t pt-3"><span className="font-semibold">Total</span><span className="font-display text-lg font-semibold text-primary">{selectedService ? brl(Number(selectedService.price)) : "—"}</span></div>
               </div>
-              <Button type="submit" className="w-full" disabled={submitting || !serviceId || !barberId || !date || !time || !customerUser || !customerName.trim() || customerPhone.replace(/\D/g, "").length < 10 || slotsQuery.isFetching}>
+              <Button type="submit" className="w-full" disabled={submitting || customerProfileBlocked || !serviceId || !barberId || !date || !time || !customerUser || !customerName.trim() || customerPhone.replace(/\D/g, "").length < 10 || slotsQuery.isFetching}>
                 {submitting ? "Confirmando..." : "Confirmar agendamento"}
               </Button>
               <p className="text-center text-xs text-muted-foreground">O agendamento ficará vinculado à sua conta BarberCircuit e poderá ser consultado em Minha Conta.</p>

@@ -224,7 +224,7 @@ export const setPlatformAdminShopStatus = createServerFn({ method: "POST" })
       _shop_id: data.shopId,
       _is_active: data.isActive,
       _admin_user_id: context.adminUserId,
-      _reason: data.reason?.trim() || undefined,
+      ...(data.reason?.trim() ? { _reason: data.reason.trim() } : {}),
     });
 
     if (error || !result?.[0]) {

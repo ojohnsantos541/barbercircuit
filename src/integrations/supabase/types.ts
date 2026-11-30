@@ -709,6 +709,14 @@ export type Database = {
         Args: { _appointment_id: string }
         Returns: undefined
       }
+      claim_my_customer_profile: {
+        Args: { _slug: string }
+        Returns: {
+          customer_name: string | null
+          customer_phone: string | null
+          status: string
+        }[]
+      }
       create_customer_booking: {
         Args: {
           _barber_id: string

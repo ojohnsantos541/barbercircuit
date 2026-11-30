@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Bell, BellRing, Check, Loader2, Smartphone, Trash2, X } from "lucide-react";
+import { AlertTriangle, Bell, BellRing, Check, Loader2, Smartphone, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
@@ -32,19 +32,17 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
     const context = audioContextRef.current;
     if (!context || context.state !== "running") return;
     const now = context.currentTime;
-    for (const [frequency, offset] of [[880, 0], [1174, 0.12]] as const) {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(frequency, now + offset);
-      gain.gain.setValueAtTime(0.0001, now + offset);
-      gain.gain.exponentialRampToValueAtTime(0.16, now + offset + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.48);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(now + offset);
-      oscillator.stop(now + offset + 0.5);
-    }
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(1046, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.44);
   }
 
   async function toggleSound() {
@@ -210,6 +208,10 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="font-semibold">Notificações</div>
             <div className="flex flex-wrap items-center justify-end gap-1">
+              <Button size="sm" variant="ghost" onClick={() => void toggleSound()} aria-label={soundEnabled && audioContextRef.current?.state === "running" ? "Silenciar som das notificações" : "Ativar som das notificações"}>
+                {soundEnabled && audioContextRef.current?.state === "running" ? <Volume2 className="mr-1 h-3.5 w-3.5" /> : <VolumeX className="mr-1 h-3.5 w-3.5" />}
+                {soundEnabled && audioContextRef.current?.state === "running" ? "Som ligado" : "Ativar som"}
+              </Button>
               {unreadCount > 0 && <Button size="sm" variant="ghost" onClick={() => void markAllRead()}>Marcar todas como lidas</Button>}
               {items.length > 0 && (
                 <Button size="sm" variant="ghost" onClick={() => setClearConfirmOpen(true)} className="text-destructive hover:text-destructive">

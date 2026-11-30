@@ -114,7 +114,7 @@ export function CustomerAccountAccess({
     setError("");
     setAccessLinkSent(false);
     const normalizedEmail = email.trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setError("Informe um e-mail válido.");
       return;
     }

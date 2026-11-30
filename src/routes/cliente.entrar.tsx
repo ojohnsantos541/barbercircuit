@@ -8,8 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/cliente/entrar")({
   validateSearch: (search: Record<string, unknown>) => ({
-    redirect: typeof search.redirect === "string" && search.redirect.startsWith("/") && !search.redirect.startsWith("//")
-      ? search.redirect
+    redirect: typeof search["redirect"] === "string" && search["redirect"].startsWith("/") && !search["redirect"].startsWith("//")
+      ? search["redirect"]
       : "/minha-conta",
   }),
   beforeLoad: async () => {

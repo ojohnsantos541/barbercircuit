@@ -43,6 +43,7 @@ export function CustomerAccountAccess({
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [savingPhone, setSavingPhone] = useState(false);
+  const [editingWhatsApp, setEditingWhatsApp] = useState(false);
   const [pendingPhoneUser, setPendingPhoneUser] = useState<User | null>(null);
   const [confirmationSent, setConfirmationSent] = useState(false);
   const [error, setError] = useState("");
@@ -67,6 +68,7 @@ export function CustomerAccountAccess({
       });
       if (updateError) throw updateError;
       setCustomerPhone(normalizedPhone);
+      setEditingWhatsApp(false);
       if (pendingPhoneUser) {
         const metadataName = typeof targetUser.user_metadata?.["full_name"] === "string"
           ? targetUser.user_metadata["full_name"]
@@ -190,10 +192,25 @@ export function CustomerAccountAccess({
           <div className="min-w-0 flex-1">
             <p className="font-medium">Conta conectada</p>
             <p className="truncate text-sm text-muted-foreground">{user.email}</p>
-            {getWhatsApp(user) && <p className="mt-1 text-sm text-muted-foreground">WhatsApp: {getWhatsApp(user)}</p>}
+            {getWhatsApp(user) && !editingWhatsApp && (
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <p className="text-sm text-muted-foreground">WhatsApp: {getWhatsApp(user)}</p>
+                <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setEditingWhatsApp(true)}>Alterar</Button>
+              </div>
+            )}
           </div>
           <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>Trocar conta</Button>
         </div>
+        {editingWhatsApp && (
+          <div className="mt-3 space-y-2">
+            <Label htmlFor="customer-account-whatsapp-edit">Atualizar WhatsApp</Label>
+            <Input id="customer-account-whatsapp-edit" type="tel" autoComplete="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="(11) 99999-9999" />
+            <div className="flex gap-2">
+              <Button type="button" size="sm" onClick={() => void saveWhatsApp(user)} disabled={savingPhone}>{savingPhone ? "Salvando..." : "Salvar número"}</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => { setCustomerPhone(getWhatsApp(user)); setEditingWhatsApp(false); }} disabled={savingPhone}>Cancelar</Button>
+            </div>
+          </div>
+        )}
         {!customerName.trim() && (
           <div className="mt-3 space-y-1.5">
             <Label htmlFor="customer-account-existing-name">Seu nome completo</Label>

@@ -20,6 +20,10 @@ export const Route = createFileRoute("/_authenticated")({
       throw new Error("Não foi possível verificar o status da barbearia. Atualize a página.");
     }
 
+    if (!shop && location.pathname !== "/painel/configuracoes") {
+      throw redirect({ to: "/painel/configuracoes", replace: true });
+    }
+
     return {
       shopId: shop?.id ?? null,
       isShopInactive: shop?.is_active === false,

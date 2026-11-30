@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { PageHeader, Panel } from "@/components/barber/ui";
 import { myShopQuery, slugify } from "@/lib/my-shop";
 import { updateMyShop } from "@/lib/shop-settings.functions";
+import { createMyShop } from "@/lib/barbershop-onboarding.functions";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/painel/configuracoes")({
@@ -21,11 +22,22 @@ export const Route = createFileRoute("/_authenticated/painel/configuracoes")({
 function Config() {
   const { data: shop, isPending, error } = useQuery(myShopQuery);
   const [form, setForm] = useState({ name: "", address: "", phone: "", slug: "", slogan: "", logo_url: "", cover_image_url: "", public_hours_text: "" });
+  const [onboardingForm, setOnboardingForm] = useState({ name: "", address: "", phone: "", slug: "" });
+  const [onboardingSlugEdited, setOnboardingSlugEdited] = useState(false);
   const [slugEdited, setSlugEdited] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoInputKey, setLogoInputKey] = useState(0);
   const qc = useQueryClient();
   const save = useServerFn(updateMyShop);
+  const createShop = useServerFn(createMyShop);
+  const createMutation = useMutation({
+    mutationFn: createShop,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["my-shop"] });
+      toast.success("Barbearia criada! Seu link público já está disponível.");
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível criar sua barbearia."),
+  });
 
   useEffect(() => {
     if (shop) setForm({ name: shop.name, address: shop.address ?? "", phone: shop.phone ?? "", slug: shop.slug, slogan: shop.slogan ?? "", logo_url: shop.logo_url ?? "", cover_image_url: shop.cover_image_url ?? "", public_hours_text: shop.public_hours_text ?? "" });
@@ -121,7 +133,40 @@ function Config() {
 
   if (isPending) return <div className="panel p-8 text-center text-muted-foreground">Carregando configurações...</div>;
   if (error) return <div role="alert" className="panel p-6 text-destructive">{error instanceof Error ? error.message : "Não foi possível carregar sua barbearia."}</div>;
-  if (!shop) return <div className="panel p-8 text-center text-muted-foreground">Finalize o cadastro da sua barbearia para configurar seus dados.</div>;
+  if (!shop) return <>
+    <PageHeader demo={false} title="Configure sua barbearia" subtitle="Crie o cadastro do seu estabelecimento para gerar seu link público exclusivo." />
+    <div className="mx-auto max-w-2xl">
+      <Panel title="Dados iniciais da barbearia">
+        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); createMutation.mutate({ data: onboardingForm }); }}>
+          <p className="text-sm text-muted-foreground">Essas informações identificam seu estabelecimento. Depois de criar, você poderá completar sua identidade visual, cadastrar serviços, profissionais e horários.</p>
+          <div className="space-y-1.5">
+            <Label htmlFor="onboarding-shop-name">Nome da barbearia</Label>
+            <Input id="onboarding-shop-name" required minLength={2} maxLength={100} autoFocus value={onboardingForm.name} onChange={(event) => setOnboardingForm((current) => ({ ...current, name: event.target.value, slug: onboardingSlugEdited ? current.slug : slugify(event.target.value) }))} placeholder="Ex.: Barbearia Central" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="onboarding-shop-slug">Link exclusivo da barbearia</Label>
+            <Input id="onboarding-shop-slug" required minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={onboardingForm.slug} onChange={(event) => { setOnboardingSlugEdited(true); setOnboardingForm((current) => ({ ...current, slug: slugify(event.target.value) })); }} placeholder="barbearia-central" />
+            <p className="text-xs text-muted-foreground">Use letras minúsculas, números e hífens. O identificador precisa ser exclusivo.</p>
+          </div>
+          <div className="rounded-lg bg-secondary p-3">
+            <div className="text-xs uppercase text-muted-foreground">Prévia do link público</div>
+            <div className="mt-1 break-all text-sm">{typeof window !== "undefined" ? window.location.origin : ""}/b/{onboardingForm.slug || "seu-link"}</div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="onboarding-shop-address">Endereço (opcional)</Label>
+            <Input id="onboarding-shop-address" maxLength={200} value={onboardingForm.address} onChange={(event) => setOnboardingForm((current) => ({ ...current, address: event.target.value }))} placeholder="Rua, número e bairro" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="onboarding-shop-phone">Telefone / WhatsApp (opcional)</Label>
+            <Input id="onboarding-shop-phone" maxLength={30} value={onboardingForm.phone} onChange={(event) => setOnboardingForm((current) => ({ ...current, phone: event.target.value }))} placeholder="(00) 00000-0000" />
+          </div>
+          <Button type="submit" disabled={createMutation.isPending || onboardingForm.slug.length < 3}>
+            {createMutation.isPending ? "Criando barbearia..." : "Criar minha barbearia"}
+          </Button>
+        </form>
+      </Panel>
+    </div>
+  </>;
 
   return <>
     <PageHeader demo={false} title="Configurações" subtitle="Identidade, contato e horários gerais da sua barbearia" />

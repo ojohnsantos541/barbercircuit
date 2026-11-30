@@ -657,6 +657,14 @@ export type Database = {
         Args: { _appointment_id: string }
         Returns: undefined
       }
+      get_my_customer_reschedule_slots: {
+        Args: { _appointment_id: string; _date: string }
+        Returns: { slot_time: string }[]
+      }
+      reschedule_my_customer_appointment: {
+        Args: { _appointment_id: string; _date: string; _time: string }
+        Returns: { starts_at: string; ends_at: string }[]
+      }
       get_public_barbershop_by_slug: {
         Args: { _slug: string }
         Returns: {

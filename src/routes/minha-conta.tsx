@@ -176,30 +176,40 @@ function MyCustomerAccount() {
     const emailChanged = normalizedEmail !== (user.email ?? "").toLowerCase();
     setSavingProfile(true);
     try {
-      const { error: updateError } = await supabase.auth.updateUser(
-        {
-          ...(emailChanged ? { email: normalizedEmail } : {}),
-          data: { full_name: profileName.trim(), whatsapp: normalizedWhatsApp },
-        },
-        emailChanged ? { emailRedirectTo: `${window.location.origin}/minha-conta` } : undefined,
-      );
-      if (updateError) throw updateError;
+      const { error: metadataError } = await supabase.auth.updateUser({
+        data: { full_name: profileName.trim(), whatsapp: normalizedWhatsApp },
+      });
+      if (metadataError) throw metadataError;
+
       setProfileName(profileName.trim());
       setProfileWhatsApp(normalizedWhatsApp);
       setSavedProfileName(profileName.trim());
       setSavedProfileWhatsApp(normalizedWhatsApp);
-      if (!emailChanged) {
+
+      if (emailChanged) {
+        const { error: emailError } = await supabase.auth.updateUser(
+          { email: normalizedEmail },
+          { emailRedirectTo: `${window.location.origin}/minha-conta` },
+        );
+        if (emailError) throw emailError;
+        toast.success("Solicitação enviada. Verifique as caixas de entrada do e-mail atual e do novo endereço para confirmar a alteração.");
+      } else {
         setProfileEmail(normalizedEmail);
         setSavedProfileEmail(normalizedEmail);
-      }
-      setEditingProfile(false);
-      if (emailChanged) {
-        toast.success("Enviamos um link de confirmação para o novo e-mail. Confirme para concluir a alteração.");
-      } else {
         toast.success("Cadastro atualizado com sucesso.");
       }
-    } catch {
-      toast.error("Não foi possível atualizar seu cadastro. Tente novamente.");
+      setEditingProfile(false);
+    } catch (cause) {
+      const authError = cause as { code?: string; message?: string };
+      if (authError.code === "email_address_invalid") {
+        toast.error("O Supabase recusou o endereço de e-mail. Confira o endereço digitado e tente novamente.");
+      } else if (authError.code === "email_exists") {
+        toast.error("Este e-mail já está sendo usado por outra conta.");
+      } else if (authError.code === "over_email_send_rate_limit") {
+        toast.error("O limite de envio foi atingido. Aguarde alguns minutos antes de tentar novamente.");
+      } else {
+        toast.error(authError.message || "Não foi possível atualizar seu cadastro. Tente novamente.");
+      }
     } finally {
       setSavingProfile(false);
     }

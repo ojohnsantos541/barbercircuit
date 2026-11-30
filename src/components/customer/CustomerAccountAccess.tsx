@@ -89,7 +89,7 @@ export function CustomerAccountAccess({
   async function requestPasswordRecovery() {
     setError("");
     setRecoverySent(false);
-    if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email.trim())) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Informe seu e-mail para receber o link de recuperação.");
       return;
     }

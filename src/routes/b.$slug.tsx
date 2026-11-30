@@ -66,6 +66,7 @@ function PublicBarbershop() {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerUser, setCustomerUser] = useState<User | null>(null);
+  const [customerIsShopOwner, setCustomerIsShopOwner] = useState(false);
   const [booking, setBooking] = useState<BookingResult | null>(null);
   const [bookingError, setBookingError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -73,28 +74,60 @@ function PublicBarbershop() {
 
   useEffect(() => {
     let active = true;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (active) {
-        setCustomerUser(data.user);
-        const savedName = data.user?.user_metadata?.["full_name"];
-        if (typeof savedName === "string") setCustomerName(savedName);
-        const savedWhatsApp = data.user?.user_metadata?.["whatsapp"];
-        if (typeof savedWhatsApp === "string") setCustomerPhone(savedWhatsApp);
+    const shopId = data?.shop.id ?? null;
+
+    async function syncCustomerSession(nextUser: User | null) {
+      if (!active) return;
+      if (!nextUser) {
+        setCustomerIsShopOwner(false);
+        setCustomerUser(null);
+        setCustomerName("");
+        setCustomerPhone("");
+        return;
       }
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      const nextUser = session?.user ?? null;
+
+      if (shopId) {
+        const { data: ownedShop, error: ownerLookupError } = await supabase
+          .from("barbershops")
+          .select("id")
+          .eq("id", shopId)
+          .eq("owner_user_id", nextUser.id)
+          .maybeSingle();
+
+        if (!active) return;
+        if (ownerLookupError) {
+          setCustomerIsShopOwner(false);
+          setCustomerUser(null);
+          setCustomerName("");
+          setCustomerPhone("");
+          return;
+        }
+        if (ownedShop) {
+          setCustomerIsShopOwner(true);
+          setCustomerUser(null);
+          setCustomerName("");
+          setCustomerPhone("");
+          return;
+        }
+      }
+
+      setCustomerIsShopOwner(false);
       setCustomerUser(nextUser);
-      const savedName = nextUser?.user_metadata?.["full_name"];
+      const savedName = nextUser.user_metadata?.["full_name"];
       setCustomerName(typeof savedName === "string" ? savedName : "");
-      const savedWhatsApp = nextUser?.user_metadata?.["whatsapp"];
+      const savedWhatsApp = nextUser.user_metadata?.["whatsapp"];
       setCustomerPhone(typeof savedWhatsApp === "string" ? savedWhatsApp : "");
+    }
+
+    void supabase.auth.getUser().then(({ data: authData }) => syncCustomerSession(authData.user));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      void syncCustomerSession(session?.user ?? null);
     });
     return () => {
       active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [data?.shop.id]);
 
   const { data, isPending, error } = useQuery({
     queryKey: ["public-barbershop", slug],
@@ -257,9 +290,18 @@ function PublicBarbershop() {
                 <div className="min-w-0 flex-1">
                   <h3 className="text-lg font-semibold">Entre ou crie sua conta para continuar</h3>
                   <p className="mt-1 text-sm text-muted-foreground">Com sua conta, você agenda com segurança e acompanha seus horários em todas as barbearias participantes.</p>
-                  <Button asChild className="mt-4 w-full sm:w-auto">
-                    <Link to="/cliente/entrar" search={{ redirect: `/b/${slug}` }}>Entrar ou criar conta</Link>
-                  </Button>
+                  {customerIsShopOwner ? (
+                    <Button type="button" className="mt-4 w-full sm:w-auto" onClick={async () => {
+                      await supabase.auth.signOut();
+                      window.location.assign(`/cliente/entrar?redirect=${encodeURIComponent(`/b/${slug}`)}`);
+                    }}>
+                      Entrar ou criar conta como cliente
+                    </Button>
+                  ) : (
+                    <Button asChild className="mt-4 w-full sm:w-auto">
+                      <Link to="/cliente/entrar" search={{ redirect: `/b/${slug}` }}>Entrar ou criar conta</Link>
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>

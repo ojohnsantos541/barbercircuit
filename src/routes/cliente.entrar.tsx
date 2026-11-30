@@ -12,9 +12,9 @@ export const Route = createFileRoute("/cliente/entrar")({
       ? search["redirect"]
       : "/minha-conta",
   }),
-  beforeLoad: async () => {
+  beforeLoad: async ({ search }) => {
     const { data } = await supabase.auth.getUser();
-    if (data.user) throw redirect({ to: "/minha-conta", replace: true });
+    if (data.user) throw redirect({ to: search.redirect, replace: true });
   },
   head: () => ({ meta: [{ title: "Conta do cliente — BarberCircuit" }, { name: "description", content: "Entre ou crie sua conta global BarberCircuit." }] }),
   component: CustomerSignIn,

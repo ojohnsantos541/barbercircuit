@@ -78,6 +78,15 @@ function MyCustomerAccount() {
           <p className="mt-3 max-w-2xl text-sm text-muted-foreground">Aqui você consulta seus agendamentos realizados nas barbearias que utilizam o BarberCircuit.</p>
         </section>
 
+        <section className="panel p-5">
+          <div className="mb-4 flex items-center gap-2"><Scissors className="h-5 w-5 text-primary" /><h2 className="text-lg font-semibold">Meus dados</h2></div>
+          <dl className="grid gap-3 text-sm sm:grid-cols-3">
+            <div><dt className="text-muted-foreground">Nome completo</dt><dd className="mt-1 font-medium">{name}</dd></div>
+            <div><dt className="text-muted-foreground">E-mail</dt><dd className="mt-1 break-all font-medium">{user.email}</dd></div>
+            <div><dt className="text-muted-foreground">WhatsApp</dt><dd className="mt-1 font-medium">{typeof user.user_metadata?.["whatsapp"] === "string" ? user.user_metadata["whatsapp"] : "Não informado"}</dd></div>
+          </dl>
+        </section>
+
         {error && <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">Não foi possível carregar seus agendamentos. Atualize a página e tente novamente.</div>}
         {isPending ? (
           <div className="panel p-8 text-center text-sm text-muted-foreground">Carregando seus agendamentos...</div>

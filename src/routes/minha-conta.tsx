@@ -74,6 +74,8 @@ function MyCustomerAccount() {
   const queryClient = useQueryClient();
   const [profileName, setProfileName] = useState(typeof user.user_metadata?.["full_name"] === "string" ? user.user_metadata["full_name"] : "");
   const [profileWhatsApp, setProfileWhatsApp] = useState(typeof user.user_metadata?.["whatsapp"] === "string" ? user.user_metadata["whatsapp"] : "");
+  const [savedProfileName, setSavedProfileName] = useState(typeof user.user_metadata?.["full_name"] === "string" ? user.user_metadata["full_name"] : "");
+  const [savedProfileWhatsApp, setSavedProfileWhatsApp] = useState(typeof user.user_metadata?.["whatsapp"] === "string" ? user.user_metadata["whatsapp"] : "");
   const [editingProfile, setEditingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [appointmentToCancel, setAppointmentToCancel] = useState<{ appointment_id: string; starts_at: string; barbershop_name: string } | null>(null);
@@ -172,6 +174,8 @@ function MyCustomerAccount() {
       if (updateError) throw updateError;
       setProfileName(profileName.trim());
       setProfileWhatsApp(normalizedWhatsApp);
+      setSavedProfileName(profileName.trim());
+      setSavedProfileWhatsApp(normalizedWhatsApp);
       setEditingProfile(false);
       toast.success("Cadastro atualizado com sucesso.");
     } catch {
@@ -293,8 +297,8 @@ function MyCustomerAccount() {
               </label>
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <Button type="button" variant="outline" onClick={() => {
-                  setProfileName(typeof user.user_metadata?.["full_name"] === "string" ? user.user_metadata["full_name"] : "");
-                  setProfileWhatsApp(typeof user.user_metadata?.["whatsapp"] === "string" ? user.user_metadata["whatsapp"] : "");
+                  setProfileName(savedProfileName);
+                  setProfileWhatsApp(savedProfileWhatsApp);
                   setEditingProfile(false);
                 }} disabled={savingProfile}>Cancelar</Button>
                 <Button type="button" onClick={() => void saveProfile()} disabled={savingProfile}>{savingProfile ? "Salvando..." : "Salvar alterações"}</Button>

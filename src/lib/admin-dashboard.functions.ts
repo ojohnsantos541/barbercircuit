@@ -25,43 +25,99 @@ function createPlatformAdminClient() {
   });
 }
 
+const dashboardInputSchema = z.object({
+  page: z.number().int().min(1).default(1),
+  pageSize: z.number().int().min(10).max(50).default(10),
+  status: z.enum(["all", "active", "inactive"]).default("all"),
+  search: z.string().trim().max(100).default(""),
+  sort: z.enum(["newest", "oldest", "name_asc"]).default("newest"),
+});
+
 export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
   .middleware([requirePlatformAdmin])
-  .handler(async () => {
+  .inputValidator((input: unknown) => dashboardInputSchema.parse(input))
+  .handler(async ({ data }) => {
     const adminClient = createPlatformAdminClient();
-
     const [
       shopsResult,
       activeShopsResult,
       inactiveShopsResult,
       barbersResult,
       appointmentsResult,
-      recentShopsResult,
     ] = await Promise.all([
       adminClient.from("barbershops").select("id", { count: "exact", head: true }),
       adminClient.from("barbershops").select("id", { count: "exact", head: true }).eq("is_active", true),
       adminClient.from("barbershops").select("id", { count: "exact", head: true }).eq("is_active", false),
       adminClient.from("barbers").select("id", { count: "exact", head: true }),
       adminClient.from("appointments").select("id", { count: "exact", head: true }),
-      adminClient
-        .from("barbershops")
-        .select("id, name, address, phone, slug, created_at, is_active")
-        .order("created_at", { ascending: false })
-        .limit(100),
     ]);
 
-    const firstError =
+    const totalsError =
       shopsResult.error ??
       activeShopsResult.error ??
       inactiveShopsResult.error ??
       barbersResult.error ??
-      appointmentsResult.error ??
-      recentShopsResult.error;
+      appointmentsResult.error;
 
-    if (firstError) {
-      console.error("[Platform admin] Failed to load dashboard data:", firstError.code ?? "UNKNOWN");
-      throw new Error("Não foi possível carregar os dados administrativos.");
+    if (totalsError) {
+      console.error("[Platform admin] Failed to load dashboard totals:", totalsError.code ?? "UNKNOWN");
+      throw new Error("Não foi possível carregar os indicadores administrativos.");
     }
+
+    let shopsQuery = adminClient
+      .from("barbershops")
+      .select("id, name, address, phone, slug, created_at, is_active, owner_user_id", { count: "exact" });
+
+    if (data.status === "active") shopsQuery = shopsQuery.eq("is_active", true);
+    if (data.status === "inactive") shopsQuery = shopsQuery.eq("is_active", false);
+
+    const term = data.search.trim().replace(/[%,_()]/g, " ").replace(/\\s+/g, " ").trim();
+    if (term) {
+      const profileMatches = await adminClient
+        .from("profiles")
+        .select("id")
+        .ilike("full_name", `%${term}%`)
+        .limit(500);
+      if (profileMatches.error) {
+        console.error("[Platform admin] Failed to search owners:", profileMatches.error.code ?? "UNKNOWN");
+        throw new Error("Não foi possível pesquisar os proprietários.");
+      }
+      const ownerIds = (profileMatches.data ?? []).map((profile) => profile.id);
+      const conditions = [
+        `name.ilike.%${term}%`,
+        `address.ilike.%${term}%`,
+        `phone.ilike.%${term}%`,
+        `slug.ilike.%${term}%`,
+        ...ownerIds.map((id) => `owner_user_id.eq.${id}`),
+      ];
+      shopsQuery = shopsQuery.or(conditions.join(","));
+    }
+
+    if (data.sort === "oldest") shopsQuery = shopsQuery.order("created_at", { ascending: true });
+    else if (data.sort === "name_asc") shopsQuery = shopsQuery.order("name", { ascending: true });
+    else shopsQuery = shopsQuery.order("created_at", { ascending: false });
+
+    const from = (data.page - 1) * data.pageSize;
+    const { data: shops, error: shopsError, count } = await shopsQuery.range(from, from + data.pageSize - 1);
+
+    if (shopsError) {
+      console.error("[Platform admin] Failed to load shops:", shopsError.code ?? "UNKNOWN");
+      throw new Error("Não foi possível carregar a lista de barbearias.");
+    }
+
+    const ownerIds = [...new Set((shops ?? []).map((shop) => shop.owner_user_id))];
+    const ownersResult = ownerIds.length
+      ? await adminClient.from("profiles").select("id, full_name").in("id", ownerIds)
+      : { data: [], error: null };
+    if (ownersResult.error) {
+      console.error("[Platform admin] Failed to load owner names:", ownersResult.error.code ?? "UNKNOWN");
+      throw new Error("Não foi possível carregar os proprietários das barbearias.");
+    }
+    const ownerNames = new Map((ownersResult.data ?? []).map((owner) => [owner.id, owner.full_name]));
+    const shopsWithOwners = (shops ?? []).map(({ owner_user_id: _ownerId, ...shop }) => ({
+      ...shop,
+      owner_name: ownerNames.get(_ownerId) ?? "Nome não informado",
+    }));
 
     return {
       totals: {
@@ -71,7 +127,13 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
         barbers: barbersResult.count ?? 0,
         appointments: appointmentsResult.count ?? 0,
       },
-      shops: recentShopsResult.data ?? [],
+      shops: shopsWithOwners,
+      pagination: {
+        page: data.page,
+        pageSize: data.pageSize,
+        total: count ?? 0,
+        totalPages: Math.max(1, Math.ceil((count ?? 0) / data.pageSize)),
+      },
     };
   });
 

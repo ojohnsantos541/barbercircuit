@@ -60,8 +60,8 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
         });
         if (signInError) throw signInError;
         if (data.user) {
-          const metadataName = typeof data.user.user_metadata?.full_name === "string"
-            ? data.user.user_metadata.full_name
+          const metadataName = typeof data.user.user_metadata?.["full_name"] === "string"
+            ? data.user.user_metadata["full_name"]
             : "";
           const name = customerName.trim() || metadataName;
           if (name) setCustomerName(name);

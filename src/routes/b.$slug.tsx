@@ -188,8 +188,15 @@ function PublicBarbershop() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b">
-        <div className="mx-auto max-w-4xl px-5 py-10 md:py-12">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">BarberCircuit</p>
+        <div className="mx-auto max-w-4xl px-5 py-6 md:py-8">
+          <div className="mb-6 flex items-center justify-between gap-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">BarberCircuit</p>
+            {customerUser && (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/minha-conta">Minha Conta</Link>
+              </Button>
+            )}
+          </div>
           {shop.logo_url && <img src={shop.logo_url} alt={`Logotipo de ${shop.name}`} className="mb-4 h-20 w-20 rounded-xl border bg-white object-contain p-2" />}
           <h1 className="mt-3 text-4xl font-semibold md:text-5xl">{shop.name}</h1>
           {shop.slogan && <p className="mt-2 text-base text-muted-foreground">{shop.slogan}</p>}

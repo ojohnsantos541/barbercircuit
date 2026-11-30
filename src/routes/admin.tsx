@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -85,6 +85,12 @@ function MetricCard({
 
 function PlatformAdminDashboard() {
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timeoutId);
+  }, [search]);
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "name_asc">("newest");
   const [page, setPage] = useState(1);
@@ -96,9 +102,10 @@ function PlatformAdminDashboard() {
   const queryClient = useQueryClient();
 
   const { data, isPending, error, refetch, isFetching } = useQuery({
-    queryKey: ["platform-admin-dashboard", page, pageSize, statusFilter, search, sortOrder],
-    queryFn: () => getPlatformAdminDashboard({ data: { page, pageSize, status: statusFilter, search, sort: sortOrder } }),
+    queryKey: ["platform-admin-dashboard", page, pageSize, statusFilter, debouncedSearch, sortOrder],
+    queryFn: () => getPlatformAdminDashboard({ data: { page, pageSize, status: statusFilter, search: debouncedSearch, sort: sortOrder } }),
     staleTime: 30_000,
+    placeholderData: (previousData) => previousData,
   });
 
   const detailsQuery = useQuery({

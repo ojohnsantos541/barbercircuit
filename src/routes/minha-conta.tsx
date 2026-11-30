@@ -1,9 +1,21 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { CalendarCheck2, CalendarDays, Clock3, History, LogOut, Scissors } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Logo } from "@/components/barber/ui";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/minha-conta")({
   ssr: false,
@@ -47,6 +59,8 @@ function statusLabel(status: string) {
 
 function MyCustomerAccount() {
   const { user } = Route.useRouteContext();
+  const queryClient = useQueryClient();
+  const [appointmentToCancel, setAppointmentToCancel] = useState<{ appointment_id: string; starts_at: string; barbershop_name: string } | null>(null);
   const { data: appointments, isPending, error } = useQuery({
     queryKey: ["my-customer-appointments", user.id],
     queryFn: async () => {
@@ -55,6 +69,28 @@ function MyCustomerAccount() {
       return data ?? [];
     },
   });
+
+  const cancelAppointment = useMutation({
+    mutationFn: async (appointmentId: string) => {
+      const { error: cancelError } = await supabase.rpc("cancel_my_customer_appointment", {
+        _appointment_id: appointmentId,
+      });
+      if (cancelError) throw cancelError;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["my-customer-appointments", user.id] });
+      setAppointmentToCancel(null);
+      toast.success("Agendamento cancelado com sucesso.");
+    },
+    onError: (cancelError: Error) => {
+      toast.error(cancelError.message || "Não foi possível cancelar o agendamento.");
+    },
+  });
+
+  function canCancelAppointment(appointment: NonNullable<typeof appointments>[number]) {
+    return appointment.status === "confirmado"
+      && new Date(appointment.starts_at).getTime() - Date.now() >= 60 * 60 * 1000;
+  }
 
   async function signOut() {
     await supabase.auth.signOut();
@@ -89,6 +125,22 @@ function MyCustomerAccount() {
           <span className={appointment.status === "confirmado" ? "rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary" : "rounded-full bg-muted px-3 py-1 text-xs font-medium"}>{statusLabel(appointment.status)}</span>
           <span className="font-semibold">R$ {Number(appointment.price).toFixed(2).replace(".", ",")}</span>
           <Link to="/b/$slug" params={{ slug: appointment.barbershop_slug }} className="text-sm text-primary underline-offset-4 hover:underline">Agendar novamente</Link>
+          {canCancelAppointment(appointment) ? (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => setAppointmentToCancel({
+                appointment_id: appointment.appointment_id,
+                starts_at: appointment.starts_at,
+                barbershop_name: appointment.barbershop_name,
+              })}
+            >
+              Cancelar agendamento
+            </Button>
+          ) : appointment.status === "confirmado" && new Date(appointment.starts_at).getTime() > Date.now() ? (
+            <p className="text-xs text-muted-foreground">Prazo de cancelamento encerrado (menos de 1 hora).</p>
+          ) : null}
         </div>
       </article>
     );
@@ -157,6 +209,37 @@ function MyCustomerAccount() {
             </section>
           </>
         )}
+        <AlertDialog
+          open={Boolean(appointmentToCancel)}
+          onOpenChange={(open) => {
+            if (!open && !cancelAppointment.isPending) setAppointmentToCancel(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Cancelar agendamento?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Deseja realmente cancelar seu atendimento em {appointmentToCancel?.barbershop_name} no dia{" "}
+                {appointmentToCancel ? formatDate(appointmentToCancel.starts_at) : ""} às{" "}
+                {appointmentToCancel ? formatTime(appointmentToCancel.starts_at) : ""}?
+                Essa ação libera o horário para outro cliente e não pode ser desfeita.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={cancelAppointment.isPending}>Voltar</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={cancelAppointment.isPending || !appointmentToCancel}
+                onClick={(event) => {
+                  event.preventDefault();
+                  if (appointmentToCancel) cancelAppointment.mutate(appointmentToCancel.appointment_id);
+                }}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {cancelAppointment.isPending ? "Cancelando..." : "Confirmar cancelamento"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </main>
   );

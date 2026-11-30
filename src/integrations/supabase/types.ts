@@ -653,6 +653,10 @@ export type Database = {
           price: number
         }[]
       }
+      cancel_my_customer_appointment: {
+        Args: { _appointment_id: string }
+        Returns: undefined
+      }
       get_public_barbershop_by_slug: {
         Args: { _slug: string }
         Returns: {

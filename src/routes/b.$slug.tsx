@@ -105,7 +105,7 @@ function PublicBarbershop() {
       if (!shop) return null;
 
       const [cover, services, barbers] = await Promise.all([
-        supabase.from("barbershops").select("cover_image_url").eq("slug", slug).eq("is_active", true).maybeSingle(),
+        supabase.from("barbershops").select("cover_image_url").eq("slug", slug).maybeSingle(),
         supabase.from("services").select("id,name,description,price,duration_minutes").eq("barbershop_id", shop.id).eq("active", true).order("name"),
         supabase.from("barbers").select("id,name,specialty").eq("barbershop_id", shop.id).eq("active", true).order("name"),
       ]);

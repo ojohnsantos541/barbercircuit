@@ -216,3 +216,9 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.get_my_customer_appointments() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_customer_appointments() TO authenticated;
+
+
+-- The booking page remains public, but an already signed-in customer uses the
+-- authenticated PostgREST role. Allow that role to call the same read-only RPCs.
+GRANT EXECUTE ON FUNCTION public.get_public_barbershop_by_slug(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_public_booking_slots(text,uuid,uuid,date) TO authenticated;

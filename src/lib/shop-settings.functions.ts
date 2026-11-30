@@ -9,6 +9,7 @@ const shopSchema = z.object({
   slug: z.string().trim().min(3).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   slogan: z.string().trim().max(120).optional().default(""),
   logo_url: z.string().trim().max(1200).optional().default(""),
+  cover_image_url: z.string().trim().max(1200).optional().default(""),
   public_hours_text: z.string().trim().max(2000).optional().default(""),
 });
 
@@ -34,6 +35,7 @@ export const updateMyShop = createServerFn({ method: "POST" })
         slug: data.slug,
         slogan: data.slogan || null,
         logo_url: data.logo_url || null,
+        cover_image_url: data.cover_image_url || null,
         public_hours_text: data.public_hours_text || null,
       })
       .eq("id", shop.id)

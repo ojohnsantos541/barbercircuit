@@ -232,7 +232,7 @@ function PublicBarbershop() {
               </dl>
               <p className="mt-4 text-xs text-muted-foreground">Código da reserva: {booking.appointment_id.slice(0, 8).toUpperCase()}</p>
               <div className="mt-5 flex flex-wrap gap-2">
-                <Button onClick={() => { setBooking(null); setTime(""); setCustomerPhone(""); }}>Fazer outro agendamento</Button>
+                <Button onClick={() => { setBooking(null); setTime(""); }}>Fazer outro agendamento</Button>
                 <Button asChild variant="outline"><Link to="/minha-conta">Minha Conta</Link></Button>
               </div>
             </div>
@@ -294,11 +294,6 @@ function PublicBarbershop() {
                 }}
                 onSignOut={() => { void supabase.auth.signOut(); setCustomerUser(null); setCustomerName(""); setCustomerPhone(""); }}
               />
-              <label className="block max-w-sm space-y-2 text-sm font-medium">
-                WhatsApp / telefone
-                <Input required type="tel" minLength={10} maxLength={20} autoComplete="tel" placeholder="(11) 99999-9999" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
-              </label>
-
               {bookingError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{bookingError}</p>}
               <div className="rounded-lg bg-muted/40 p-4 text-sm">
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Serviço</span><span className="text-right font-medium">{selectedService?.name ?? "Não selecionado"}</span></div>

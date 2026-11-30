@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, CheckCircle2, Clock3, MapPin, Phone, Scissors, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -224,7 +224,10 @@ function PublicBarbershop() {
                 <div><dt className="text-muted-foreground">Valor</dt><dd className="font-medium">{brl(Number(booking.price))}</dd></div>
               </dl>
               <p className="mt-4 text-xs text-muted-foreground">Código da reserva: {booking.appointment_id.slice(0, 8).toUpperCase()}</p>
-              <Button className="mt-5" onClick={() => { setBooking(null); setTime(""); setCustomerName(""); setCustomerPhone(""); }}>Fazer outro agendamento</Button>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button onClick={() => { setBooking(null); setTime(""); setCustomerName(""); setCustomerPhone(""); }}>Fazer outro agendamento</Button>
+                <Button asChild variant="outline"><Link to="/minha-conta">Minha Conta</Link></Button>
+              </div>
             </div>
           ) : services.length === 0 || barbers.length === 0 ? (
             <div className="rounded-lg border p-4 text-sm text-muted-foreground">Esta barbearia ainda não possui serviços ou profissionais ativos para agendamento.</div>

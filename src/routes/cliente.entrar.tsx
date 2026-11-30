@@ -38,7 +38,6 @@ function CustomerSignIn() {
           setCustomerName={setName}
           customerPhone={phone}
           setCustomerPhone={setPhone}
-          emailRedirectTo={`${window.location.origin}${destination}`}
           onAuthenticated={() => navigate({ to: destination, replace: true })}
           onSignOut={() => undefined}
         />

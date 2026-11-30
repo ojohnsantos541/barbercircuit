@@ -387,6 +387,7 @@ export type Database = {
       customers: {
         Row: {
           barbershop_id: string
+          user_id: string | null
           created_at: string
           email: string | null
           id: string
@@ -397,6 +398,7 @@ export type Database = {
         }
         Insert: {
           barbershop_id: string
+          user_id?: string | null
           created_at?: string
           email?: string | null
           id?: string
@@ -407,6 +409,7 @@ export type Database = {
         }
         Update: {
           barbershop_id?: string
+          user_id?: string | null
           created_at?: string
           email?: string | null
           id?: string
@@ -614,6 +617,40 @@ export type Database = {
           price: number
           service_name: string
           starts_at: string
+        }[]
+      }
+      create_customer_booking: {
+        Args: {
+          _barber_id: string
+          _customer_name: string
+          _customer_phone: string
+          _date: string
+          _service_id: string
+          _slug: string
+          _time: string
+        }
+        Returns: {
+          appointment_id: string
+          barber_name: string
+          ends_at: string
+          price: number
+          service_name: string
+          starts_at: string
+        }[]
+      }
+      get_my_customer_appointments: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          appointment_id: string
+          barbershop_id: string
+          barbershop_name: string
+          barbershop_slug: string
+          service_name: string
+          barber_name: string
+          starts_at: string
+          ends_at: string
+          status: string
+          price: number
         }[]
       }
       get_public_barbershop_by_slug: {

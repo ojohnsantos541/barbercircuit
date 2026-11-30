@@ -1,0 +1,113 @@
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { CalendarDays, Clock3, LogOut, Scissors } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/barber/ui";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/minha-conta")({
+  ssr: false,
+  beforeLoad: async () => {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      throw redirect({ to: "/cliente/entrar", search: { redirect: "/minha-conta" } });
+    }
+    return { user: data.user };
+  },
+  head: () => ({ meta: [{ title: "Minha Conta — BarberCircuit" }, { name: "description", content: "Consulte seus agendamentos em todas as barbearias." }] }),
+  component: MyCustomerAccount,
+});
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(value));
+}
+
+function formatTime(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
+function statusLabel(status: string) {
+  if (status === "confirmado") return "Confirmado";
+  if (status === "concluido") return "Concluído";
+  if (status === "cancelado") return "Cancelado";
+  if (status === "nao_compareceu") return "Não compareceu";
+  return status;
+}
+
+function MyCustomerAccount() {
+  const { user } = Route.useRouteContext();
+  const { data: appointments, isPending, error } = useQuery({
+    queryKey: ["my-customer-appointments", user.id],
+    queryFn: async () => {
+      const { data, error: queryError } = await supabase.rpc("get_my_customer_appointments");
+      if (queryError) throw queryError;
+      return data ?? [];
+    },
+  });
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    window.location.assign("/cliente/entrar");
+  }
+
+  const name = typeof user.user_metadata?.["full_name"] === "string" ? user.user_metadata["full_name"] : "Cliente";
+
+  return (
+    <main className="min-h-dvh bg-background">
+      <header className="border-b">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-5">
+          <Logo />
+          <Button variant="outline" size="sm" onClick={signOut}><LogOut className="mr-2 h-4 w-4" />Sair</Button>
+        </div>
+      </header>
+      <div className="mx-auto max-w-4xl space-y-6 px-5 py-8">
+        <section>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Área do cliente</p>
+          <h1 className="mt-2 text-3xl font-semibold">Olá, {name}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{user.email}</p>
+          <p className="mt-3 max-w-2xl text-sm text-muted-foreground">Aqui você consulta seus agendamentos realizados nas barbearias que utilizam o BarberCircuit.</p>
+        </section>
+
+        {error && <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">Não foi possível carregar seus agendamentos. Atualize a página e tente novamente.</div>}
+        {isPending ? (
+          <div className="panel p-8 text-center text-sm text-muted-foreground">Carregando seus agendamentos...</div>
+        ) : appointments?.length ? (
+          <section className="space-y-3">
+            <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Meus agendamentos</h2></div>
+            {appointments.map((appointment) => (
+              <article key={appointment.appointment_id} className="panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-semibold">{appointment.barbershop_name}</p>
+                  <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><Scissors className="h-4 w-4" />{appointment.service_name ?? "Serviço"}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Profissional: {appointment.barber_name ?? "A definir"}</p>
+                  <p className="mt-2 flex items-center gap-2 text-sm"><Clock3 className="h-4 w-4 text-primary" />{formatDate(appointment.starts_at)} às {formatTime(appointment.starts_at)}</p>
+                </div>
+                <div className="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end">
+                  <span className={appointment.status === "confirmado" ? "rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary" : "rounded-full bg-muted px-3 py-1 text-xs font-medium"}>{statusLabel(appointment.status)}</span>
+                  <span className="font-semibold">R$ {Number(appointment.price).toFixed(2).replace(".", ",")}</span>
+                  <Link to="/b/$slug" params={{ slug: appointment.barbershop_slug }} className="text-sm text-primary underline-offset-4 hover:underline">Agendar novamente</Link>
+                </div>
+              </article>
+            ))}
+          </section>
+        ) : (
+          <section className="panel p-8 text-center">
+            <CalendarDays className="mx-auto h-10 w-10 text-muted-foreground" />
+            <h2 className="mt-3 text-xl font-semibold">Você ainda não tem agendamentos</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Quando fizer uma reserva usando sua conta, ela aparecerá aqui.</p>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}

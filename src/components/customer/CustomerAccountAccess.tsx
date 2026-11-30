@@ -1,0 +1,151 @@
+import { useState } from "react";
+import type { User } from "@supabase/supabase-js";
+import { Mail, ShieldCheck, UserRound } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+
+type Props = {
+  user: User | null;
+  onAuthenticated: (user: User, fullName: string) => void;
+  onSignOut: () => void;
+  customerName: string;
+  setCustomerName: (name: string) => void;
+};
+
+export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, customerName, setCustomerName }: Props) {
+  const [mode, setMode] = useState<"entrar" | "criar">("criar");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [confirmationSent, setConfirmationSent] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit() {
+    setError("");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Informe um e-mail válido.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("A senha deve ter pelo menos 6 caracteres.");
+      return;
+    }
+    if (mode === "criar" && customerName.trim().length < 2) {
+      setError("Informe seu nome completo.");
+      return;
+    }
+    setLoading(true);
+    try {
+      if (mode === "criar") {
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: email.trim().toLowerCase(),
+          password,
+          options: {
+            emailRedirectTo: window.location.origin + window.location.pathname,
+            data: { full_name: customerName.trim() },
+          },
+        });
+        if (signUpError) throw signUpError;
+        if (data.session && data.user) {
+          onAuthenticated(data.user, customerName.trim());
+        } else {
+          setConfirmationSent(true);
+        }
+      } else {
+        const { data, error: signInError } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        });
+        if (signInError) throw signInError;
+        if (data.user) {
+          const metadataName = typeof data.user.user_metadata?.["full_name"] === "string"
+            ? data.user.user_metadata["full_name"]
+            : "";
+          const name = customerName.trim() || metadataName;
+          if (name) setCustomerName(name);
+          onAuthenticated(data.user, name);
+        }
+      }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "";
+      const normalized = message.toLowerCase();
+      if (normalized.includes("invalid login") || normalized.includes("invalid_credentials")) {
+        setError("E-mail ou senha incorretos.");
+      } else if (normalized.includes("already registered") || normalized.includes("user_already_exists")) {
+        setError("Este e-mail já possui conta. Escolha “Já tenho conta” para entrar.");
+      } else if (normalized.includes("email not confirmed") || normalized.includes("email_not_confirmed")) {
+        setError("Confirme seu e-mail antes de entrar. Confira também a pasta de spam.");
+      } else if (normalized.includes("rate limit") || normalized.includes("over_email_send_rate_limit")) {
+        setError("O limite de envio de e-mails foi atingido. Aguarde alguns minutos e tente novamente.");
+      } else {
+        setError("Não foi possível acessar sua conta. Confira os dados e tente novamente.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (user) {
+    return (
+      <section className="rounded-xl border border-primary/30 bg-primary/5 p-4">
+        <div className="flex items-start gap-3">
+          <ShieldCheck className="mt-0.5 h-5 w-5 text-primary" />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">Conta conectada</p>
+            <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+          </div>
+          <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>Trocar conta</Button>
+        </div>
+        {!customerName.trim() && (
+          <div className="mt-3 space-y-1.5">
+            <Label htmlFor="customer-account-existing-name">Seu nome completo</Label>
+            <Input id="customer-account-existing-name" autoComplete="name" required minLength={2} maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Informe seu nome" />
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  if (confirmationSent) {
+    return (
+      <section className="rounded-xl border p-4" role="status">
+        <div className="flex items-center gap-2 font-medium"><Mail className="h-5 w-5 text-primary" /> Confirme seu e-mail</div>
+        <p className="mt-2 text-sm text-muted-foreground">Enviamos um link para {email}. Depois de confirmar, volte a esta página e escolha “Já tenho conta” para entrar e concluir o agendamento.</p>
+        <Button type="button" variant="outline" className="mt-3" onClick={() => { setConfirmationSent(false); setMode("entrar"); }}>Já confirmei meu e-mail</Button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-4 rounded-xl border p-4">
+      <div>
+        <p className="font-semibold">Acesse sua conta para confirmar</p>
+        <p className="text-sm text-muted-foreground">Sua conta BarberCircuit funciona em todas as barbearias.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button type="button" variant={mode === "criar" ? "default" : "outline"} onClick={() => { setMode("criar"); setError(""); }}>Criar conta</Button>
+        <Button type="button" variant={mode === "entrar" ? "default" : "outline"} onClick={() => { setMode("entrar"); setError(""); }}>Já tenho conta</Button>
+      </div>
+      <div className="space-y-3">
+        {mode === "criar" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="customer-account-name">Nome completo</Label>
+            <div className="relative"><UserRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input id="customer-account-name" autoComplete="name" className="pl-9" required minLength={2} maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Seu nome" /></div>
+          </div>
+        )}
+        <div className="space-y-1.5">
+          <Label htmlFor="customer-account-email">E-mail</Label>
+          <Input id="customer-account-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@email.com" />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="customer-account-password">Senha</Label>
+          <Input id="customer-account-password" type="password" autoComplete={mode === "criar" ? "new-password" : "current-password"} required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Mínimo de 6 caracteres" />
+        </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <Button type="button" className="w-full" onClick={submit} disabled={loading}>{loading ? "Aguarde..." : mode === "criar" ? "Criar conta e continuar" : "Entrar e continuar"}</Button>
+      </div>
+    </section>
+  );
+}

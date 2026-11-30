@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import type { User } from "@supabase/supabase-js";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, CheckCircle2, Clock3, MapPin, Phone, Scissors, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { brl } from "@/lib/format";
+import { CustomerAccountAccess } from "@/components/customer/CustomerAccountAccess";
 
 export const Route = createFileRoute("/b/$slug")({
   head: ({ params }) => ({
@@ -64,10 +66,25 @@ function PublicBarbershop() {
   const [time, setTime] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerUser, setCustomerUser] = useState<User | null>(null);
   const [booking, setBooking] = useState<BookingResult | null>(null);
   const [bookingError, setBookingError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [shopInactive, setShopInactive] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (active) setCustomerUser(data.user);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCustomerUser(session?.user ?? null);
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const { data, isPending, error } = useQuery({
     queryKey: ["public-barbershop", slug],
@@ -124,7 +141,8 @@ function PublicBarbershop() {
     setBookingError("");
     setSubmitting(true);
     try {
-      const { data: result, error: createError } = await supabase.rpc("create_public_booking", {
+      if (!customerUser) throw new Error("Entre na sua conta BarberCircuit para confirmar o agendamento.");
+      const { data: result, error: createError } = await supabase.rpc("create_customer_booking", {
         _slug: slug,
         _barber_id: barberId,
         _service_id: serviceId,
@@ -206,7 +224,10 @@ function PublicBarbershop() {
                 <div><dt className="text-muted-foreground">Valor</dt><dd className="font-medium">{brl(Number(booking.price))}</dd></div>
               </dl>
               <p className="mt-4 text-xs text-muted-foreground">Código da reserva: {booking.appointment_id.slice(0, 8).toUpperCase()}</p>
-              <Button className="mt-5" onClick={() => { setBooking(null); setTime(""); setCustomerName(""); setCustomerPhone(""); }}>Fazer outro agendamento</Button>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button onClick={() => { setBooking(null); setTime(""); setCustomerPhone(""); }}>Fazer outro agendamento</Button>
+                <Button asChild variant="outline"><Link to="/minha-conta">Minha Conta</Link></Button>
+              </div>
             </div>
           ) : services.length === 0 || barbers.length === 0 ? (
             <div className="rounded-lg border p-4 text-sm text-muted-foreground">Esta barbearia ainda não possui serviços ou profissionais ativos para agendamento.</div>
@@ -252,16 +273,17 @@ function PublicBarbershop() {
                 </div>
               )}
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block space-y-2 text-sm font-medium">
-                  Seu nome
-                  <Input required minLength={2} maxLength={100} autoComplete="name" placeholder="Nome completo" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
-                </label>
-                <label className="block space-y-2 text-sm font-medium">
-                  WhatsApp / telefone
-                  <Input required type="tel" minLength={10} maxLength={20} autoComplete="tel" placeholder="(11) 99999-9999" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
-                </label>
-              </div>
+              <CustomerAccountAccess
+                user={customerUser}
+                customerName={customerName}
+                setCustomerName={setCustomerName}
+                onAuthenticated={(user, name) => { setCustomerUser(user); if (name) setCustomerName(name); }}
+                onSignOut={() => { void supabase.auth.signOut(); setCustomerUser(null); setCustomerName(""); setCustomerPhone(""); }}
+              />
+              <label className="block max-w-sm space-y-2 text-sm font-medium">
+                WhatsApp / telefone
+                <Input required type="tel" minLength={10} maxLength={20} autoComplete="tel" placeholder="(11) 99999-9999" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
+              </label>
 
               {bookingError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{bookingError}</p>}
               <div className="rounded-lg bg-muted/40 p-4 text-sm">
@@ -270,10 +292,10 @@ function PublicBarbershop() {
                 <div className="mt-2 flex justify-between gap-3"><span className="text-muted-foreground">Horário</span><span className="text-right font-medium">{date && time ? `${date.split("-").reverse().join("/")} às ${time}` : "Não selecionado"}</span></div>
                 <div className="mt-3 flex justify-between border-t pt-3"><span className="font-semibold">Total</span><span className="font-display text-lg font-semibold text-primary">{selectedService ? brl(Number(selectedService.price)) : "—"}</span></div>
               </div>
-              <Button type="submit" className="w-full" disabled={submitting || !serviceId || !barberId || !date || !time || !customerName.trim() || customerPhone.replace(/\D/g, "").length < 10 || slotsQuery.isFetching}>
+              <Button type="submit" className="w-full" disabled={submitting || !serviceId || !barberId || !date || !time || !customerUser || !customerName.trim() || customerPhone.replace(/\D/g, "").length < 10 || slotsQuery.isFetching}>
                 {submitting ? "Confirmando..." : "Confirmar agendamento"}
               </Button>
-              <p className="text-center text-xs text-muted-foreground">Ao confirmar, seu nome e telefone serão registrados para a gestão deste agendamento.</p>
+              <p className="text-center text-xs text-muted-foreground">O agendamento ficará vinculado à sua conta BarberCircuit e poderá ser consultado em Minha Conta.</p>
             </form>
           )}
         </section>

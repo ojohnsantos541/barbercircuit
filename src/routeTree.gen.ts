@@ -14,6 +14,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ClienteEntrarRouteImport } from './routes/cliente.entrar'
+import { Route as MinhaContaRouteImport } from './routes/minha-conta'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as AgendaTokenRouteImport } from './routes/agenda.$token'
@@ -49,6 +51,16 @@ const AuthRoute = AuthRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClienteEntrarRoute = ClienteEntrarRouteImport.update({
+  id: '/cliente/entrar',
+  path: '/cliente/entrar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MinhaContaRoute = MinhaContaRouteImport.update({
+  id: '/minha-conta',
+  path: '/minha-conta',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
@@ -126,6 +138,8 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/cliente/entrar': typeof ClienteEntrarRoute
+  '/minha-conta': typeof MinhaContaRoute
   '/painel': typeof AuthenticatedPainelRouteWithChildren
   '/b/$slug': typeof BSlugRoute
   '/agenda/$token': typeof AgendaTokenRoute
@@ -144,6 +158,8 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/cliente/entrar': typeof ClienteEntrarRoute
+  '/minha-conta': typeof MinhaContaRoute
   '/b/$slug': typeof BSlugRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
@@ -163,6 +179,8 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/cliente/entrar': typeof ClienteEntrarRoute
+  '/minha-conta': typeof MinhaContaRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRouteWithChildren
   '/b/$slug': typeof BSlugRoute
   '/agenda/$token': typeof AgendaTokenRoute
@@ -183,6 +201,8 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/cliente/entrar'
+    | '/minha-conta'
     | '/painel'
     | '/b/$slug'
     | '/agenda/$token'
@@ -201,6 +221,8 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/cliente/entrar'
+    | '/minha-conta'
     | '/b/$slug'
     | '/agenda/$token'
     | '/painel/agendamentos'
@@ -219,6 +241,8 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/reset-password'
+    | '/cliente/entrar'
+    | '/minha-conta'
     | '/_authenticated/painel'
     | '/b/$slug'
     | '/agenda/$token'
@@ -239,6 +263,8 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ClienteEntrarRoute: typeof ClienteEntrarRoute
+  MinhaContaRoute: typeof MinhaContaRoute
   BSlugRoute: typeof BSlugRoute
   AgendaTokenRoute: typeof AgendaTokenRoute
 }
@@ -278,6 +304,20 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cliente/entrar': {
+      id: '/cliente/entrar'
+      path: '/cliente/entrar'
+      fullPath: '/cliente/entrar'
+      preLoaderRoute: typeof ClienteEntrarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/minha-conta': {
+      id: '/minha-conta'
+      path: '/minha-conta'
+      fullPath: '/minha-conta'
+      preLoaderRoute: typeof MinhaContaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/painel': {
@@ -411,6 +451,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ClienteEntrarRoute: ClienteEntrarRoute,
+  MinhaContaRoute: MinhaContaRoute,
   BSlugRoute: BSlugRoute,
   AgendaTokenRoute: AgendaTokenRoute,
 }

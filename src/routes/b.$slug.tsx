@@ -75,10 +75,17 @@ function PublicBarbershop() {
   useEffect(() => {
     let active = true;
     void supabase.auth.getUser().then(({ data }) => {
-      if (active) setCustomerUser(data.user);
+      if (active) {
+        setCustomerUser(data.user);
+        const savedWhatsApp = data.user?.user_metadata?.["whatsapp"];
+        if (typeof savedWhatsApp === "string") setCustomerPhone(savedWhatsApp);
+      }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setCustomerUser(session?.user ?? null);
+      const nextUser = session?.user ?? null;
+      setCustomerUser(nextUser);
+      const savedWhatsApp = nextUser?.user_metadata?.["whatsapp"];
+      if (typeof savedWhatsApp === "string") setCustomerPhone(savedWhatsApp);
     });
     return () => {
       active = false;
@@ -277,7 +284,14 @@ function PublicBarbershop() {
                 user={customerUser}
                 customerName={customerName}
                 setCustomerName={setCustomerName}
-                onAuthenticated={(user, name) => { setCustomerUser(user); if (name) setCustomerName(name); }}
+                customerPhone={customerPhone}
+                setCustomerPhone={setCustomerPhone}
+                onAuthenticated={(user, name) => {
+                  setCustomerUser(user);
+                  if (name) setCustomerName(name);
+                  const savedWhatsApp = user.user_metadata?.["whatsapp"];
+                  if (typeof savedWhatsApp === "string") setCustomerPhone(savedWhatsApp);
+                }}
                 onSignOut={() => { void supabase.auth.signOut(); setCustomerUser(null); setCustomerName(""); setCustomerPhone(""); }}
               />
               <label className="block max-w-sm space-y-2 text-sm font-medium">

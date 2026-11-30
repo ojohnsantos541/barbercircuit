@@ -24,6 +24,7 @@ function CustomerSignIn() {
   const { redirect: destination } = Route.useSearch();
   const navigate = useNavigate();
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
 
   return (
     <main className="grid min-h-dvh place-items-center bg-background px-4 py-10">
@@ -35,6 +36,8 @@ function CustomerSignIn() {
           user={null}
           customerName={name}
           setCustomerName={setName}
+          customerPhone={phone}
+          setCustomerPhone={setPhone}
           onAuthenticated={() => navigate({ to: destination, replace: true })}
           onSignOut={() => undefined}
         />

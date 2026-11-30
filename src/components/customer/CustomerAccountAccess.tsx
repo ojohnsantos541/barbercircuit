@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { Mail, ShieldCheck, UserRound } from "lucide-react";
+import { Mail, Phone, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,15 +12,76 @@ type Props = {
   onSignOut: () => void;
   customerName: string;
   setCustomerName: (name: string) => void;
+  customerPhone: string;
+  setCustomerPhone: (phone: string) => void;
 };
 
-export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, customerName, setCustomerName }: Props) {
+function normalizeWhatsApp(value: string) {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length === 10 || digits.length === 11) return `+55${digits}`;
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) return `+${digits}`;
+  return "";
+}
+
+function getWhatsApp(user: User | null) {
+  return typeof user?.user_metadata?.["whatsapp"] === "string"
+    ? user.user_metadata["whatsapp"]
+    : "";
+}
+
+export function CustomerAccountAccess({
+  user,
+  onAuthenticated,
+  onSignOut,
+  customerName,
+  setCustomerName,
+  customerPhone,
+  setCustomerPhone,
+}: Props) {
   const [mode, setMode] = useState<"entrar" | "criar">("criar");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [savingPhone, setSavingPhone] = useState(false);
+  const [pendingPhoneUser, setPendingPhoneUser] = useState<User | null>(null);
   const [confirmationSent, setConfirmationSent] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const savedPhone = getWhatsApp(user);
+    if (savedPhone && !customerPhone) setCustomerPhone(savedPhone);
+  }, [user, customerPhone, setCustomerPhone]);
+
+  async function saveWhatsApp(targetUser: User) {
+    setError("");
+    const normalizedPhone = normalizeWhatsApp(customerPhone);
+    if (!normalizedPhone) {
+      setError("Informe um WhatsApp válido com DDD. Ex.: (11) 99999-9999.");
+      return;
+    }
+
+    setSavingPhone(true);
+    try {
+      const { data, error: updateError } = await supabase.auth.updateUser({
+        data: { whatsapp: normalizedPhone },
+      });
+      if (updateError) throw updateError;
+      setCustomerPhone(normalizedPhone);
+      if (pendingPhoneUser) {
+        const metadataName = typeof targetUser.user_metadata?.["full_name"] === "string"
+          ? targetUser.user_metadata["full_name"]
+          : "";
+        const name = customerName.trim() || metadataName;
+        if (name) setCustomerName(name);
+        onAuthenticated(data.user ?? targetUser, name);
+        setPendingPhoneUser(null);
+      }
+    } catch {
+      setError("Não foi possível salvar seu WhatsApp. Tente novamente.");
+    } finally {
+      setSavingPhone(false);
+    }
+  }
 
   async function submit() {
     setError("");
@@ -36,6 +97,12 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
       setError("Informe seu nome completo.");
       return;
     }
+    const normalizedPhone = mode === "criar" ? normalizeWhatsApp(customerPhone) : "";
+    if (mode === "criar" && !normalizedPhone) {
+      setError("Informe um WhatsApp válido com DDD. Ex.: (11) 99999-9999.");
+      return;
+    }
+
     setLoading(true);
     try {
       if (mode === "criar") {
@@ -44,10 +111,14 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
           password,
           options: {
             emailRedirectTo: window.location.origin + window.location.pathname,
-            data: { full_name: customerName.trim() },
+            data: {
+              full_name: customerName.trim(),
+              whatsapp: normalizedPhone,
+            },
           },
         });
         if (signUpError) throw signUpError;
+        setCustomerPhone(normalizedPhone);
         if (data.session && data.user) {
           onAuthenticated(data.user, customerName.trim());
         } else {
@@ -64,8 +135,14 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
             ? data.user.user_metadata["full_name"]
             : "";
           const name = customerName.trim() || metadataName;
+          const savedPhone = getWhatsApp(data.user);
           if (name) setCustomerName(name);
-          onAuthenticated(data.user, name);
+          if (savedPhone) {
+            setCustomerPhone(savedPhone);
+            onAuthenticated(data.user, name);
+          } else {
+            setPendingPhoneUser(data.user);
+          }
         }
       }
     } catch (cause) {
@@ -87,6 +164,24 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
     }
   }
 
+  const phoneCompletionUser = pendingPhoneUser ?? (user && !getWhatsApp(user) ? user : null);
+  if (phoneCompletionUser) {
+    return (
+      <section className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+        <div className="flex items-center gap-2 font-medium"><Phone className="h-5 w-5 text-primary" /> Complete seu cadastro</div>
+        <p className="text-sm text-muted-foreground">Informe seu WhatsApp para concluir o cadastro e usar o mesmo contato nos agendamentos.</p>
+        <div className="space-y-1.5">
+          <Label htmlFor="customer-account-whatsapp-completion">WhatsApp com DDD</Label>
+          <Input id="customer-account-whatsapp-completion" type="tel" autoComplete="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="(11) 99999-9999" />
+        </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <Button type="button" className="w-full" onClick={() => void saveWhatsApp(phoneCompletionUser)} disabled={savingPhone}>
+          {savingPhone ? "Salvando..." : "Salvar WhatsApp e continuar"}
+        </Button>
+      </section>
+    );
+  }
+
   if (user) {
     return (
       <section className="rounded-xl border border-primary/30 bg-primary/5 p-4">
@@ -95,6 +190,7 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
           <div className="min-w-0 flex-1">
             <p className="font-medium">Conta conectada</p>
             <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+            {getWhatsApp(user) && <p className="mt-1 text-sm text-muted-foreground">WhatsApp: {getWhatsApp(user)}</p>}
           </div>
           <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>Trocar conta</Button>
         </div>
@@ -130,10 +226,17 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
       </div>
       <div className="space-y-3">
         {mode === "criar" && (
-          <div className="space-y-1.5">
-            <Label htmlFor="customer-account-name">Nome completo</Label>
-            <div className="relative"><UserRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input id="customer-account-name" autoComplete="name" className="pl-9" required minLength={2} maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Seu nome" /></div>
-          </div>
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="customer-account-name">Nome completo</Label>
+              <div className="relative"><UserRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input id="customer-account-name" autoComplete="name" className="pl-9" required minLength={2} maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Seu nome" /></div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="customer-account-whatsapp">WhatsApp com DDD</Label>
+              <div className="relative"><Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input id="customer-account-whatsapp" type="tel" autoComplete="tel" className="pl-9" required value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="(11) 99999-9999" /></div>
+              <p className="text-xs text-muted-foreground">Usaremos esse número para identificar seu contato nos agendamentos.</p>
+            </div>
+          </>
         )}
         <div className="space-y-1.5">
           <Label htmlFor="customer-account-email">E-mail</Label>

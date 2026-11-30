@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/painel/configuracoes")({
 
 function Config() {
   const { data: shop, isPending, error } = useQuery(myShopQuery);
-  const [form, setForm] = useState({ name: "", address: "", phone: "", slug: "", slogan: "", logo_url: "", public_hours_text: "" });
+  const [form, setForm] = useState({ name: "", address: "", phone: "", slug: "", slogan: "", logo_url: "", cover_image_url: "", public_hours_text: "" });
   const [slugEdited, setSlugEdited] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoInputKey, setLogoInputKey] = useState(0);
@@ -28,7 +28,7 @@ function Config() {
   const save = useServerFn(updateMyShop);
 
   useEffect(() => {
-    if (shop) setForm({ name: shop.name, address: shop.address ?? "", phone: shop.phone ?? "", slug: shop.slug, slogan: shop.slogan ?? "", logo_url: shop.logo_url ?? "", public_hours_text: shop.public_hours_text ?? "" });
+    if (shop) setForm({ name: shop.name, address: shop.address ?? "", phone: shop.phone ?? "", slug: shop.slug, slogan: shop.slogan ?? "", logo_url: shop.logo_url ?? "", cover_image_url: shop.cover_image_url ?? "", public_hours_text: shop.public_hours_text ?? "" });
   }, [shop]);
 
   const publicUrl = useMemo(() => typeof window !== "undefined" ? `${window.location.origin}/b/${form.slug}` : `/b/${form.slug}`, [form.slug]);
@@ -69,6 +69,39 @@ function Config() {
     }
   }
 
+  async function uploadCover(file?: File) {
+    if (!file || !shop) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { toast.error("Use uma imagem PNG, JPG ou WebP."); setLogoInputKey((key) => key + 1); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error("A foto de capa deve ter no máximo 2 MB."); setLogoInputKey((key) => key + 1); return; }
+    setLogoBusy(true);
+    try {
+      const path = `${shop.id}/cover`;
+      const { error: uploadError } = await supabase.storage.from("barbershop-logos").upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
+      if (uploadError) throw uploadError;
+      const { data } = supabase.storage.from("barbershop-logos").getPublicUrl(path);
+      const coverUrl = `${data.publicUrl}?v=${Date.now()}`;
+      await save({ data: { ...form, cover_image_url: coverUrl } });
+      setForm((current) => ({ ...current, cover_image_url: coverUrl }));
+      await qc.invalidateQueries({ queryKey: ["my-shop"] });
+      toast.success("Foto da barbearia atualizada.");
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Não foi possível enviar a foto de capa."); }
+    finally { setLogoBusy(false); setLogoInputKey((key) => key + 1); }
+  }
+
+  async function removeCover() {
+    if (!shop) return;
+    setLogoBusy(true);
+    try {
+      const { error: removeError } = await supabase.storage.from("barbershop-logos").remove([`${shop.id}/cover`]);
+      if (removeError) throw removeError;
+      await save({ data: { ...form, cover_image_url: "" } });
+      setForm((current) => ({ ...current, cover_image_url: "" }));
+      await qc.invalidateQueries({ queryKey: ["my-shop"] });
+      toast.success("Foto de capa removida.");
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Não foi possível remover a foto de capa."); }
+    finally { setLogoBusy(false); }
+  }
+
   async function removeLogo() {
     if (!shop) return;
     setLogoBusy(true);
@@ -103,6 +136,17 @@ function Config() {
           <div className="rounded-lg bg-secondary p-3"><div className="text-xs uppercase text-muted-foreground">Link público</div><div className="mt-1 break-all text-sm">{publicUrl}</div></div>
           <Button type="submit" disabled={saveMutation.isPending}>{saveMutation.isPending ? "Salvando..." : "Salvar alterações"}</Button>
         </form>
+      </Panel>
+      <Panel title="Foto da barbearia">
+        <div className="space-y-4">
+          {form.cover_image_url ? <img src={form.cover_image_url} alt="Foto de capa da barbearia" className="h-44 w-full rounded-xl border object-cover" /> : <div className="grid h-44 w-full place-items-center rounded-xl border border-dashed text-muted-foreground"><ImagePlus className="h-8 w-8" /></div>}
+          <p className="text-sm text-muted-foreground">Escolha uma foto horizontal que mostre o ambiente da barbearia. PNG, JPG ou WebP, até 2 MB.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" disabled={logoBusy} onClick={() => document.getElementById("shop-cover-file")?.click()}>{logoBusy ? "Enviando..." : "Escolher foto"}</Button>
+            {form.cover_image_url && <Button type="button" variant="ghost" disabled={logoBusy} onClick={removeCover}><Trash2 className="mr-2 h-4 w-4" />Remover foto</Button>}
+          </div>
+          <input key={logoInputKey} id="shop-cover-file" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => uploadCover(event.target.files?.[0])} />
+        </div>
       </Panel>
       <Panel title="Logotipo da barbearia">
         <div className="space-y-4">

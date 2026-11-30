@@ -330,7 +330,7 @@ function PublicBarbershop() {
           {services.length === 0 ? <div className="panel p-6 text-sm text-muted-foreground">Nenhum serviço ativo cadastrado.</div> : (
             <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-4 [scrollbar-width:thin] sm:-mx-6 sm:px-6" role="region" aria-label="Serviços disponíveis; deslize horizontalmente para navegar">
               {services.map((service) => (
-                <button key={service.id} type="button" aria-pressed={serviceId === service.id} onClick={() => { setServiceId(service.id); setTime(""); }} className={`panel w-[ min(82vw, 290px)] min-w-[min(82vw,290px)] snap-start p-5 text-left transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${serviceId === service.id ? "border-primary bg-primary/5 ring-1 ring-primary" : ""}`}>
+                <button key={service.id} type="button" aria-pressed={serviceId === service.id} onClick={() => { setServiceId(service.id); setTime(""); }} className={`panel w-[min(82vw,290px)] min-w-[min(82vw,290px)] snap-start p-5 text-left transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${serviceId === service.id ? "border-primary bg-primary/5 ring-1 ring-primary" : ""}`}>
                   <div className="flex min-h-24 flex-col">
                     <h3 className="font-semibold">{service.name}</h3>
                     {service.description && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{service.description}</p>}

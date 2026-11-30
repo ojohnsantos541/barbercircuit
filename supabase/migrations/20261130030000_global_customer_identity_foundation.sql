@@ -5,7 +5,7 @@
 ALTER TABLE public.customers
   ADD COLUMN IF NOT EXISTS user_id uuid
   REFERENCES auth.users(id)
-  ON DELETE SET NULL;
+  ON DELETE RESTRICT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS customers_shop_user_unique
   ON public.customers (barbershop_id, user_id)

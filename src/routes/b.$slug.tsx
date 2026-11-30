@@ -225,9 +225,8 @@ function PublicBarbershop() {
 
         <section id="agendamento" className="panel scroll-mt-6 p-5 md:p-7">
           <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Agendamento online</p>
-            <h2 className="mt-2 text-2xl font-semibold">Agende seu horário</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Escolha o serviço, o profissional, a data e um horário disponível. Tudo em poucos passos.</p>
+            <h2 className="text-2xl font-semibold">Agende seu horário online</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Escolha o serviço, o profissional, a data e um horário disponível.</p>
           </div>
 
           {booking ? (

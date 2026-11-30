@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Mail, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,9 +22,20 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
   const [confirmationSent, setConfirmationSent] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit() {
     setError("");
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())) {
+      setError("Informe um e-mail válido.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("A senha deve ter pelo menos 6 caracteres.");
+      return;
+    }
+    if (mode === "criar" && customerName.trim().length < 2) {
+      setError("Informe seu nome completo.");
+      return;
+    }
     setLoading(true);
     try {
       if (mode === "criar") {
@@ -117,7 +128,7 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
         <Button type="button" variant={mode === "criar" ? "default" : "outline"} onClick={() => { setMode("criar"); setError(""); }}>Criar conta</Button>
         <Button type="button" variant={mode === "entrar" ? "default" : "outline"} onClick={() => { setMode("entrar"); setError(""); }}>Já tenho conta</Button>
       </div>
-      <form onSubmit={submit} className="space-y-3">
+      <div className="space-y-3">
         {mode === "criar" && (
           <div className="space-y-1.5">
             <Label htmlFor="customer-account-name">Nome completo</Label>
@@ -133,8 +144,8 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
           <Input id="customer-account-password" type="password" autoComplete={mode === "criar" ? "new-password" : "current-password"} required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Mínimo de 6 caracteres" />
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" className="w-full" disabled={loading || !email.trim() || password.length < 6 || (mode === "criar" && customerName.trim().length < 2)}>{loading ? "Aguarde..." : mode === "criar" ? "Criar conta e continuar" : "Entrar e continuar"}</Button>
-      </form>
+        <Button type="button" className="w-full" onClick={submit} disabled={loading}>{loading ? "Aguarde..." : mode === "criar" ? "Criar conta e continuar" : "Entrar e continuar"}</Button>
+      </div>
     </section>
   );
 }

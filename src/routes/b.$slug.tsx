@@ -105,12 +105,12 @@ function PublicBarbershop() {
       if (!shop) return null;
 
       const [cover, services, barbers] = await Promise.all([
-        supabase.rpc("get_public_barbershop_cover_by_slug", { _slug: slug }),
+        supabase.from("barbershops").select("cover_image_url").eq("slug", slug).eq("is_active", true).maybeSingle(),
         supabase.from("services").select("id,name,description,price,duration_minutes").eq("barbershop_id", shop.id).eq("active", true).order("name"),
         supabase.from("barbers").select("id,name,specialty").eq("barbershop_id", shop.id).eq("active", true).order("name"),
       ]);
       if (cover.error || services.error || barbers.error) throw new Error("Não foi possível carregar os dados públicos desta barbearia.");
-      return { shop, coverImageUrl: cover.data?.[0]?.cover_image_url ?? null, services: services.data ?? [], barbers: barbers.data ?? [] };
+      return { shop, coverImageUrl: cover.data?.cover_image_url ?? null, services: services.data ?? [], barbers: barbers.data ?? [] };
     },
   });
 

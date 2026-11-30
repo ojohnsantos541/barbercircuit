@@ -781,12 +781,6 @@ export type Database = {
           slug: string
         }[]
       }
-      get_public_barbershop_cover_by_slug: {
-        Args: { _slug: string }
-        Returns: {
-          cover_image_url: string
-        }[]
-      }
       get_public_barbershop_hours_by_slug: {
         Args: { _slug: string }
         Returns: {

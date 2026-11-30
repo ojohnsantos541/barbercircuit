@@ -72,6 +72,14 @@ function statusLabel(status: string) {
 function MyCustomerAccount() {
   const { user } = Route.useRouteContext();
   const queryClient = useQueryClient();
+  const [profileName, setProfileName] = useState(typeof user.user_metadata?.["full_name"] === "string" ? user.user_metadata["full_name"] : "");
+  const [profileWhatsApp, setProfileWhatsApp] = useState(typeof user.user_metadata?.["whatsapp"] === "string" ? user.user_metadata["whatsapp"] : "");
+  const [savedProfileName, setSavedProfileName] = useState(typeof user.user_metadata?.["full_name"] === "string" ? user.user_metadata["full_name"] : "");
+  const [savedProfileWhatsApp, setSavedProfileWhatsApp] = useState(typeof user.user_metadata?.["whatsapp"] === "string" ? user.user_metadata["whatsapp"] : "");
+  const [profileEmail, setProfileEmail] = useState(user.email ?? "");
+  const [savedProfileEmail, setSavedProfileEmail] = useState(user.email ?? "");
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [appointmentToCancel, setAppointmentToCancel] = useState<{ appointment_id: string; starts_at: string; barbershop_name: string } | null>(null);
   const [appointmentToReschedule, setAppointmentToReschedule] = useState<{ appointment_id: string; starts_at: string; barbershop_name: string } | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState(saoPauloDate());
@@ -145,12 +153,64 @@ function MyCustomerAccount() {
       && new Date(appointment.starts_at).getTime() - Date.now() >= 60 * 60 * 1000;
   }
 
+  async function saveProfile() {
+    const digits = profileWhatsApp.replace(/\D/g, "");
+    const normalizedWhatsApp = digits.length === 10 || digits.length === 11
+      ? `+55${digits}`
+      : (digits.length === 12 || digits.length === 13) && digits.startsWith("55")
+        ? `+${digits}`
+        : "";
+    if (profileName.trim().length < 2) {
+      toast.error("Informe seu nome completo.");
+      return;
+    }
+    if (!normalizedWhatsApp) {
+      toast.error("Informe um WhatsApp válido com DDD.");
+      return;
+    }
+    const normalizedEmail = profileEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      toast.error("Informe um e-mail válido.");
+      return;
+    }
+    const emailChanged = normalizedEmail !== (user.email ?? "").toLowerCase();
+    setSavingProfile(true);
+    try {
+      const { error: updateError } = await supabase.auth.updateUser(
+        {
+          ...(emailChanged ? { email: normalizedEmail } : {}),
+          data: { full_name: profileName.trim(), whatsapp: normalizedWhatsApp },
+        },
+        emailChanged ? { emailRedirectTo: `${window.location.origin}/minha-conta` } : undefined,
+      );
+      if (updateError) throw updateError;
+      setProfileName(profileName.trim());
+      setProfileWhatsApp(normalizedWhatsApp);
+      setSavedProfileName(profileName.trim());
+      setSavedProfileWhatsApp(normalizedWhatsApp);
+      if (!emailChanged) {
+        setProfileEmail(normalizedEmail);
+        setSavedProfileEmail(normalizedEmail);
+      }
+      setEditingProfile(false);
+      if (emailChanged) {
+        toast.success("Enviamos um link de confirmação para o novo e-mail. Confirme para concluir a alteração.");
+      } else {
+        toast.success("Cadastro atualizado com sucesso.");
+      }
+    } catch {
+      toast.error("Não foi possível atualizar seu cadastro. Tente novamente.");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
   async function signOut() {
     await supabase.auth.signOut();
     window.location.assign("/cliente/entrar");
   }
 
-  const name = typeof user.user_metadata?.["full_name"] === "string" ? user.user_metadata["full_name"] : "Cliente";
+  const name = profileName.trim() || "Cliente";
   const now = Date.now();
   const upcomingAppointments = (appointments ?? [])
     .filter((appointment) => {
@@ -236,12 +296,42 @@ function MyCustomerAccount() {
         </section>
 
         <section className="panel p-5">
-          <div className="mb-4 flex items-center gap-2"><Scissors className="h-5 w-5 text-primary" /><h2 className="text-lg font-semibold">Meus dados</h2></div>
-          <dl className="grid gap-3 text-sm sm:grid-cols-3">
-            <div><dt className="text-muted-foreground">Nome completo</dt><dd className="mt-1 font-medium">{name}</dd></div>
-            <div><dt className="text-muted-foreground">E-mail</dt><dd className="mt-1 break-all font-medium">{user.email}</dd></div>
-            <div><dt className="text-muted-foreground">WhatsApp</dt><dd className="mt-1 font-medium">{typeof user.user_metadata?.["whatsapp"] === "string" ? user.user_metadata["whatsapp"] : "Não informado"}</dd></div>
-          </dl>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2"><Scissors className="h-5 w-5 text-primary" /><h2 className="text-lg font-semibold">Meus dados</h2></div>
+            {!editingProfile && <Button type="button" variant="outline" size="sm" onClick={() => setEditingProfile(true)}>Atualizar cadastro</Button>}
+          </div>
+          {editingProfile ? (
+            <div className="space-y-3">
+              <label className="block space-y-1.5 text-sm font-medium">
+                Nome completo
+                <Input value={profileName} onChange={(event) => setProfileName(event.target.value)} autoComplete="name" maxLength={100} />
+              </label>
+              <div className="space-y-1.5">
+                <label htmlFor="customer-profile-email" className="text-sm font-medium">E-mail</label>
+                <Input id="customer-profile-email" type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} autoComplete="email" required />
+                <p className="text-xs text-muted-foreground">Para sua segurança, enviaremos um link de confirmação ao novo endereço. A alteração só será concluída após a confirmação.</p>
+              </div>
+              <label className="block space-y-1.5 text-sm font-medium">
+                WhatsApp com DDD
+                <Input type="tel" value={profileWhatsApp} onChange={(event) => setProfileWhatsApp(event.target.value)} autoComplete="tel" placeholder="(11) 99999-9999" />
+              </label>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button type="button" variant="outline" onClick={() => {
+                  setProfileName(savedProfileName);
+                  setProfileWhatsApp(savedProfileWhatsApp);
+                  setProfileEmail(savedProfileEmail);
+                  setEditingProfile(false);
+                }} disabled={savingProfile}>Cancelar</Button>
+                <Button type="button" onClick={() => void saveProfile()} disabled={savingProfile}>{savingProfile ? "Salvando..." : "Salvar alterações"}</Button>
+              </div>
+            </div>
+          ) : (
+            <dl className="grid gap-3 text-sm sm:grid-cols-3">
+              <div><dt className="text-muted-foreground">Nome completo</dt><dd className="mt-1 break-words font-medium">{name}</dd></div>
+              <div><dt className="text-muted-foreground">E-mail</dt><dd className="mt-1 break-all font-medium">{user.email}</dd></div>
+              <div><dt className="text-muted-foreground">WhatsApp</dt><dd className="mt-1 break-words font-medium">{profileWhatsApp || "Não informado"}</dd></div>
+            </dl>
+          )}
         </section>
 
         {error && <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">Não foi possível carregar seus agendamentos. Atualize a página e tente novamente.</div>}

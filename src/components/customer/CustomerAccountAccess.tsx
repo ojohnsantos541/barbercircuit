@@ -46,6 +46,7 @@ export function CustomerAccountAccess({
   const [editingWhatsApp, setEditingWhatsApp] = useState(false);
   const [pendingPhoneUser, setPendingPhoneUser] = useState<User | null>(null);
   const [confirmationSent, setConfirmationSent] = useState(false);
+  const [recoverySent, setRecoverySent] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -82,6 +83,27 @@ export function CustomerAccountAccess({
       setError("Não foi possível salvar seu WhatsApp. Tente novamente.");
     } finally {
       setSavingPhone(false);
+    }
+  }
+
+  async function requestPasswordRecovery() {
+    setError("");
+    setRecoverySent(false);
+    if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email.trim())) {
+      setError("Informe seu e-mail para receber o link de recuperação.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        redirectTo: `${window.location.origin}/reset-password?redirect=/minha-conta`,
+      });
+      if (recoveryError) throw recoveryError;
+      setRecoverySent(true);
+    } catch {
+      setError("Não foi possível enviar o link de recuperação. Confira o e-mail e tente novamente.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -238,8 +260,8 @@ export function CustomerAccountAccess({
         <p className="text-sm text-muted-foreground">Sua conta BarberCircuit funciona em todas as barbearias.</p>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Button type="button" variant={mode === "criar" ? "default" : "outline"} onClick={() => { setMode("criar"); setError(""); }}>Criar conta</Button>
-        <Button type="button" variant={mode === "entrar" ? "default" : "outline"} onClick={() => { setMode("entrar"); setError(""); }}>Já tenho conta</Button>
+        <Button type="button" variant={mode === "criar" ? "default" : "outline"} onClick={() => { setMode("criar"); setError(""); setRecoverySent(false); }}>Criar conta</Button>
+        <Button type="button" variant={mode === "entrar" ? "default" : "outline"} onClick={() => { setMode("entrar"); setError(""); setRecoverySent(false); }}>Já tenho conta</Button>
       </div>
       <div className="space-y-3">
         {mode === "criar" && (
@@ -263,6 +285,15 @@ export function CustomerAccountAccess({
           <Label htmlFor="customer-account-password">Senha</Label>
           <Input id="customer-account-password" type="password" autoComplete={mode === "criar" ? "new-password" : "current-password"} required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Mínimo de 6 caracteres" />
         </div>
+        {mode === "entrar" && (
+          <div className="space-y-2">
+            {recoverySent ? (
+              <p role="status" className="text-sm text-muted-foreground">Se este e-mail estiver cadastrado, você receberá um link para criar uma nova senha. Confira também a pasta de spam.</p>
+            ) : (
+              <Button type="button" variant="link" className="h-auto p-0 text-sm" onClick={() => void requestPasswordRecovery()} disabled={loading}>Esqueci minha senha</Button>
+            )}
+          </div>
+        )}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="button" className="w-full" onClick={submit} disabled={loading}>{loading ? "Aguarde..." : mode === "criar" ? "Criar conta e continuar" : "Entrar e continuar"}</Button>
       </div>

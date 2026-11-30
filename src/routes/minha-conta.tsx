@@ -76,6 +76,8 @@ function MyCustomerAccount() {
   const [profileWhatsApp, setProfileWhatsApp] = useState(typeof user.user_metadata?.["whatsapp"] === "string" ? user.user_metadata["whatsapp"] : "");
   const [savedProfileName, setSavedProfileName] = useState(typeof user.user_metadata?.["full_name"] === "string" ? user.user_metadata["full_name"] : "");
   const [savedProfileWhatsApp, setSavedProfileWhatsApp] = useState(typeof user.user_metadata?.["whatsapp"] === "string" ? user.user_metadata["whatsapp"] : "");
+  const [profileEmail, setProfileEmail] = useState(user.email ?? "");
+  const [savedProfileEmail, setSavedProfileEmail] = useState(user.email ?? "");
   const [editingProfile, setEditingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [appointmentToCancel, setAppointmentToCancel] = useState<{ appointment_id: string; starts_at: string; barbershop_name: string } | null>(null);
@@ -166,18 +168,36 @@ function MyCustomerAccount() {
       toast.error("Informe um WhatsApp válido com DDD.");
       return;
     }
+    const normalizedEmail = profileEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      toast.error("Informe um e-mail válido.");
+      return;
+    }
+    const emailChanged = normalizedEmail !== (user.email ?? "").toLowerCase();
     setSavingProfile(true);
     try {
-      const { error: updateError } = await supabase.auth.updateUser({
-        data: { full_name: profileName.trim(), whatsapp: normalizedWhatsApp },
-      });
+      const { error: updateError } = await supabase.auth.updateUser(
+        {
+          ...(emailChanged ? { email: normalizedEmail } : {}),
+          data: { full_name: profileName.trim(), whatsapp: normalizedWhatsApp },
+        },
+        emailChanged ? { emailRedirectTo: `${window.location.origin}/minha-conta` } : undefined,
+      );
       if (updateError) throw updateError;
       setProfileName(profileName.trim());
       setProfileWhatsApp(normalizedWhatsApp);
       setSavedProfileName(profileName.trim());
       setSavedProfileWhatsApp(normalizedWhatsApp);
+      if (!emailChanged) {
+        setProfileEmail(normalizedEmail);
+        setSavedProfileEmail(normalizedEmail);
+      }
       setEditingProfile(false);
-      toast.success("Cadastro atualizado com sucesso.");
+      if (emailChanged) {
+        toast.success("Enviamos um link de confirmação para o novo e-mail. Confirme para concluir a alteração.");
+      } else {
+        toast.success("Cadastro atualizado com sucesso.");
+      }
     } catch {
       toast.error("Não foi possível atualizar seu cadastro. Tente novamente.");
     } finally {
@@ -288,8 +308,8 @@ function MyCustomerAccount() {
               </label>
               <div className="space-y-1.5">
                 <label htmlFor="customer-profile-email" className="text-sm font-medium">E-mail</label>
-                <Input id="customer-profile-email" value={user.email ?? ""} disabled />
-                <p className="text-xs text-muted-foreground">O e-mail de acesso não pode ser alterado nesta tela.</p>
+                <Input id="customer-profile-email" type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} autoComplete="email" required />
+                <p className="text-xs text-muted-foreground">Para sua segurança, enviaremos um link de confirmação ao novo endereço. A alteração só será concluída após a confirmação.</p>
               </div>
               <label className="block space-y-1.5 text-sm font-medium">
                 WhatsApp com DDD
@@ -299,6 +319,7 @@ function MyCustomerAccount() {
                 <Button type="button" variant="outline" onClick={() => {
                   setProfileName(savedProfileName);
                   setProfileWhatsApp(savedProfileWhatsApp);
+                  setProfileEmail(savedProfileEmail);
                   setEditingProfile(false);
                 }} disabled={savingProfile}>Cancelar</Button>
                 <Button type="button" onClick={() => void saveProfile()} disabled={savingProfile}>{savingProfile ? "Salvando..." : "Salvar alterações"}</Button>

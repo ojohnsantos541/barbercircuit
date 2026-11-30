@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Clock3, LogOut, Scissors } from "lucide-react";
+import { CalendarCheck2, CalendarDays, Clock3, History, LogOut, Scissors } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/barber/ui";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,6 +41,7 @@ function statusLabel(status: string) {
   if (status === "concluido") return "Concluído";
   if (status === "cancelado") return "Cancelado";
   if (status === "nao_compareceu") return "Não compareceu";
+  if (status === "em_andamento") return "Em andamento";
   return status;
 }
 
@@ -61,6 +62,37 @@ function MyCustomerAccount() {
   }
 
   const name = typeof user.user_metadata?.["full_name"] === "string" ? user.user_metadata["full_name"] : "Cliente";
+  const now = Date.now();
+  const upcomingAppointments = (appointments ?? [])
+    .filter((appointment) => {
+      const isClosed = ["concluido", "cancelado", "nao_compareceu"].includes(appointment.status);
+      return !isClosed && new Date(appointment.starts_at).getTime() >= now;
+    })
+    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
+  const appointmentHistory = (appointments ?? [])
+    .filter((appointment) => {
+      const isClosed = ["concluido", "cancelado", "nao_compareceu"].includes(appointment.status);
+      return isClosed || new Date(appointment.starts_at).getTime() < now;
+    })
+    .sort((a, b) => new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime());
+
+  function renderAppointment(appointment: NonNullable<typeof appointments>[number]) {
+    return (
+      <article key={appointment.appointment_id} className="panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="font-semibold">{appointment.barbershop_name}</p>
+          <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><Scissors className="h-4 w-4" />{appointment.service_name ?? "Serviço"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Profissional: {appointment.barber_name ?? "A definir"}</p>
+          <p className="mt-2 flex items-center gap-2 text-sm"><Clock3 className="h-4 w-4 text-primary" />{formatDate(appointment.starts_at)} às {formatTime(appointment.starts_at)}</p>
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end">
+          <span className={appointment.status === "confirmado" ? "rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary" : "rounded-full bg-muted px-3 py-1 text-xs font-medium"}>{statusLabel(appointment.status)}</span>
+          <span className="font-semibold">R$ {Number(appointment.price).toFixed(2).replace(".", ",")}</span>
+          <Link to="/b/$slug" params={{ slug: appointment.barbershop_slug }} className="text-sm text-primary underline-offset-4 hover:underline">Agendar novamente</Link>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <main className="min-h-dvh bg-background">
@@ -90,31 +122,40 @@ function MyCustomerAccount() {
         {error && <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">Não foi possível carregar seus agendamentos. Atualize a página e tente novamente.</div>}
         {isPending ? (
           <div className="panel p-8 text-center text-sm text-muted-foreground">Carregando seus agendamentos...</div>
-        ) : appointments?.length ? (
-          <section className="space-y-3">
-            <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Meus agendamentos</h2></div>
-            {appointments.map((appointment) => (
-              <article key={appointment.appointment_id} className="panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="font-semibold">{appointment.barbershop_name}</p>
-                  <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><Scissors className="h-4 w-4" />{appointment.service_name ?? "Serviço"}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">Profissional: {appointment.barber_name ?? "A definir"}</p>
-                  <p className="mt-2 flex items-center gap-2 text-sm"><Clock3 className="h-4 w-4 text-primary" />{formatDate(appointment.starts_at)} às {formatTime(appointment.starts_at)}</p>
-                </div>
-                <div className="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end">
-                  <span className={appointment.status === "confirmado" ? "rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary" : "rounded-full bg-muted px-3 py-1 text-xs font-medium"}>{statusLabel(appointment.status)}</span>
-                  <span className="font-semibold">R$ {Number(appointment.price).toFixed(2).replace(".", ",")}</span>
-                  <Link to="/b/$slug" params={{ slug: appointment.barbershop_slug }} className="text-sm text-primary underline-offset-4 hover:underline">Agendar novamente</Link>
-                </div>
-              </article>
-            ))}
-          </section>
         ) : (
-          <section className="panel p-8 text-center">
-            <CalendarDays className="mx-auto h-10 w-10 text-muted-foreground" />
-            <h2 className="mt-3 text-xl font-semibold">Você ainda não tem agendamentos</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Quando fizer uma reserva usando sua conta, ela aparecerá aqui.</p>
-          </section>
+          <>
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2"><CalendarCheck2 className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Próximos agendamentos</h2></div>
+                <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{upcomingAppointments.length}</span>
+              </div>
+              {upcomingAppointments.length ? (
+                <div className="space-y-3">{upcomingAppointments.map(renderAppointment)}</div>
+              ) : (
+                <div className="panel p-6 text-center">
+                  <CalendarDays className="mx-auto h-9 w-9 text-muted-foreground" />
+                  <h3 className="mt-3 font-semibold">Nenhum próximo agendamento</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">Quando você fizer uma reserva, ela aparecerá nesta seção.</p>
+                </div>
+              )}
+            </section>
+
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2"><History className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Histórico</h2></div>
+                <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{appointmentHistory.length}</span>
+              </div>
+              {appointmentHistory.length ? (
+                <div className="space-y-3">{appointmentHistory.map(renderAppointment)}</div>
+              ) : (
+                <div className="panel p-6 text-center">
+                  <History className="mx-auto h-9 w-9 text-muted-foreground" />
+                  <h3 className="mt-3 font-semibold">Seu histórico aparecerá aqui</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">Os atendimentos anteriores e os agendamentos encerrados ficarão organizados nesta seção.</p>
+                </div>
+              )}
+            </section>
+          </>
         )}
       </div>
     </main>

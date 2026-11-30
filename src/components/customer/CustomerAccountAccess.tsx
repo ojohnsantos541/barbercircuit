@@ -24,7 +24,7 @@ export function CustomerAccountAccess({ user, onAuthenticated, onSignOut, custom
 
   async function submit() {
     setError("");
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Informe um e-mail válido.");
       return;
     }

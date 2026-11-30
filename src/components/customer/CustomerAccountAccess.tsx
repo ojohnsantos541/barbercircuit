@@ -14,6 +14,7 @@ type Props = {
   setCustomerName: (name: string) => void;
   customerPhone: string;
   setCustomerPhone: (phone: string) => void;
+  emailRedirectTo?: string;
 };
 
 function normalizeWhatsApp(value: string) {
@@ -37,6 +38,7 @@ export function CustomerAccountAccess({
   setCustomerName,
   customerPhone,
   setCustomerPhone,
+  emailRedirectTo,
 }: Props) {
   const [mode, setMode] = useState<"entrar" | "criar">("criar");
   const [email, setEmail] = useState("");
@@ -132,7 +134,7 @@ export function CustomerAccountAccess({
         email: normalizedEmail,
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: window.location.href,
+          emailRedirectTo: emailRedirectTo ?? window.location.href,
           data: {
             full_name: customerName.trim(),
             whatsapp: normalizedPhone,

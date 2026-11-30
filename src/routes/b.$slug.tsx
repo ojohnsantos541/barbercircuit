@@ -225,7 +225,7 @@ function PublicBarbershop() {
               </dl>
               <p className="mt-4 text-xs text-muted-foreground">Código da reserva: {booking.appointment_id.slice(0, 8).toUpperCase()}</p>
               <div className="mt-5 flex flex-wrap gap-2">
-                <Button onClick={() => { setBooking(null); setTime(""); setCustomerName(""); setCustomerPhone(""); }}>Fazer outro agendamento</Button>
+                <Button onClick={() => { setBooking(null); setTime(""); setCustomerPhone(""); }}>Fazer outro agendamento</Button>
                 <Button asChild variant="outline"><Link to="/minha-conta">Minha Conta</Link></Button>
               </div>
             </div>
@@ -278,7 +278,7 @@ function PublicBarbershop() {
                 customerName={customerName}
                 setCustomerName={setCustomerName}
                 onAuthenticated={(user, name) => { setCustomerUser(user); if (name) setCustomerName(name); }}
-                onSignOut={() => { void supabase.auth.signOut(); setCustomerUser(null); }}
+                onSignOut={() => { void supabase.auth.signOut(); setCustomerUser(null); setCustomerName(""); setCustomerPhone(""); }}
               />
               <label className="block max-w-sm space-y-2 text-sm font-medium">
                 WhatsApp / telefone

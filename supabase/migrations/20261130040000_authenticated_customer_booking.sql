@@ -30,6 +30,7 @@ DECLARE
   v_service_name text;
   v_barber_name text;
   v_phone_digits text;
+  v_email text;
   v_customer_id uuid;
   v_start timestamptz;
   v_end timestamptz;
@@ -45,6 +46,8 @@ BEGIN
   IF _customer_name IS NULL OR length(trim(_customer_name)) < 2 OR length(trim(_customer_name)) > 100 THEN
     RAISE EXCEPTION 'Informe seu nome (2 a 100 caracteres).' USING ERRCODE = '22023';
   END IF;
+
+  SELECT u.email INTO v_email FROM auth.users AS u WHERE u.id = v_user_id;
 
   v_phone_digits := regexp_replace(coalesce(_customer_phone, ''), '[^0-9]', '', 'g');
   IF length(v_phone_digits) < 10 OR length(v_phone_digits) > 13 THEN
@@ -130,12 +133,12 @@ BEGIN
   FOR UPDATE;
 
   IF v_customer_id IS NULL THEN
-    INSERT INTO public.customers(barbershop_id, user_id, name, phone)
-    VALUES (v_shop_id, v_user_id, trim(_customer_name), v_phone_digits)
+    INSERT INTO public.customers(barbershop_id, user_id, name, phone, email)
+    VALUES (v_shop_id, v_user_id, trim(_customer_name), v_phone_digits, v_email)
     RETURNING id INTO v_customer_id;
   ELSE
     UPDATE public.customers
-    SET name = trim(_customer_name), phone = v_phone_digits
+    SET name = trim(_customer_name), phone = v_phone_digits, email = v_email
     WHERE id = v_customer_id
       AND barbershop_id = v_shop_id
       AND user_id = v_user_id;

@@ -85,6 +85,10 @@ function MetricCard({
 
 function PlatformAdminDashboard() {
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "name_asc">("newest");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
   const [confirmStatus, setConfirmStatus] = useState<boolean | null>(null);
   const [reason, setReason] = useState("");
@@ -92,8 +96,8 @@ function PlatformAdminDashboard() {
   const queryClient = useQueryClient();
 
   const { data, isPending, error, refetch, isFetching } = useQuery({
-    queryKey: ["platform-admin-dashboard"],
-    queryFn: () => getPlatformAdminDashboard(),
+    queryKey: ["platform-admin-dashboard", page, pageSize, statusFilter, search, sortOrder],
+    queryFn: () => getPlatformAdminDashboard({ data: { page, pageSize, status: statusFilter, search, sort: sortOrder } }),
     staleTime: 30_000,
   });
 
@@ -123,18 +127,9 @@ function PlatformAdminDashboard() {
     },
   });
 
-  const filteredShops = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase("pt-BR");
-    if (!term) return data?.shops ?? [];
-    return (data?.shops ?? []).filter((shop) =>
-      [shop.name, shop.address ?? "", shop.phone ?? "", shop.slug]
-        .join(" ")
-        .toLocaleLowerCase("pt-BR")
-        .includes(term),
-    );
-  }, [data?.shops, search]);
+  const filteredShops = useMemo(() => data?.shops ?? [], [data?.shops]);
 
-  const openDetails = (shopId: string) => {
+    const openDetails = (shopId: string) => {
     setSelectedShopId(shopId);
     setConfirmStatus(null);
     setReason("");
@@ -244,19 +239,43 @@ function PlatformAdminDashboard() {
                     <h2 className="font-display text-xl font-semibold">Barbearias</h2>
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Até 100 cadastros mais recentes. Abra os detalhes para gerenciar o acesso.
+                    Pesquise, filtre e organize todos os estabelecimentos cadastrados.
                   </p>
                 </div>
-                <label className="relative block w-full sm:max-w-xs">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                  <input
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Buscar barbearia..."
-                    aria-label="Buscar barbearia"
-                    className="h-10 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
-                  />
-                </label>
+                <div className="grid w-full gap-2 sm:w-auto sm:min-w-[560px] sm:grid-cols-[minmax(180px,1fr)_150px_170px]">
+                  <label className="relative block">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                    <input
+                      value={search}
+                      onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+                      placeholder="Nome, proprietário, telefone..."
+                      aria-label="Buscar barbearia ou proprietário"
+                      className="h-10 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                  </label>
+                  <label className="sr-only" htmlFor="shop-status-filter">Filtrar por status</label>
+                  <select
+                    id="shop-status-filter"
+                    value={statusFilter}
+                    onChange={(event) => { setStatusFilter(event.target.value as typeof statusFilter); setPage(1); }}
+                    className="h-10 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <option value="all">Todos os status</option>
+                    <option value="active">Ativas</option>
+                    <option value="inactive">Desativadas</option>
+                  </select>
+                  <label className="sr-only" htmlFor="shop-sort-order">Ordenar barbearias</label>
+                  <select
+                    id="shop-sort-order"
+                    value={sortOrder}
+                    onChange={(event) => { setSortOrder(event.target.value as typeof sortOrder); setPage(1); }}
+                    className="h-10 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <option value="newest">Mais recentes</option>
+                    <option value="oldest">Mais antigas</option>
+                    <option value="name_asc">Nome (A–Z)</option>
+                  </select>
+                </div>
               </div>
 
               {data.shops.length === 0 ? (
@@ -269,7 +288,7 @@ function PlatformAdminDashboard() {
                 </div>
               ) : filteredShops.length === 0 ? (
                 <p className="p-8 text-center text-sm text-muted-foreground">
-                  Nenhuma barbearia encontrada para essa busca.
+                  Nenhuma barbearia encontrada com esses filtros.
                 </p>
               ) : (
                 <>
@@ -279,6 +298,7 @@ function PlatformAdminDashboard() {
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <h3 className="font-medium">{shop.name}</h3>
+                            <p className="mt-1 text-xs text-muted-foreground">Proprietário: {shop.owner_name}</p>
                             <p className="mt-1 text-xs text-muted-foreground">
                               Cadastro em {dateFormatter.format(new Date(shop.created_at))}
                             </p>
@@ -312,7 +332,7 @@ function PlatformAdminDashboard() {
                       <tbody className="divide-y divide-border/70">
                         {filteredShops.map((shop) => (
                           <tr key={shop.id} className="transition-colors hover:bg-muted/30">
-                            <td className="px-5 py-4 font-medium">{shop.name}</td>
+                            <td className="px-5 py-4"><p className="font-medium">{shop.name}</p><p className="mt-1 text-xs text-muted-foreground">Proprietário: {shop.owner_name}</p></td>
                             <td className="px-5 py-4 text-muted-foreground">{shop.address || "—"}</td>
                             <td className="px-5 py-4 text-muted-foreground">{shop.phone || "—"}</td>
                             <td className="px-5 py-4 text-muted-foreground">
@@ -335,16 +355,43 @@ function PlatformAdminDashboard() {
                   </div>
                 </>
               )}
-              <footer className="flex flex-col gap-2 border-t border-border/70 px-5 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-                <span>{filteredShops.length} de {data.shops.length} barbearias exibidas</span>
-                <button
-                  type="button"
-                  onClick={() => void refetch()}
-                  disabled={isFetching}
-                  className="self-start font-medium text-primary hover:underline disabled:opacity-50 sm:self-auto"
-                >
-                  {isFetching ? "Atualizando..." : "Atualizar dados"}
-                </button>
+              <footer className="flex flex-col gap-3 border-t border-border/70 px-5 py-4 text-xs text-muted-foreground">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <span>
+                    {data.pagination.total === 0
+                      ? "Nenhuma barbearia encontrada"
+                      : `Exibindo ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, data.pagination.total)} de ${data.pagination.total} barbearias`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void refetch()}
+                    disabled={isFetching}
+                    className="self-start font-medium text-primary hover:underline disabled:opacity-50 sm:self-auto"
+                  >
+                    {isFetching ? "Atualizando..." : "Atualizar dados"}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span>Página {data.pagination.page} de {data.pagination.totalPages}</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPage((current) => Math.max(1, current - 1))}
+                      disabled={page <= 1 || isFetching}
+                      className="h-9 rounded-lg border border-input px-3 font-medium text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Anterior
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPage((current) => Math.min(data.pagination.totalPages, current + 1))}
+                      disabled={page >= data.pagination.totalPages || isFetching}
+                      className="h-9 rounded-lg border border-input px-3 font-medium text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Próxima
+                    </button>
+                  </div>
+                </div>
               </footer>
             </section>
           </>

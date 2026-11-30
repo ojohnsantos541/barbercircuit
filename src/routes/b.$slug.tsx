@@ -72,6 +72,24 @@ function PublicBarbershop() {
   const [submitting, setSubmitting] = useState(false);
   const [shopInactive, setShopInactive] = useState(false);
 
+  const { data, isPending, error } = useQuery({
+    queryKey: ["public-barbershop", slug],
+    queryFn: async () => {
+      const { data: shopRows, error: shopError } = await supabase.rpc("get_public_barbershop_by_slug", { _slug: slug });
+      if (shopError) throw shopError;
+      const shop = shopRows?.[0] ?? null;
+      if (!shop) return null;
+
+      const [cover, services, barbers] = await Promise.all([
+        supabase.from("barbershops").select("cover_image_url").eq("slug", slug).maybeSingle(),
+        supabase.from("services").select("id,name,description,price,duration_minutes").eq("barbershop_id", shop.id).eq("active", true).order("name"),
+        supabase.from("barbers").select("id,name,specialty").eq("barbershop_id", shop.id).eq("active", true).order("name"),
+      ]);
+      if (cover.error || services.error || barbers.error) throw new Error("Não foi possível carregar os dados públicos desta barbearia.");
+      return { shop, coverImageUrl: cover.data?.cover_image_url ?? null, services: services.data ?? [], barbers: barbers.data ?? [] };
+    },
+  });
+
   useEffect(() => {
     let active = true;
     const shopId = data?.shop.id ?? null;
@@ -128,24 +146,6 @@ function PublicBarbershop() {
       subscription.unsubscribe();
     };
   }, [data?.shop.id]);
-
-  const { data, isPending, error } = useQuery({
-    queryKey: ["public-barbershop", slug],
-    queryFn: async () => {
-      const { data: shopRows, error: shopError } = await supabase.rpc("get_public_barbershop_by_slug", { _slug: slug });
-      if (shopError) throw shopError;
-      const shop = shopRows?.[0] ?? null;
-      if (!shop) return null;
-
-      const [cover, services, barbers] = await Promise.all([
-        supabase.from("barbershops").select("cover_image_url").eq("slug", slug).maybeSingle(),
-        supabase.from("services").select("id,name,description,price,duration_minutes").eq("barbershop_id", shop.id).eq("active", true).order("name"),
-        supabase.from("barbers").select("id,name,specialty").eq("barbershop_id", shop.id).eq("active", true).order("name"),
-      ]);
-      if (cover.error || services.error || barbers.error) throw new Error("Não foi possível carregar os dados públicos desta barbearia.");
-      return { shop, coverImageUrl: cover.data?.cover_image_url ?? null, services: services.data ?? [], barbers: barbers.data ?? [] };
-    },
-  });
 
   useEffect(() => {
     const shopId = data?.shop.id;

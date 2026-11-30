@@ -154,7 +154,7 @@ function MyCustomerAccount() {
   }
 
   async function saveProfile() {
-    const digits = profileWhatsApp.replace(/\\D/g, "");
+    const digits = profileWhatsApp.replace(/\D/g, "");
     const normalizedWhatsApp = digits.length === 10 || digits.length === 11
       ? `+55${digits}`
       : (digits.length === 12 || digits.length === 13) && digits.startsWith("55")

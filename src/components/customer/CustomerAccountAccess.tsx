@@ -107,46 +107,6 @@ export function CustomerAccountAccess({
     }
   }
 
-  async function requestAccessLink() {
-    setError("");
-    setAccessLinkSent(false);
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setError("Informe um e-mail válido.");
-      return;
-    }
-    if (customerName.trim().length < 2) {
-      setError("Informe seu nome completo.");
-      return;
-    }
-    const normalizedPhone = normalizeWhatsApp(customerPhone);
-    if (!normalizedPhone) {
-      setError("Informe um WhatsApp válido com DDD. Ex.: (11) 99999-9999.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const { error: accessError } = await supabase.auth.signInWithOtp({
-        email: normalizedEmail,
-        options: {
-          shouldCreateUser: true,
-          emailRedirectTo: emailRedirectTo ?? window.location.href,
-          data: {
-            full_name: customerName.trim(),
-            whatsapp: normalizedPhone,
-          },
-        },
-      });
-      if (accessError) throw accessError;
-      setAccessLinkSent(true);
-    } catch {
-      setError("Não foi possível enviar o link de acesso. Confira o e-mail e tente novamente em alguns minutos.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   async function submit() {
     setError("");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {

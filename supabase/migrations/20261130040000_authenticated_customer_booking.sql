@@ -67,7 +67,7 @@ BEGIN
      OR _date > (now() AT TIME ZONE 'America/Sao_Paulo')::date + 60
      OR _time IS NULL
      OR _time !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
-     OR substring(_time from 4 for 2)::integer % 5 <> 0 THEN
+     OR substring(_time from 4 for 2) NOT IN ('00','05','10','15','20','25','30','35','40','45','50','55') THEN
     RAISE EXCEPTION 'Data ou horário inválido. Os horários começam em intervalos de 5 minutos.' USING ERRCODE = '22023';
   END IF;
 

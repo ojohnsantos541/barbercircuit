@@ -8,6 +8,9 @@ import { Logo } from "@/components/barber/ui";
 import { isRecoveryHash, RECOVERY_EVENT, RECOVERY_STORAGE_KEY, validateNewPassword } from "@/lib/password-recovery";
 
 export const Route = createFileRoute("/reset-password")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    redirect: typeof search["redirect"] === "string" && search["redirect"].startsWith("/") && !search["redirect"].startsWith("//") ? search["redirect"] : "/painel",
+  }),
   head: () => ({ meta: [
     { title: "Redefinir senha — BarberCircuit" },
     { name: "description", content: "Crie uma nova senha para acessar sua conta BarberCircuit com segurança." },
@@ -20,6 +23,8 @@ export const Route = createFileRoute("/reset-password")({
 });
 
 export function ResetPasswordPage() {
+  const { redirect } = Route.useSearch();
+  const isCustomerRecovery = redirect === "/minha-conta";
   const [state, setState] = useState<"checking" | "ready" | "invalid" | "success">("checking");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -76,9 +81,9 @@ export function ResetPasswordPage() {
       <div className="panel w-full max-w-md p-8">
         <div className="mb-6 flex justify-center"><Logo /></div>
         {state === "checking" ? <p role="status" className="text-center text-muted-foreground">Verificando seu link...</p> : state === "invalid" ? (
-          <div className="text-center"><h1 className="text-2xl font-semibold">Link inválido ou expirado</h1><p className="mt-2 text-sm text-muted-foreground">Solicite um novo link de recuperação na tela de login.</p><Button asChild variant="gold" className="mt-6"><Link to="/auth" search={{ redirect: "/painel" }}>Voltar para entrar</Link></Button></div>
+          <div className="text-center"><h1 className="text-2xl font-semibold">Link inválido ou expirado</h1><p className="mt-2 text-sm text-muted-foreground">Solicite um novo link de recuperação na tela de login.</p>{isCustomerRecovery ? <Button asChild variant="gold" className="mt-6"><Link to="/cliente/entrar" search={{ redirect: "/minha-conta" }}>Voltar para entrar</Link></Button> : <Button asChild variant="gold" className="mt-6"><Link to="/auth" search={{ redirect: "/painel" }}>Voltar para entrar</Link></Button>}</div>
         ) : state === "success" ? (
-          <div className="text-center"><h1 className="text-2xl font-semibold">Senha atualizada</h1><p role="status" className="mt-2 text-sm text-muted-foreground">Sua nova senha foi salva com sucesso.</p><Button asChild variant="gold" className="mt-6"><Link to="/painel">Ir para o painel</Link></Button></div>
+          <div className="text-center"><h1 className="text-2xl font-semibold">Senha atualizada</h1><p role="status" className="mt-2 text-sm text-muted-foreground">Sua nova senha foi salva com sucesso.</p>{isCustomerRecovery ? <Button asChild variant="gold" className="mt-6"><Link to="/cliente/entrar" search={{ redirect: "/minha-conta" }}>Entrar na minha conta</Link></Button> : <Button asChild variant="gold" className="mt-6"><Link to="/painel">Ir para o painel</Link></Button>}</div>
         ) : (
           <><h1 className="text-center text-3xl font-semibold">Criar nova senha</h1><p className="mt-1 text-center text-sm text-muted-foreground">Escolha uma senha com pelo menos 6 caracteres.</p>
             <form onSubmit={submit} className="mt-6 space-y-4">

@@ -174,15 +174,16 @@ function MyCustomerAccount() {
           <p className="mt-1 text-sm text-muted-foreground">Profissional: {appointment.barber_name ?? "A definir"}</p>
           <p className="mt-2 flex items-center gap-2 text-sm"><Clock3 className="h-4 w-4 text-primary" />{formatDate(appointment.starts_at)} às {formatTime(appointment.starts_at)}</p>
         </div>
-        <div className="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end">
+        <div className="flex w-full min-w-0 flex-col items-stretch gap-3 sm:w-auto sm:shrink-0 sm:items-end">
           <span className={appointment.status === "confirmado" ? "rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary" : "rounded-full bg-muted px-3 py-1 text-xs font-medium"}>{statusLabel(appointment.status)}</span>
           <span className="font-semibold">R$ {Number(appointment.price).toFixed(2).replace(".", ",")}</span>
-          <Link to="/b/$slug" params={{ slug: appointment.barbershop_slug }} className="text-sm text-primary underline-offset-4 hover:underline">Agendar novamente</Link>
+          <Link to="/b/$slug" params={{ slug: appointment.barbershop_slug }} className="break-words text-left text-sm text-primary underline-offset-4 hover:underline sm:text-right">Agendar novamente</Link>
           {canCancelAppointment(appointment) ? (
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto"
               onClick={() => {
                 setRescheduleDate(today);
                 setRescheduleTime("");
@@ -201,6 +202,7 @@ function MyCustomerAccount() {
               type="button"
               variant="destructive"
               size="sm"
+              className="w-full sm:w-auto"
               onClick={() => setAppointmentToCancel({
                 appointment_id: appointment.appointment_id,
                 starts_at: appointment.starts_at,
@@ -286,7 +288,7 @@ function MyCustomerAccount() {
             if (!open && !cancelAppointment.isPending) setAppointmentToCancel(null);
           }}
         >
-          <AlertDialogContent>
+          <AlertDialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto">
             <AlertDialogHeader>
               <AlertDialogTitle>Cancelar agendamento?</AlertDialogTitle>
               <AlertDialogDescription>
@@ -296,15 +298,15 @@ function MyCustomerAccount() {
                 Essa ação libera o horário para outro cliente e não pode ser desfeita.
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={cancelAppointment.isPending}>Voltar</AlertDialogCancel>
+            <AlertDialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+              <AlertDialogCancel className="w-full sm:w-auto" disabled={cancelAppointment.isPending}>Voltar</AlertDialogCancel>
               <AlertDialogAction
                 disabled={cancelAppointment.isPending || !appointmentToCancel}
                 onClick={(event) => {
                   event.preventDefault();
                   if (appointmentToCancel) cancelAppointment.mutate(appointmentToCancel.appointment_id);
                 }}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                className="w-full bg-destructive text-destructive-foreground hover:bg-destructive/90 sm:w-auto"
               >
                 {cancelAppointment.isPending ? "Cancelando..." : "Confirmar cancelamento"}
               </AlertDialogAction>
@@ -369,8 +371,9 @@ function MyCustomerAccount() {
               {rescheduleTime && <p className="text-sm text-muted-foreground">Novo horário selecionado: <strong>{rescheduleDate.split("-").reverse().join("/")} às {rescheduleTime}</strong></p>}
             </div>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={rescheduleAppointment.isPending}>Voltar</AlertDialogCancel>
+              <AlertDialogCancel className="w-full sm:w-auto" disabled={rescheduleAppointment.isPending}>Voltar</AlertDialogCancel>
               <AlertDialogAction
+                className="w-full sm:w-auto"
                 disabled={rescheduleAppointment.isPending || !rescheduleTime || rescheduleSlots.isFetching}
                 onClick={(event) => {
                   event.preventDefault();

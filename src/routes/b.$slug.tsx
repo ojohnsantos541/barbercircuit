@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CheckCircle2, Clock3, MapPin, Phone, Scissors, Users } from "lucide-react";
+import { CalendarCheck2, CalendarDays, CheckCircle2, Clock3, MapPin, Phone, Scissors, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -130,6 +130,23 @@ function PublicBarbershop() {
     };
   }, [data?.shop.id]);
 
+  const customerAppointments = useQuery({
+    queryKey: ["public-customer-upcoming-appointments", customerUser?.id],
+    enabled: Boolean(customerUser),
+    queryFn: async () => {
+      const { data: appointments, error: appointmentsError } = await supabase.rpc("get_my_customer_appointments");
+      if (appointmentsError) throw appointmentsError;
+      const now = Date.now();
+      return (appointments ?? [])
+        .filter((appointment) =>
+          !["concluido", "cancelado", "nao_compareceu"].includes(appointment.status)
+          && new Date(appointment.starts_at).getTime() >= now
+        )
+        .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
+    },
+    staleTime: 30_000,
+  });
+
   const slotsQuery = useQuery({
     queryKey: ["public-booking-slots", slug, barberId, serviceId, date],
     enabled: Boolean(barberId && serviceId && date),
@@ -211,6 +228,45 @@ function PublicBarbershop() {
       </header>
 
       <main className="mx-auto max-w-4xl space-y-10 px-5 py-8">
+        {customerUser && (
+          <section aria-labelledby="customer-account-title" className="overflow-hidden rounded-2xl border border-primary/25 bg-card shadow-sm">
+            <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+              <div className="flex min-w-0 items-start gap-3">
+                <div className="rounded-xl bg-primary/10 p-3 text-primary">
+                  <CalendarCheck2 className="h-6 w-6" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Área do cliente</p>
+                  <h2 id="customer-account-title" className="mt-1 text-xl font-semibold">
+                    Olá{typeof customerUser.user_metadata?.["full_name"] === "string" && customerUser.user_metadata["full_name"].trim() ? `, ${customerUser.user_metadata["full_name"].trim().split(/\\s+/)[0]}` : ""}! Que bom ter você aqui.
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Acompanhe seus horários e gerencie seus agendamentos em um só lugar.</p>
+                </div>
+              </div>
+              <Button asChild className="w-full shrink-0 sm:w-auto">
+                <Link to="/minha-conta">Acessar minha conta</Link>
+              </Button>
+            </div>
+            <div className="border-t bg-muted/30 px-5 py-4 sm:px-6">
+              {customerAppointments.isPending ? (
+                <p className="text-sm text-muted-foreground">Consultando seu próximo agendamento...</p>
+              ) : customerAppointments.error ? (
+                <p className="text-sm text-muted-foreground">Consulte seus agendamentos e histórico na sua área de cliente.</p>
+              ) : customerAppointments.data?.[0] ? (
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-muted-foreground">Seu próximo agendamento</p>
+                    <p className="mt-1 text-sm font-semibold">{customerAppointments.data[0].service_name ?? "Atendimento"} · {customerAppointments.data[0].barbershop_name}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{formatBookingDate(customerAppointments.data[0].starts_at)} · {customerAppointments.data[0].barber_name ?? "Profissional a definir"}</p>
+                  </div>
+                  <Link to="/minha-conta" className="mt-2 text-sm font-medium text-primary underline-offset-4 hover:underline sm:mt-0">Ver detalhes</Link>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">Você ainda não tem agendamentos futuros. Quando fizer uma reserva, ela aparecerá aqui.</p>
+              )}
+            </div>
+          </section>
+        )}
         <section className="panel p-5 md:p-6">
           <div className="mb-4 flex items-center gap-2">
             <Clock3 className="h-5 w-5 text-primary" />

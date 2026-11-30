@@ -1,6 +1,27 @@
 -- Authenticated customer booking. A verified Supabase Auth identity is required;
 -- phone numbers are contact details and are never used to claim an old customer row.
 
+ALTER TABLE public.customers
+  ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE;
+
+-- A customer has one shop-specific contact record per global BarberCircuit account.
+CREATE UNIQUE INDEX IF NOT EXISTS customers_shop_user_unique
+  ON public.customers (barbershop_id, user_id)
+  WHERE user_id IS NOT NULL;
+
+-- Keep the existing uniqueness rule among unlinked legacy/test records only.
+-- Account-linked customers must not collide with an old record just because
+-- they happen to use the same phone number.
+DROP INDEX IF EXISTS public.customers_shop_phone_digits_unique;
+CREATE UNIQUE INDEX customers_shop_phone_digits_unique
+  ON public.customers (
+    barbershop_id,
+    (regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g'))
+  )
+  WHERE user_id IS NULL
+    AND phone IS NOT NULL
+    AND regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') <> '';
+
 CREATE OR REPLACE FUNCTION public.create_customer_booking(
   _slug text,
   _barber_id uuid,
@@ -31,6 +52,7 @@ DECLARE
   v_barber_name text;
   v_phone_digits text;
   v_email text;
+  v_email_confirmed_at timestamptz;
   v_customer_id uuid;
   v_start timestamptz;
   v_end timestamptz;
@@ -47,7 +69,14 @@ BEGIN
     RAISE EXCEPTION 'Informe seu nome (2 a 100 caracteres).' USING ERRCODE = '22023';
   END IF;
 
-  SELECT u.email INTO v_email FROM auth.users AS u WHERE u.id = v_user_id;
+  SELECT u.email, u.email_confirmed_at
+  INTO v_email, v_email_confirmed_at
+  FROM auth.users AS u
+  WHERE u.id = v_user_id;
+
+  IF v_email IS NULL OR v_email_confirmed_at IS NULL THEN
+    RAISE EXCEPTION 'Confirme seu e-mail antes de realizar o agendamento.' USING ERRCODE = '42501';
+  END IF;
 
   v_phone_digits := regexp_replace(coalesce(_customer_phone, ''), '[^0-9]', '', 'g');
   IF length(v_phone_digits) < 10 OR length(v_phone_digits) > 13 THEN
@@ -125,6 +154,10 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'É obrigatório manter 5 minutos livres entre atendimentos. Escolha outro horário.' USING ERRCODE = '23P01';
   END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_shop_id::text || ':' || v_user_id::text, 1)
+  );
 
   SELECT c.id INTO v_customer_id
   FROM public.customers AS c

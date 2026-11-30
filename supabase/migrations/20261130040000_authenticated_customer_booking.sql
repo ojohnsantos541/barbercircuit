@@ -2,7 +2,7 @@
 -- phone numbers are contact details and are never used to claim an old customer row.
 
 ALTER TABLE public.customers
-  ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE;
+  ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES auth.users(id) ON DELETE RESTRICT;
 
 -- A customer has one shop-specific contact record per global BarberCircuit account.
 CREATE UNIQUE INDEX IF NOT EXISTS customers_shop_user_unique

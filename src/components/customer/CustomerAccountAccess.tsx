@@ -14,7 +14,6 @@ type Props = {
   setCustomerName: (name: string) => void;
   customerPhone: string;
   setCustomerPhone: (phone: string) => void;
-  emailRedirectTo?: string;
 };
 
 function normalizeWhatsApp(value: string) {
@@ -38,7 +37,6 @@ export function CustomerAccountAccess({
   setCustomerName,
   customerPhone,
   setCustomerPhone,
-  emailRedirectTo,
 }: Props) {
   const [mode, setMode] = useState<"entrar" | "criar">("criar");
   const [email, setEmail] = useState("");
@@ -48,7 +46,6 @@ export function CustomerAccountAccess({
   const [editingWhatsApp, setEditingWhatsApp] = useState(false);
   const [pendingPhoneUser, setPendingPhoneUser] = useState<User | null>(null);
   const [confirmationSent, setConfirmationSent] = useState(false);
-  const [accessLinkSent, setAccessLinkSent] = useState(false);
   const [recoverySent, setRecoverySent] = useState(false);
   const [error, setError] = useState("");
 
@@ -105,46 +102,6 @@ export function CustomerAccountAccess({
       setRecoverySent(true);
     } catch {
       setError("Não foi possível enviar o link de recuperação. Confira o e-mail e tente novamente.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function requestAccessLink() {
-    setError("");
-    setAccessLinkSent(false);
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setError("Informe um e-mail válido.");
-      return;
-    }
-    if (customerName.trim().length < 2) {
-      setError("Informe seu nome completo.");
-      return;
-    }
-    const normalizedPhone = normalizeWhatsApp(customerPhone);
-    if (!normalizedPhone) {
-      setError("Informe um WhatsApp válido com DDD. Ex.: (11) 99999-9999.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const { error: accessError } = await supabase.auth.signInWithOtp({
-        email: normalizedEmail,
-        options: {
-          shouldCreateUser: true,
-          emailRedirectTo: emailRedirectTo ?? window.location.href,
-          data: {
-            full_name: customerName.trim(),
-            whatsapp: normalizedPhone,
-          },
-        },
-      });
-      if (accessError) throw accessError;
-      setAccessLinkSent(true);
-    } catch {
-      setError("Não foi possível enviar o link de acesso. Confira o e-mail e tente novamente em alguns minutos.");
     } finally {
       setLoading(false);
     }
@@ -338,9 +295,7 @@ export function CustomerAccountAccess({
           </div>
         )}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {accessLinkSent && <p role="status" className="rounded-md bg-primary/5 p-3 text-sm text-muted-foreground">Enviamos um link de acesso para {email}. Abra o e-mail e clique no link para entrar. Se o cadastro já existir na barbearia, seus dados e histórico serão aproveitados.</p>}
         <Button type="button" className="w-full" onClick={submit} disabled={loading}>{loading ? "Aguarde..." : mode === "criar" ? "Criar conta e continuar" : "Entrar e continuar"}</Button>
-        {mode === "criar" && <Button type="button" variant="outline" className="w-full" onClick={() => void requestAccessLink()} disabled={loading}>{loading ? "Enviando link..." : "Receber link de acesso por e-mail (sem senha)"}</Button>}
       </div>
     </section>
   );

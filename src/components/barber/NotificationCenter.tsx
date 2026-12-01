@@ -131,9 +131,17 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
           }
         },
       )
-      .subscribe((status) => {
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          console.warn("Canal de notificações indisponível:", status);
+      .subscribe((status, error) => {
+        if (status === "SUBSCRIBED") {
+          console.info("Canal de notificações conectado.");
+          // Reconcile after the subscription is active so inserts created while
+          // the initial query/channel connection was starting are not missed.
+          void loadNotifications();
+          return;
+        }
+
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          console.warn("Canal de notificações indisponível:", status, error ?? "");
         }
       });
 

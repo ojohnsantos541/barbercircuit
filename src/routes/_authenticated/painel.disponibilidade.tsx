@@ -255,8 +255,8 @@ function Availability() {
           {periods.map((period, index) => <div key={index} className="rounded-lg border p-3">
             <div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold text-muted-foreground">TURNO {index + 1}</span><button type="button" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-destructive hover:bg-destructive/10" onClick={() => setPeriods(current => current.filter((_, i) => i !== index))}><Trash2 className="h-4 w-4"/>Remover</button></div>
             <div className="grid grid-cols-2 gap-3">
-              <label className="space-y-1 text-xs text-muted-foreground">Início<input className={field} type="time" step="300" value={period.start_time} onChange={event => updatePeriod(index, "start_time", event.target.value)}/></label>
-              <label className="space-y-1 text-xs text-muted-foreground">Fim<input className={field} type="time" step="300" value={period.end_time} onChange={event => updatePeriod(index, "end_time", event.target.value)}/></label>
+              <label className="space-y-1 text-xs text-muted-foreground">Início<input className={field} type="time" step="60" value={period.start_time} onChange={event => updatePeriod(index, "start_time", event.target.value)}/></label>
+              <label className="space-y-1 text-xs text-muted-foreground">Fim<input className={field} type="time" step="60" value={period.end_time} onChange={event => updatePeriod(index, "end_time", event.target.value)}/></label>
             </div>
           </div>)}
           <Button type="button" variant="outline" className="w-full" onClick={addPeriod} disabled={periods.length >= 12}><Plus className="mr-2 h-4 w-4"/>Adicionar turno</Button>

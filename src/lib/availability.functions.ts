@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { spInstant } from "./sp-time";
 import { fetchAllRows } from "./paginated-query";
+import { normalizeWorkingPeriods } from "./working-shifts";
 
 const blockSchema = z.object({
   barber_id: z.string().uuid(),
@@ -16,8 +17,8 @@ const blockSchema = z.object({
 const idSchema = z.object({ id: z.string().uuid() });
 const intervalSchema = z.object({
   id: z.string().uuid().optional(),
-  start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5][05]$/),
-  end_time: z.string().regex(/^([01]\d|2[0-3]):[0-5][05]$/),
+  start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  end_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
 });
 const weeklySchema = z.object({
   barber_id: z.string().uuid(),
@@ -108,8 +109,8 @@ export const saveBarberWeeklyHours = createServerFn({ method: "POST" })
       const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
       const override: any = overrideByDate.get(date);
       const allowed = override
-        ? (override.is_available ? override.intervals ?? [] : [])
-        : data.days.find((day) => day.day_of_week === weekday)?.intervals ?? [];
+        ? (override.is_available ? normalizeWorkingPeriods(override.intervals ?? []) : [])
+        : normalizeWorkingPeriods(data.days.find((day) => day.day_of_week === weekday)?.intervals ?? []);
       if (!allowed.some((period: any) => period.start_time <= startTime && period.end_time >= endTime)) {
         throw new Error("Não é possível reduzir este expediente: há agendamentos futuros que precisam continuar dentro do horário de trabalho. Preserve os horários desses atendimentos.");
       }
@@ -232,6 +233,10 @@ export const saveBarberDailyAvailability = createServerFn({ method: "POST" })
     if (barberError || !barber) throw new Error("Profissional não encontrado nesta barbearia.");
 
     const periods = [...data.intervals].sort((a, b) => a.start_time.localeCompare(b.start_time));
+    const effectivePeriods = normalizeWorkingPeriods(periods);
+    if (data.is_available && effectivePeriods.some((period) => period.start_time >= period.end_time)) {
+      throw new Error("Este turno é curto demais para formar um intervalo de 5 minutos após o ajuste automático.");
+    }
     if (data.is_available && periods.length === 0) throw new Error("Adicione pelo menos um turno para liberar este dia.");
     for (let index = 0; index < periods.length; index += 1) {
       const period = periods[index]!;
@@ -251,7 +256,7 @@ export const saveBarberDailyAvailability = createServerFn({ method: "POST" })
       const end = new Date(appointment.ends_at);
       const time = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(start);
       const endTime = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(end.getTime() + 5 * 60_000));
-      if (!data.is_available || !periods.some((period) => period.start_time <= time && period.end_time >= endTime)) {
+      if (!data.is_available || !effectivePeriods.some((period) => period.start_time <= time && period.end_time >= endTime)) {
         throw new Error("Este dia possui agendamentos futuros. Preserve o horário de cada atendimento e os 5 minutos de intervalo antes de alterar a disponibilidade.");
       }
     }

@@ -7,7 +7,7 @@ import { getPublicBarberAgenda } from "@/lib/catalog.functions";
 import { brl } from "@/lib/format";
 
 export const Route = createFileRoute("/agenda/$token")({
-  head: () => ({ meta: [{ title: "Agenda do profissional — BarberCircuit" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Agenda do profissional — BarberCircuit" }, { name: "description", content: "Consulte os horários e atendimentos do profissional BarberCircuit." }, { property: "og:title", content: "Agenda do profissional — BarberCircuit" }, { property: "og:description", content: "Consulte os horários e atendimentos do profissional BarberCircuit." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: Agenda,
 });
 

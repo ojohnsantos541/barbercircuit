@@ -4,6 +4,7 @@ import { apptIdSchema, editAppointmentSchema, newAppointmentSchema, rangeSchema,
 import { overlaps, spInstant } from "./sp-time";
 import { fitsShiftWithBuffer, hasRequiredAppointmentGap } from "./working-shifts";
 import { fetchAllRows } from "./paginated-query";
+import { appointmentWriteError } from "./appointment-errors";
 
 type Ctx = { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string };
 async function shopOf({ supabase, userId }: Ctx) {
@@ -77,7 +78,7 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
   }
 
   const r = await context.supabase.from("appointments").insert({ barbershop_id: shopId, customer_id: data.customer_id, service_id: data.service_id, barber_id: data.barber_id, starts_at: starts, ends_at: ends, price: svc.price, notes: data.notes || null }).select("id").single();
-  if (r.error) throw new Error("Não foi possível salvar o agendamento.");
+  if (r.error) throw appointmentWriteError(r.error, "Não foi possível salvar o agendamento.");
   return r.data;
 });
 
@@ -139,18 +140,14 @@ export const updateAppointment = createServerFn({ method: "POST" }).middleware([
     customer_id: data.customer_id, service_id: data.service_id, barber_id: data.barber_id,
     starts_at: starts, ends_at: ends, price: svc.price, notes: data.notes || null,
   }).eq("id", data.id).eq("barbershop_id", shopId).select("id").single();
-  if (error) {
-    if (error.code === "23P01" || error.code === "23514") throw new Error("Este horário não está mais disponível. Escolha outro.");
-    throw new Error("Não foi possível atualizar o agendamento.");
-  }
+  if (error) throw appointmentWriteError(error, "Não foi possível atualizar o agendamento.");
   return updated;
 });
 
 export const setAppointmentStatus = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => statusSchema.parse(i)).handler(async ({ data, context }) => {
   const shopId = await shopOf(context);
   const r = await context.supabase.from("appointments").update({ status: data.status }).eq("id", data.id).eq("barbershop_id", shopId).select("id").single();
-  if (r.error?.code === "23514") throw new Error(r.error.message || "Status inválido para este horário.");
-  if (r.error) throw new Error("Não foi possível alterar o status.");
+  if (r.error) throw appointmentWriteError(r.error, "Não foi possível alterar o status.");
   return r.data;
 });
 

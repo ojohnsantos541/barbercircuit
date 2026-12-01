@@ -27,7 +27,7 @@ export const Route = createFileRoute("/minha-conta")({
     }
     return { user: data.user };
   },
-  head: () => ({ meta: [{ title: "Minha Conta — BarberCircuit" }, { name: "description", content: "Consulte seus agendamentos em todas as barbearias." }] }),
+  head: () => ({ meta: [{ title: "Minha Conta — BarberCircuit" }, { name: "description", content: "Consulte seus agendamentos em todas as barbearias." }, { property: "og:title", content: "Minha Conta — BarberCircuit" }, { property: "og:description", content: "Consulte seus agendamentos em todas as barbearias." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: MyCustomerAccount,
 });
 

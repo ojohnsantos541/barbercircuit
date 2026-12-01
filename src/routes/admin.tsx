@@ -23,6 +23,7 @@ import {
 } from "@/lib/admin-dashboard.functions";
 
 export const Route = createFileRoute("/admin")({
+  head: () => ({ meta: [{ title: "Administração da plataforma — BarberCircuit" }, { name: "description", content: "Gestão das barbearias cadastradas na plataforma BarberCircuit." }, { property: "og:title", content: "Administração da plataforma — BarberCircuit" }, { property: "og:description", content: "Gestão das barbearias cadastradas na plataforma BarberCircuit." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
   ssr: false,
   beforeLoad: async () => {
     await verifyPlatformAdminAccess();

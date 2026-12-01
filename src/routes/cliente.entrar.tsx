@@ -16,7 +16,7 @@ export const Route = createFileRoute("/cliente/entrar")({
     const { data } = await supabase.auth.getUser();
     if (data.user) throw redirect({ to: search.redirect, replace: true });
   },
-  head: () => ({ meta: [{ title: "Conta do cliente — BarberCircuit" }, { name: "description", content: "Entre ou crie sua conta global BarberCircuit." }] }),
+  head: () => ({ meta: [{ title: "Conta do cliente — BarberCircuit" }, { name: "description", content: "Entre ou crie sua conta global BarberCircuit." }, { property: "og:title", content: "Conta do cliente — BarberCircuit" }, { property: "og:description", content: "Entre ou crie sua conta global BarberCircuit." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: CustomerSignIn,
 });
 

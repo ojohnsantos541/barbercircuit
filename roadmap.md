@@ -53,6 +53,7 @@
 - [ ] Configurar domínio, monitoramento, política de privacidade e termos de uso.
 
 ## Observações de integridade
+- [x] Reforçar concorrência com exclusão incluindo intervalo de 5 minutos, mensagens no painel e testes PostgreSQL isolados (8 testes PostgreSQL e 43 testes Vitest aprovados; restrição confirmada no Supabase).
 - Não usar dados fictícios como se fossem dados de clientes.
 - Dashboard e relatórios usam `appointments.price`, não o preço atual do catálogo.
 - O agendamento público já tem interface e RPC transacional no código e no Supabase. Para oferecer horários, o proprietário precisa configurar expediente em Disponibilidade; ainda é necessário publicar o commit no Lovable e testar no navegador.

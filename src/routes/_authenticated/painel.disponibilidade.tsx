@@ -15,7 +15,7 @@ import {
 } from "@/lib/availability.functions";
 
 export const Route = createFileRoute("/_authenticated/painel/disponibilidade")({
-  head: () => ({ meta: [{ title: "Disponibilidade — BarberCircuit" }, { name: "description", content: "Configure a disponibilidade de cada data no calendário mensal." }] }),
+  head: () => ({ meta: [{ title: "Disponibilidade — BarberCircuit" }, { name: "description", content: "Configure a disponibilidade de cada data no calendário mensal." }, { property: "og:title", content: "Disponibilidade — BarberCircuit" }, { property: "og:description", content: "Configure a disponibilidade de cada data no calendário mensal." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Availability,
 });
 

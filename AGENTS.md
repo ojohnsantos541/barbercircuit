@@ -37,6 +37,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Application architecture
+- Appointment writes rely on PostgreSQL exclusion constraints (including the preparation gap) for concurrency integrity; application prechecks only improve feedback, and all owner write paths share appointmentWriteError.
 - Keep tenant-scoped demonstration data behind getShopData; every entity carries shopId to ease future session-scoped access without implying real security.
 - Panel routes live under src/routes/_authenticated/ (Supabase email/password via /auth); public /b/$slug stays outside the gate; root redirects to /painel.
 - The signed-in owner's barbershop comes from myShopQuery (owner_user_id); panel shows onboarding until one exists. Services, Barbers and Customers read and write real rows through requireSupabaseAuth server functions; other panel lists still use demo data until migrated.

@@ -81,9 +81,13 @@ export const saveBarberWeeklyHours = createServerFn({ method: "POST" })
     if (new Set(dayNumbers).size !== 7) throw new Error("A configuração precisa conter os sete dias da semana.");
     for (const day of data.days) {
       const sorted = [...day.intervals].sort((a, b) => a.start_time.localeCompare(b.start_time));
+      const effective = normalizeWorkingPeriods(sorted);
       for (let index = 0; index < sorted.length; index += 1) {
         const interval = sorted[index]!;
         if (interval.start_time >= interval.end_time) throw new Error("O fim de cada expediente precisa ser posterior ao início.");
+        if (effective[index]!.start_time >= effective[index]!.end_time) {
+          throw new Error("Este expediente é curto demais para formar um intervalo de 5 minutos após o ajuste automático.");
+        }
         if (index > 0 && sorted[index - 1]!.end_time > interval.start_time) throw new Error("Existem expedientes sobrepostos no mesmo dia.");
       }
     }

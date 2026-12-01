@@ -10,6 +10,12 @@ export function validateWorkingPeriods(periods: WorkingPeriod[]) {
   const sorted = [...periods].sort((a, b) => a.start_time.localeCompare(b.start_time));
   for (let index = 0; index < sorted.length; index += 1) {
     const current = sorted[index]!;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(current.start_time) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(current.end_time)) {
+      return "Informe horários válidos para cada turno.";
+    }
+    if (minutes(current.start_time) % 5 !== 0 || minutes(current.end_time) % 5 !== 0) {
+      return "Os horários dos turnos devem respeitar intervalos de 5 minutos (ex.: 09:00, 09:05, 09:10).";
+    }
     if (current.start_time >= current.end_time) return "O encerramento precisa ser posterior ao início de cada turno.";
     if (index > 0 && sorted[index - 1]!.end_time > current.start_time) {
       return "Existem turnos sobrepostos. Ajuste os horários antes de salvar.";

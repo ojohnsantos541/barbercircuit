@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitsShiftWithBuffer, hasRequiredAppointmentGap, validateWorkingPeriods } from "@/lib/working-shifts";
+import { fitsShiftWithBuffer, hasRequiredAppointmentGap, normalizeWorkingPeriods, validateWorkingPeriods } from "@/lib/working-shifts";
 
 describe("escala de trabalho", () => {
   it("aceita turnos personalizados separados por pausa", () => {
@@ -44,5 +44,25 @@ describe("intervalo obrigatório entre atendimentos", () => {
     expect(hasRequiredAppointmentGap(at("12:25"), at("12:55"), next)).toBe(false);
     expect(hasRequiredAppointmentGap(at("12:26"), at("12:56"), next)).toBe(true);
     expect(hasRequiredAppointmentGap(at("12:25"), at("12:55"), [])).toBe(false);
+  });
+});
+
+describe("arredondamento interno da disponibilidade", () => {
+  it("arredonda início para cima e encerramento para baixo sem alterar o horário original", () => {
+    const original = [{ start_time: "15:34", end_time: "18:37" }];
+    expect(normalizeWorkingPeriods(original)).toEqual([{ start_time: "15:35", end_time: "18:35" }]);
+    expect(original).toEqual([{ start_time: "15:34", end_time: "18:37" }]);
+    expect(validateWorkingPeriods(original)).toBe("");
+  });
+
+  it("não libera um turno que desaparece após o arredondamento", () => {
+    expect(validateWorkingPeriods([{ start_time: "15:34", end_time: "15:38" }])).toContain("curto demais");
+  });
+
+  it("considera os limites ajustados ao verificar se o serviço cabe no turno", () => {
+    const periods = [{ start_time: "15:34", end_time: "18:37" }];
+    expect(fitsShiftWithBuffer("15:35", 30, periods)).toBe(true);
+    expect(fitsShiftWithBuffer("15:30", 30, periods)).toBe(false);
+    expect(fitsShiftWithBuffer("18:00", 35, periods)).toBe(false);
   });
 });

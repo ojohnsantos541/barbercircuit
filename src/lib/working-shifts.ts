@@ -6,14 +6,34 @@ function minutes(time: string) {
   return hour! * 60 + minute!;
 }
 
+function formatMinutes(value: number) {
+  const safe = Math.min(1440, Math.max(0, value));
+  return `${String(Math.floor(safe / 60)).padStart(2, "0")}:${String(safe % 60).padStart(2, "0")}`;
+}
+
+/** Ajusta os limites dos turnos para a grade de cinco minutos sem alterar o valor salvo. */
+export function normalizeWorkingPeriods(periods: WorkingPeriod[]): WorkingPeriod[] {
+  return periods.map((period) => ({
+    start_time: formatMinutes(Math.ceil(minutes(period.start_time) / 5) * 5),
+    end_time: formatMinutes(Math.floor(minutes(period.end_time) / 5) * 5),
+  }));
+}
+
 export function validateWorkingPeriods(periods: WorkingPeriod[]) {
   const sorted = [...periods].sort((a, b) => a.start_time.localeCompare(b.start_time));
   for (let index = 0; index < sorted.length; index += 1) {
     const current = sorted[index]!;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(current.start_time) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(current.end_time)) {
+      return "Informe horários válidos para cada turno.";
+    }
     if (current.start_time >= current.end_time) return "O encerramento precisa ser posterior ao início de cada turno.";
     if (index > 0 && sorted[index - 1]!.end_time > current.start_time) {
       return "Existem turnos sobrepostos. Ajuste os horários antes de salvar.";
     }
+  }
+  const effective = normalizeWorkingPeriods(sorted);
+  if (effective.some((period) => period.start_time >= period.end_time)) {
+    return "Este turno é curto demais para formar um intervalo de 5 minutos após o ajuste automático.";
   }
   return "";
 }
@@ -26,7 +46,7 @@ export function fitsShiftWithBuffer(
 ) {
   const start = minutes(startTime);
   const requiredEnd = start + serviceDurationMinutes + bufferMinutes;
-  return periods.some((period) => start >= minutes(period.start_time) && requiredEnd <= minutes(period.end_time));
+  return normalizeWorkingPeriods(periods).some((period) => start >= minutes(period.start_time) && requiredEnd <= minutes(period.end_time));
 }
 
 export function hasRequiredAppointmentGap(

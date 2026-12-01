@@ -712,8 +712,8 @@ export type Database = {
       claim_my_customer_profile: {
         Args: { _slug: string }
         Returns: {
-          customer_name: string | null
-          customer_phone: string | null
+          customer_name: string
+          customer_phone: string
           status: string
         }[]
       }

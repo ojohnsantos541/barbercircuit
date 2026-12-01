@@ -16,8 +16,8 @@ const blockSchema = z.object({
 const idSchema = z.object({ id: z.string().uuid() });
 const intervalSchema = z.object({
   id: z.string().uuid().optional(),
-  start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  end_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5][05]$/),
+  end_time: z.string().regex(/^([01]\d|2[0-3]):[0-5][05]$/),
 });
 const weeklySchema = z.object({
   barber_id: z.string().uuid(),

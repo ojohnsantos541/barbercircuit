@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
+  Activity,
+  AlertTriangle,
   Building2,
   CalendarCheck,
   CheckCircle2,
@@ -271,6 +273,70 @@ function PlatformAdminDashboard() {
                 detail="Total histórico da plataforma"
                 icon={CalendarCheck}
               />
+            </section>
+
+            <section className="grid gap-4 md:grid-cols-3">
+              <MetricCard
+                label="Retenção operacional (30 dias)"
+                value={data.engagement.retentionRate}
+                detail={`${data.engagement.activeShopsWithRecentActivity} de ${data.totals.activeShops} barbearias ativas tiveram agendamentos`}
+                icon={Activity}
+              />
+              <MetricCard
+                label="Novas barbearias (30 dias)"
+                value={data.engagement.newShopsLast30Days}
+                detail={`${data.engagement.newShopActivationRate}% de ativação entre os novos cadastros ativos`}
+                icon={Building2}
+              />
+              <MetricCard
+                label="Precisam de atenção"
+                value={data.engagement.shopsNeedingAttention}
+                detail="Barbearias ativas sem agendamentos nos últimos 30 dias"
+                icon={AlertTriangle}
+              />
+            </section>
+
+            <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
+              <div className="mb-4">
+                <h2 className="font-display text-lg font-semibold">
+                  Barbearias que precisam de atenção
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Estabelecimentos ativos sem agendamentos criados nos últimos 30 dias.
+                </p>
+              </div>
+              {data.engagement.attentionShops.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+                  Todas as barbearias ativas tiveram movimentação nos últimos 30 dias.
+                </p>
+              ) : (
+                <div className="divide-y divide-border">
+                  {data.engagement.attentionShops.map((shop) => (
+                    <div
+                      key={shop.id}
+                      className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div>
+                        <p className="font-medium">{shop.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Cadastro em {dateFormatter.format(new Date(shop.createdAt))}
+                        </p>
+                      </div>
+                      <span className="inline-flex w-fit items-center rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                        Sem atividade recente
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {data.engagement.shopsNeedingAttention > data.engagement.attentionShops.length ? (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Exibindo {data.engagement.attentionShops.length} de {data.engagement.shopsNeedingAttention} barbearias.
+                </p>
+              ) : null}
+              <p className="mt-3 text-xs text-muted-foreground">
+                A atividade é calculada pela criação de agendamentos. Ausência de movimentação não significa cancelamento da assinatura.
+              </p>
             </section>
 
             <section className="grid gap-4 lg:grid-cols-2">

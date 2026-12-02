@@ -23,7 +23,7 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
 import { AuthPage } from "@/routes/auth";
 import { ResetPasswordPage } from "@/routes/reset-password";
-import { isRecoveryHash, RECOVERY_STORAGE_KEY, validateNewPassword } from "@/lib/password-recovery";
+import { isPasswordSetupHash, RECOVERY_STORAGE_KEY, validateNewPassword } from "@/lib/password-recovery";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -126,10 +126,11 @@ describe("Password recovery", () => {
     expect(sessionStorage.getItem(RECOVERY_STORAGE_KEY)).toBe("recovery-user");
   });
 
-  it("recognizes only error-free recovery hashes", () => {
-    expect(isRecoveryHash("#type=recovery&access_token=example")).toBe(true);
-    expect(isRecoveryHash("#type=signup")).toBe(false);
-    expect(isRecoveryHash("#type=recovery&error_code=otp_expired")).toBe(false);
+  it("recognizes recovery and invitation links only when they have no errors", () => {
+    expect(isPasswordSetupHash("#type=recovery&access_token=example")).toBe(true);
+    expect(isPasswordSetupHash("#type=invite&access_token=example")).toBe(true);
+    expect(isPasswordSetupHash("#type=signup")).toBe(false);
+    expect(isPasswordSetupHash("#type=invite&error_code=otp_expired")).toBe(false);
   });
 
   it("enforces the existing six-character password minimum", () => {

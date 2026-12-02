@@ -2,6 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
   Building2,
   CalendarCheck,
   CheckCircle2,
@@ -237,6 +246,57 @@ function PlatformAdminDashboard() {
                 detail="Total histórico da plataforma"
                 icon={CalendarCheck}
               />
+            </section>
+
+
+            <section className="grid gap-4 lg:grid-cols-2">
+              <article className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
+                <div className="mb-5">
+                  <h2 className="font-display text-lg font-semibold">Crescimento de barbearias</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Novos estabelecimentos cadastrados nos últimos seis meses.
+                  </p>
+                </div>
+                <div className="h-[260px] w-full" role="img" aria-label="Gráfico de novas barbearias cadastradas por mês">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.monthlyTrends} margin={{ top: 8, right: 8, left: -20, bottom: 4 }}>
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                      <Tooltip
+                        cursor={{ fill: "var(--muted)", opacity: 0.45 }}
+                        contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }}
+                        formatter={(value) => [Number(value).toLocaleString("pt-BR"), "Barbearias"]}
+                      />
+                      <Bar dataKey="shops" name="Barbearias" fill="currentColor" className="text-primary" radius={[6, 6, 0, 0]} maxBarSize={42} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </article>
+
+              <article className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
+                <div className="mb-5">
+                  <h2 className="font-display text-lg font-semibold">Volume de agendamentos</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Agendamentos registrados na plataforma por mês.
+                  </p>
+                </div>
+                <div className="h-[260px] w-full" role="img" aria-label="Gráfico de agendamentos registrados por mês">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.monthlyTrends} margin={{ top: 8, right: 8, left: -20, bottom: 4 }}>
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                      <Tooltip
+                        cursor={{ fill: "var(--muted)", opacity: 0.45 }}
+                        contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }}
+                        formatter={(value) => [Number(value).toLocaleString("pt-BR"), "Agendamentos"]}
+                      />
+                      <Bar dataKey="appointments" name="Agendamentos" fill="currentColor" className="text-primary" radius={[6, 6, 0, 0]} maxBarSize={42} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </article>
             </section>
 
             <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">

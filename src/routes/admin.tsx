@@ -856,9 +856,13 @@ function PlatformAdminDashboard() {
                     </div>
                     <div className="mb-4 grid gap-3 sm:grid-cols-2">
                       <div className="rounded-xl border border-border p-4">
-                        <p className="text-xs text-muted-foreground">Agendamentos nos últimos 30 dias</p>
+                        <p className="text-xs text-muted-foreground">
+                          Agendamentos nos últimos 30 dias
+                        </p>
                         <p className="mt-1 text-2xl font-semibold tabular-nums">
-                          {detailsQuery.data.activity.appointmentsLast30Days.toLocaleString("pt-BR")}
+                          {detailsQuery.data.activity.appointmentsLast30Days.toLocaleString(
+                            "pt-BR",
+                          )}
                         </p>
                       </div>
                       <div className="rounded-xl border border-border p-4">
@@ -920,7 +924,8 @@ function PlatformAdminDashboard() {
                       </ResponsiveContainer>
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      A atividade considera a data de criação dos registros, não a data marcada para o atendimento.
+                      A atividade considera a data de criação dos registros, não a data marcada para o
+                      atendimento.
                     </p>
                   </section>
 

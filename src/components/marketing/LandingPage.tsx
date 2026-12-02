@@ -37,12 +37,36 @@ const navigation = [
 ];
 
 const benefits = [
-  { icon: CalendarCheck2, label: "Agendamento online para clientes autenticados" },
-  { icon: CalendarDays, label: "Agenda organizada por barbeiro" },
-  { icon: UserRound, label: "Cadastro e histórico de clientes" },
-  { icon: UsersRound, label: "Gestão de serviços e equipe" },
-  { icon: BellRing, label: "Notificações de novos agendamentos" },
-  { icon: ChartNoAxesCombined, label: "Relatórios financeiros" },
+  {
+    icon: CalendarDays,
+    label: "Agenda inteligente",
+    description: "Horários organizados conforme a disponibilidade de cada barbeiro.",
+  },
+  {
+    icon: CalendarCheck2,
+    label: "Agendamento online",
+    description: "Clientes podem reservar pelo link da barbearia.",
+  },
+  {
+    icon: UserRound,
+    label: "Gestão de clientes",
+    description: "Cadastros e histórico de atendimentos.",
+  },
+  {
+    icon: UsersRound,
+    label: "Gestão da equipe",
+    description: "Barbeiros, serviços, preços e horários.",
+  },
+  {
+    icon: BellRing,
+    label: "Notificações em tempo real",
+    description: "Acompanhe novos agendamentos.",
+  },
+  {
+    icon: ChartNoAxesCombined,
+    label: "Relatórios financeiros",
+    description: "Acompanhe o faturamento por período e profissional.",
+  },
 ];
 
 const features = [
@@ -99,19 +123,41 @@ const features = [
 const steps = [
   {
     number: "01",
-    title: "Crie sua conta",
-    description: "Faça seu cadastro como proprietário usando nome, e-mail e senha.",
+    title: "Crie sua barbearia",
+    description: "Faça seu cadastro e configure as informações do seu negócio.",
   },
   {
     number: "02",
-    title: "Configure sua barbearia",
-    description: "Cadastre serviços, profissionais, horários e as informações do seu negócio.",
+    title: "Organize sua operação",
+    description: "Cadastre barbeiros, serviços, preços e disponibilidades.",
   },
   {
     number: "03",
-    title: "Compartilhe seu link",
-    description:
-      "Divulgue a página pública para clientes entrarem, consultarem horários e agendarem.",
+    title: "Comece a receber agendamentos",
+    description: "Compartilhe seu link e acompanhe sua barbearia pelo painel.",
+  },
+];
+
+const differentiators = [
+  {
+    icon: CalendarCheck2,
+    title: "Tudo em um só lugar",
+    description: "Agenda, clientes, equipe e faturamento reunidos em uma única plataforma.",
+  },
+  {
+    icon: ChartNoAxesCombined,
+    title: "Acesso de qualquer lugar",
+    description: "Use o BarberCircuit pelo celular ou computador, direto no navegador.",
+  },
+  {
+    icon: UsersRound,
+    title: "Mais organização",
+    description: "Cada barbeiro conta com sua própria disponibilidade e horários.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Mais controle",
+    description: "Notificações em tempo real e acompanhamento dos resultados da barbearia.",
   },
 ];
 
@@ -397,13 +443,15 @@ export function LandingPage() {
                 <Sparkles className="size-3.5" aria-hidden="true" />
                 Gestão feita para barbearias
               </div>
-              <h1 className="max-w-[650px] text-balance text-[3.25rem] font-semibold leading-[0.96] sm:text-7xl lg:text-[5.15rem]">
-                Sua barbearia <span className="text-gold">organizada.</span>
-                <span className="mt-2 block">Sua agenda sob controle.</span>
+              <h1 className="max-w-[680px] text-balance text-[3.25rem] font-semibold leading-[0.96] sm:text-7xl lg:text-[5.15rem]">
+                Sua barbearia <span className="text-gold">sempre conectada.</span>
               </h1>
-              <p className="mt-7 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
-                Agendamentos online, clientes, equipe, serviços e acompanhamento financeiro reunidos
-                em uma plataforma criada para a rotina da sua barbearia.
+              <p className="mt-5 text-sm font-semibold tracking-wide text-primary sm:text-base">
+                Sua barbearia organizada. Sua agenda sob controle.
+              </p>
+              <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
+                Organize seus agendamentos, gerencie seus barbeiros, acompanhe seus clientes e tenha
+                o controle da sua barbearia em um só lugar.
               </p>
               <div className="mt-9 flex flex-col gap-3 min-[420px]:flex-row">
                 <SignupButton className="w-full min-[420px]:w-auto" />
@@ -436,7 +484,7 @@ export function LandingPage() {
 
         <section aria-label="Recursos disponíveis" className="border-y border-border/70 bg-card/35">
           <div className="mx-auto grid max-w-[1200px] grid-cols-2 px-5 sm:px-8 md:grid-cols-3 xl:grid-cols-6">
-            {benefits.map(({ icon: Icon, label }, index) => (
+            {benefits.map(({ icon: Icon, label, description }, index) => (
               <div
                 key={label}
                 className={cn(
@@ -449,7 +497,12 @@ export function LandingPage() {
                 )}
               >
                 <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
-                <p className="text-xs font-medium leading-5 text-secondary-foreground">{label}</p>
+                <div>
+                  <p className="text-xs font-semibold leading-5 text-secondary-foreground">
+                    {label}
+                  </p>
+                  <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{description}</p>
+                </div>
               </div>
             ))}
           </div>
@@ -492,8 +545,8 @@ export function LandingPage() {
         >
           <div className="mx-auto max-w-[1200px]">
             <SectionHeading
-              eyebrow="Simples para começar"
-              title="Da conta ao primeiro link em três passos."
+              eyebrow="Como funciona"
+              title="Em apenas três passos simples."
               description="Você configura a operação no seu ritmo e mantém as informações da barbearia em um único ambiente."
             />
             <ol className="mt-14 grid gap-5 lg:grid-cols-3">
@@ -598,6 +651,30 @@ export function LandingPage() {
                 className="absolute -right-5 -top-5 -z-10 size-32 rounded-full border border-primary/20"
                 aria-hidden="true"
               />
+            </div>
+          </div>
+        </section>
+
+        <section className="border-y border-border/70 bg-card/30 px-5 py-24 sm:px-8 sm:py-28">
+          <div className="mx-auto max-w-[1200px]">
+            <SectionHeading
+              eyebrow="Por que escolher o BarberCircuit?"
+              title="Mais controle, mais organização."
+              description="Uma visão completa da rotina da sua barbearia, com ferramentas que trabalham juntas para facilitar sua gestão."
+            />
+            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {differentiators.map(({ icon: Icon, title, description }) => (
+                <article
+                  key={title}
+                  className="rounded-2xl border border-border/70 bg-background/60 p-6"
+                >
+                  <span className="grid size-11 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <h3 className="mt-5 font-sans text-base font-semibold">{title}</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+                </article>
+              ))}
             </div>
           </div>
         </section>

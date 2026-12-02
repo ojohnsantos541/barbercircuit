@@ -2,7 +2,6 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Headset, MessageSquare, Send, ShieldCheck } from "lucide-react";
-import { verifyPlatformAdminAccess } from "@/lib/admin-middleware";
 import {
   getPlatformSupportTickets,
   getPlatformSupportMessages,
@@ -18,9 +17,6 @@ export const Route = createFileRoute("/admin/suporte")({
     ],
   }),
   ssr: false,
-  beforeLoad: async () => {
-    await verifyPlatformAdminAccess();
-  },
   component: PlatformSupportInbox,
 });
 

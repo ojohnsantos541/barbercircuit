@@ -336,8 +336,8 @@ function PlatformAdminDashboard() {
                 </p>
               ) : null}
               <p className="mt-3 text-xs text-muted-foreground">
-                A atividade é calculada pela criação de agendamentos. Ausência de movimentação
-                não significa cancelamento da assinatura.
+                A atividade é calculada pela criação de agendamentos. Ausência de movimentação não
+                significa cancelamento da assinatura.
               </p>
             </section>
 

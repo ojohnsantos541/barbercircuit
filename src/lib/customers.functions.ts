@@ -80,15 +80,25 @@ export const inviteCustomerAccess = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ customerId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const shopId = await shopOf(context);
-    const [{ data: shop, error: shopError }, { data: customer, error: customerError }] = await Promise.all([
-      context.supabase.from("barbershops").select("slug").eq("id", shopId).maybeSingle(),
-      context.supabase.from("customers").select("id,name,email,user_id").eq("id", data.customerId).eq("barbershop_id", shopId).maybeSingle(),
+    const [shopResult, customerResult] = await Promise.all([
+      context.supabase.from("barbershops").select("slug,is_active").eq("id", shopId).maybeSingle(),
+      context.supabase
+        .from("customers")
+        .select("id,name,email,user_id")
+        .eq("id", data.customerId)
+        .eq("barbershop_id", shopId)
+        .maybeSingle(),
     ]);
+    const { data: shop, error: shopError } = shopResult;
+    const { data: customer, error: customerError } = customerResult;
 
     if (shopError || !shop) throw new Error("Não foi possível localizar sua barbearia.");
+    if (!shop.is_active) throw new Error("A barbearia está temporariamente indisponível para novos convites.");
     if (customerError || !customer) throw new Error("Cliente não encontrado nesta barbearia.");
     if (customer.user_id) return { status: "already_linked" as const };
-    if (!customer.email?.trim()) throw new Error("Adicione um e-mail ao cadastro do cliente antes de enviar o convite.");
+    if (!customer.email?.trim()) {
+      throw new Error("Adicione um e-mail ao cadastro do cliente antes de enviar o convite.");
+    }
 
     const request = getRequest();
     if (!request?.url) throw new Error("Não foi possível preparar o link de ativação.");
@@ -108,7 +118,11 @@ export const inviteCustomerAccess = createServerFn({ method: "POST" })
 
       if (inviteError) {
         const message = inviteError.message.toLowerCase();
-        if (message.includes("already registered") || message.includes("already been registered") || message.includes("user_already_exists")) {
+        if (
+          message.includes("already registered") ||
+          message.includes("already been registered") ||
+          message.includes("user_already_exists")
+        ) {
           return { status: "account_exists" as const };
         }
         console.error("[Customer invite] Supabase invitation failed:", inviteError.message);

@@ -11,7 +11,6 @@ const auth = vi.hoisted(() => ({
 }));
 const authSearch = vi.hoisted(() => ({
   redirect: "/painel",
-  setup: undefined as string | undefined,
   mode: undefined as string | undefined,
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
@@ -29,7 +28,6 @@ import { isPasswordSetupHash, RECOVERY_STORAGE_KEY, validateNewPassword } from "
 beforeEach(() => {
   vi.resetAllMocks();
   authSearch.redirect = "/painel";
-  authSearch.setup = undefined;
   authSearch.mode = undefined;
   sessionStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -100,8 +98,8 @@ describe("Password recovery", () => {
 
   it("lets an invited customer set a first password and continue to the public shop", async () => {
     authSearch.redirect = "/b/example-shop";
-    authSearch.setup = "invite";
-    window.history.replaceState(null, "", "/reset-password?redirect=%2Fb%2Fexample-shop&setup=invite");
+    sessionStorage.setItem(RECOVERY_STORAGE_KEY, "recovery-user");
+    window.history.replaceState(null, "", "/reset-password?redirect=%2Fb%2Fexample-shop");
     render(<ResetPasswordPage />);
     fireEvent.change(await screen.findByLabelText("Nova senha"), {
       target: { value: "customer-secret-123" },

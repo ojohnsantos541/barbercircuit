@@ -355,7 +355,9 @@ function PlatformAdminDashboard() {
                 icon={CalendarCheck}
               />
             </section>
+            )}
 
+            {(activeSection === "dashboard" || activeSection === "growth") && (
             <section className="grid gap-4 md:grid-cols-3">
               <MetricCard
                 label="Retenção operacional (30 dias)"
@@ -376,7 +378,6 @@ function PlatformAdminDashboard() {
                 icon={AlertTriangle}
               />
             </section>
-
             )}
 
             {(activeSection === "attention" || activeSection === "dashboard") && (

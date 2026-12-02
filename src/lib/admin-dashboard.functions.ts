@@ -119,7 +119,48 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
       owner_name: ownerNames.get(_ownerId) ?? "Nome não informado",
     }));
 
+    const currentMonth = new Date();
+    const monthStarts = Array.from({ length: 6 }, (_, index) => {
+      const monthOffset = 5 - index;
+      return new Date(Date.UTC(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth() - monthOffset, 1));
+    });
+
+    const monthlyTrends = await Promise.all(
+      monthStarts.map(async (monthStart) => {
+        const nextMonth = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 1));
+        const [monthlyShops, monthlyAppointments] = await Promise.all([
+          adminClient
+            .from("barbershops")
+            .select("id", { count: "exact", head: true })
+            .gte("created_at", monthStart.toISOString())
+            .lt("created_at", nextMonth.toISOString()),
+          adminClient
+            .from("appointments")
+            .select("id", { count: "exact", head: true })
+            .gte("created_at", monthStart.toISOString())
+            .lt("created_at", nextMonth.toISOString()),
+        ]);
+
+        if (monthlyShops.error || monthlyAppointments.error) {
+          console.error(
+            "[Platform admin] Failed to load monthly trends:",
+            monthlyShops.error?.code ?? monthlyAppointments.error?.code ?? "UNKNOWN",
+          );
+          throw new Error("Não foi possível carregar os gráficos da plataforma.");
+        }
+
+        return {
+          month: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" })
+            .format(monthStart)
+            .replace(".", ""),
+          shops: monthlyShops.count ?? 0,
+          appointments: monthlyAppointments.count ?? 0,
+        };
+      }),
+    );
+
     return {
+      monthlyTrends,
       totals: {
         shops: shopsResult.count ?? 0,
         activeShops: activeShopsResult.count ?? 0,

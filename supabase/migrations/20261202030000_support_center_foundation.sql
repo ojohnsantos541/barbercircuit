@@ -55,6 +55,14 @@ CREATE INDEX IF NOT EXISTS support_tickets_requester_created_idx
 CREATE INDEX IF NOT EXISTS support_tickets_status_priority_created_idx
   ON public.support_tickets (status, priority, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS support_tickets_customer_created_idx
+  ON public.support_tickets (customer_id, created_at DESC)
+  WHERE customer_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS support_tickets_barber_created_idx
+  ON public.support_tickets (barber_id, created_at DESC)
+  WHERE barber_id IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS support_tickets_shop_created_idx
   ON public.support_tickets (barbershop_id, created_at DESC)
   WHERE barbershop_id IS NOT NULL;

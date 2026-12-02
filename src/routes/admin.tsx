@@ -924,8 +924,8 @@ function PlatformAdminDashboard() {
                       </ResponsiveContainer>
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      A atividade considera a data de criação dos registros, não a data marcada para o
-                      atendimento.
+                      A atividade considera a data de criação dos registros, não a data marcada para
+                      o atendimento.
                     </p>
                   </section>
 

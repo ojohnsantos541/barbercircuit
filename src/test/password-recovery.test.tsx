@@ -22,6 +22,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
 import { AuthPage } from "@/routes/auth";
+import { CustomerAccountAccess } from "@/components/customer/CustomerAccountAccess";
 import { ResetPasswordPage } from "@/routes/reset-password";
 import { isRecoveryHash, RECOVERY_STORAGE_KEY, validateNewPassword } from "@/lib/password-recovery";
 
@@ -49,6 +50,36 @@ describe("Owner access modes", () => {
     render(<AuthPage />);
     expect(screen.getByRole("heading", { name: "Entrar no painel" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Nome completo")).not.toBeInTheDocument();
+  });
+});
+
+describe("Customer account registration", () => {
+  it("directs an existing email to sign in and password recovery instead of creating a duplicate account", async () => {
+    const onAuthenticated = vi.fn();
+    auth.signUp.mockResolvedValue({
+      data: { user: { id: "existing-user", identities: [] }, session: null },
+      error: null,
+    });
+    render(
+      <CustomerAccountAccess
+        user={null}
+        onAuthenticated={onAuthenticated}
+        onSignOut={vi.fn()}
+        customerName=""
+        setCustomerName={vi.fn()}
+        customerPhone=""
+        setCustomerPhone={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Nome completo"), { target: { value: "Cliente Teste" } });
+    fireEvent.change(screen.getByLabelText("WhatsApp com DDD"), { target: { value: "(11) 99999-9999" } });
+    fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "cliente@example.com" } });
+    fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "senha-teste-123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Criar conta e continuar" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Este e-mail já possui uma conta");
+    expect(screen.getByRole("button", { name: "Esqueci minha senha" })).toBeInTheDocument();
+    expect(onAuthenticated).not.toHaveBeenCalled();
   });
 });
 

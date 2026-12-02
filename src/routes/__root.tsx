@@ -168,7 +168,7 @@ function RootComponent() {
   const router = useRouter();
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session && (event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && isPasswordSetupHash(window.location.hash)))) {
+      if (session && (event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && (isPasswordSetupHash(window.location.hash) || new URLSearchParams(window.location.search).get("setup") === "invite")))) {
         sessionStorage.setItem(RECOVERY_STORAGE_KEY, session.user.id);
         window.dispatchEvent(new Event(RECOVERY_EVENT));
         return;

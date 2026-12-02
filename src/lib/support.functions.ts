@@ -113,7 +113,7 @@ export const getMySupportMessages = createServerFn({ method: "POST" })
       .order("created_at", { ascending: true })
       .limit(200);
 
-    if (error) supportUnavailable(error);
+    if (error) handleSupportDatabaseError(error);
     return messages ?? [];
   });
 

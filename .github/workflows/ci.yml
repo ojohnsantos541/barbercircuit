@@ -18,8 +18,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: TypeScript typecheck
         run: bun run typecheck
-      - name: Lint changed revenue logic
-        run: bunx eslint src/lib/revenue.ts src/test/revenue.test.ts
+      - name: ESLint
+        run: bun run lint
       - name: Unit tests
         run: bun run test
       - name: Production build

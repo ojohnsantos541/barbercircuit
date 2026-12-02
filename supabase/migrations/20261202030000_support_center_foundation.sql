@@ -31,8 +31,6 @@ CREATE TABLE IF NOT EXISTS public.support_tickets (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   closed_at timestamptz,
-  CONSTRAINT support_tickets_requester_required
-    CHECK (requester_user_id IS NOT NULL OR requester_type IN ('customer', 'shop_owner')),
   CONSTRAINT support_tickets_customer_context
     CHECK (requester_type <> 'customer' OR (
       (barbershop_id IS NULL AND customer_id IS NULL AND barber_id IS NULL)

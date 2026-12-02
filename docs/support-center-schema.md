@@ -21,6 +21,8 @@ Esta proposta cria somente a base de dados para chamados e mensagens. Não cria 
 - Usuário autenticado só lê os próprios chamados e mensagens.
 - Cliente só pode vincular o chamado a uma ficha de cliente pertencente à sua conta.
 - Proprietário só pode abrir chamados vinculados à própria barbearia.
+- Se uma barbearia, ficha de cliente ou cadastro de barbeiro for excluído posteriormente, a referência correspondente no chamado fica nula (`ON DELETE SET NULL`), preservando o histórico e as mensagens. O solicitante continua podendo consultar o próprio chamado pelo vínculo com sua conta.
+- As relações entre solicitante, barbearia, cliente e barbeiro são validadas pela política RLS no momento da criação; as referências podem ficar nulas depois para preservar o histórico.
 - Respostas enviadas pelo usuário só podem ser inseridas como `requester`, no próprio chamado, enquanto não estiver resolvido/fechado.
 - Usuários do navegador não recebem permissões de atualização/exclusão; privilégios de INSERT são concedidos somente para colunas que o solicitante pode controlar, deixando status, prioridade e datas sob controle do servidor.
 - Atendimento administrativo será feito exclusivamente por funções de servidor protegidas por `requirePlatformAdmin` e chave secreta mantida no servidor. Nenhuma chave privilegiada vai para o navegador.

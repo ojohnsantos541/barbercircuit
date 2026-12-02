@@ -26,6 +26,29 @@ export const Route = createFileRoute("/admin/suporte")({
 
 type TicketStatus = "open" | "in_progress" | "waiting_user" | "resolved" | "closed";
 
+type SupportTicket = {
+  id: string;
+  requester_user_id: string;
+  requester_type: string;
+  barbershop_id: string | null;
+  subject: string;
+  category: string;
+  description: string;
+  status: TicketStatus;
+  priority: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type SupportMessage = {
+  id: string;
+  ticket_id: string;
+  sender_user_id: string;
+  sender_type: string;
+  body: string;
+  created_at: string;
+};
+
 const statusLabels: Record<TicketStatus, string> = {
   open: "Novo",
   in_progress: "Em atendimento",
@@ -57,7 +80,7 @@ function PlatformSupportInbox() {
 
   const ticketsQuery = useQuery({
     queryKey: ["platform-support-tickets", statusFilter],
-    queryFn: () => getPlatformSupportTickets({ data: { status: statusFilter } }),
+    queryFn: async () => (await getPlatformSupportTickets({ data: { status: statusFilter } })) as SupportTicket[],
     staleTime: 10_000,
   });
 
@@ -65,7 +88,7 @@ function PlatformSupportInbox() {
 
   const messagesQuery = useQuery({
     queryKey: ["platform-support-messages", selectedTicketId],
-    queryFn: () => getPlatformSupportMessages({ data: { ticketId: selectedTicketId! } }),
+    queryFn: async () => (await getPlatformSupportMessages({ data: { ticketId: selectedTicketId! } })) as SupportMessage[],
     enabled: Boolean(selectedTicketId),
   });
 

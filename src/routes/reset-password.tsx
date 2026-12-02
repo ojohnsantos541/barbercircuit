@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/barber/ui";
-import { isRecoveryHash, RECOVERY_EVENT, RECOVERY_STORAGE_KEY, validateNewPassword } from "@/lib/password-recovery";
+import { isPasswordSetupHash, RECOVERY_EVENT, RECOVERY_STORAGE_KEY, validateNewPassword } from "@/lib/password-recovery";
 
 export const Route = createFileRoute("/reset-password")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -24,20 +24,20 @@ export const Route = createFileRoute("/reset-password")({
 
 export function ResetPasswordPage() {
   const { redirect } = Route.useSearch();
-  const isCustomerRecovery = redirect === "/minha-conta";
+  const isCustomerAccess = redirect === "/minha-conta" || redirect.startsWith("/b/");
   const [state, setState] = useState<"checking" | "ready" | "invalid" | "success">("checking");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    const recoveryHash = isRecoveryHash(window.location.hash);
+    const passwordSetupHash = isPasswordSetupHash(window.location.hash);
     async function check() {
       try {
         const { data, error: authError } = await supabase.auth.getUser();
         if (!active) return;
         const user = data.user;
-        const valid = !authError && user && (recoveryHash || sessionStorage.getItem(RECOVERY_STORAGE_KEY) === user.id);
+        const valid = !authError && user && (passwordSetupHash || sessionStorage.getItem(RECOVERY_STORAGE_KEY) === user.id);
         if (valid && user) sessionStorage.setItem(RECOVERY_STORAGE_KEY, user.id);
         setState(valid ? "ready" : "invalid");
       } catch {
@@ -81,9 +81,9 @@ export function ResetPasswordPage() {
       <div className="panel w-full max-w-md p-8">
         <div className="mb-6 flex justify-center"><Logo /></div>
         {state === "checking" ? <p role="status" className="text-center text-muted-foreground">Verificando seu link...</p> : state === "invalid" ? (
-          <div className="text-center"><h1 className="text-2xl font-semibold">Link inválido ou expirado</h1><p className="mt-2 text-sm text-muted-foreground">Solicite um novo link de recuperação na tela de login.</p>{isCustomerRecovery ? <Button asChild variant="gold" className="mt-6"><Link to="/cliente/entrar" search={{ redirect: "/minha-conta" }}>Voltar para entrar</Link></Button> : <Button asChild variant="gold" className="mt-6"><Link to="/auth" search={{ redirect: "/painel" }}>Voltar para entrar</Link></Button>}</div>
+          <div className="text-center"><h1 className="text-2xl font-semibold">Link inválido ou expirado</h1><p className="mt-2 text-sm text-muted-foreground">Solicite um novo link de recuperação na tela de login.</p>{isCustomerAccess ? <Button asChild variant="gold" className="mt-6"><Link to="/cliente/entrar" search={{ redirect: "/minha-conta" }}>Voltar para entrar</Link></Button> : <Button asChild variant="gold" className="mt-6"><Link to="/auth" search={{ redirect: "/painel" }}>Voltar para entrar</Link></Button>}</div>
         ) : state === "success" ? (
-          <div className="text-center"><h1 className="text-2xl font-semibold">Senha atualizada</h1><p role="status" className="mt-2 text-sm text-muted-foreground">Sua nova senha foi salva com sucesso.</p>{isCustomerRecovery ? <Button asChild variant="gold" className="mt-6"><Link to="/cliente/entrar" search={{ redirect: "/minha-conta" }}>Entrar na minha conta</Link></Button> : <Button asChild variant="gold" className="mt-6"><Link to="/painel">Ir para o painel</Link></Button>}</div>
+          <div className="text-center"><h1 className="text-2xl font-semibold">Senha atualizada</h1><p role="status" className="mt-2 text-sm text-muted-foreground">Sua nova senha foi salva com sucesso.</p>{isCustomerAccess ? <Button asChild variant="gold" className="mt-6"><a href={redirect}>Continuar</a></Button> : <Button asChild variant="gold" className="mt-6"><Link to="/painel">Ir para o painel</Link></Button>}</div>
         ) : (
           <><h1 className="text-center text-3xl font-semibold">Criar nova senha</h1><p className="mt-1 text-center text-sm text-muted-foreground">Escolha uma senha com pelo menos 6 caracteres.</p>
             <form onSubmit={submit} className="mt-6 space-y-4">

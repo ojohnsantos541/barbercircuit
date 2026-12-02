@@ -438,7 +438,6 @@ function PlatformAdminDashboard() {
                       não significa cancelamento da assinatura.
                     </p>
                   </section>
-
                 )}
 
                 {(activeSection === "growth" || activeSection === "dashboard") && (
@@ -567,7 +566,6 @@ function PlatformAdminDashboard() {
                       </div>
                     </article>
                   </section>
-
                 )}
 
                 {(activeSection === "shops" || activeSection === "monitoring") && (

@@ -273,6 +273,63 @@ export const getPlatformAdminShopDetails = createServerFn({ method: "GET" })
       throw new Error("Não foi possível carregar todos os detalhes da barbearia.");
     }
 
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const activityMonthStarts = Array.from({ length: 6 }, (_, index) =>
+      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (5 - index), 1)),
+    );
+    const [recentAppointments, latestAppointment, monthlyActivity] = await Promise.all([
+      adminClient
+        .from("appointments")
+        .select("id", { count: "exact", head: true })
+        .eq("barbershop_id", shop.id)
+        .gte("created_at", thirtyDaysAgo.toISOString()),
+      adminClient
+        .from("appointments")
+        .select("created_at")
+        .eq("barbershop_id", shop.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      Promise.all(
+        activityMonthStarts.map(async (monthStart) => {
+          const nextMonth = new Date(
+            Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 1),
+          );
+          const result = await adminClient
+            .from("appointments")
+            .select("id", { count: "exact", head: true })
+            .eq("barbershop_id", shop.id)
+            .gte("created_at", monthStart.toISOString())
+            .lt("created_at", nextMonth.toISOString());
+          return { result, monthStart };
+        }),
+      ),
+    ]);
+
+    const activityError =
+      recentAppointments.error ??
+      latestAppointment.error ??
+      monthlyActivity.find(({ result }) => result.error)?.result.error;
+    if (activityError) {
+      console.error(
+        "[Platform admin] Failed to load shop activity:",
+        activityError.code ?? "UNKNOWN",
+      );
+      throw new Error("Não foi possível carregar a atividade desta barbearia.");
+    }
+
+    const activity = {
+      appointmentsLast30Days: recentAppointments.count ?? 0,
+      lastAppointmentCreatedAt: latestAppointment.data?.created_at ?? null,
+      monthlyAppointments: monthlyActivity.map(({ result, monthStart }) => ({
+        month: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" })
+          .format(monthStart)
+          .replace(".", ""),
+        appointments: result.count ?? 0,
+      })),
+    };
+
     return {
       shop,
       owner: {
@@ -286,6 +343,7 @@ export const getPlatformAdminShopDetails = createServerFn({ method: "GET" })
         appointments: appointmentsResult.count ?? 0,
       },
       statusHistory: historyResult.data ?? [],
+      activity,
     };
   });
 

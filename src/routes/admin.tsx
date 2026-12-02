@@ -835,6 +835,96 @@ function PlatformAdminDashboard() {
                   </section>
 
                   <section>
+                    <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <h3 className="font-semibold">Atividade da barbearia</h3>
+                        <p className="text-sm text-muted-foreground">
+                          Agendamentos criados nos últimos seis meses.
+                        </p>
+                      </div>
+                      <span
+                        className={\`inline-flex w-fit items-center rounded-full px-3 py-1 text-xs font-medium \${
+                          detailsQuery.data.activity.appointmentsLast30Days > 0
+                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                            : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                        }\`}
+                      >
+                        {detailsQuery.data.activity.appointmentsLast30Days > 0
+                          ? "Com atividade nos últimos 30 dias"
+                          : "Sem atividade nos últimos 30 dias"}
+                      </span>
+                    </div>
+                    <div className="mb-4 grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-xl border border-border p-4">
+                        <p className="text-xs text-muted-foreground">Agendamentos nos últimos 30 dias</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums">
+                          {detailsQuery.data.activity.appointmentsLast30Days.toLocaleString("pt-BR")}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-border p-4">
+                        <p className="text-xs text-muted-foreground">Último agendamento criado</p>
+                        <p className="mt-1 text-sm font-semibold">
+                          {detailsQuery.data.activity.lastAppointmentCreatedAt
+                            ? dateTimeFormatter.format(
+                                new Date(detailsQuery.data.activity.lastAppointmentCreatedAt),
+                              )
+                            : "Nenhum agendamento registrado"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="h-[220px] w-full rounded-xl border border-border p-3">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={detailsQuery.data.activity.monthlyAppointments}
+                          margin={{ top: 8, right: 8, left: -20, bottom: 4 }}
+                        >
+                          <CartesianGrid
+                            stroke="var(--border)"
+                            strokeDasharray="3 3"
+                            vertical={false}
+                          />
+                          <XAxis
+                            dataKey="month"
+                            tickLine={false}
+                            axisLine={false}
+                            tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tickLine={false}
+                            axisLine={false}
+                            tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
+                          />
+                          <Tooltip
+                            cursor={{ fill: "var(--muted)", opacity: 0.45 }}
+                            contentStyle={{
+                              borderRadius: 12,
+                              border: "1px solid var(--border)",
+                              background: "var(--card)",
+                              color: "var(--foreground)",
+                            }}
+                            formatter={(value) => [
+                              Number(value).toLocaleString("pt-BR"),
+                              "Agendamentos",
+                            ]}
+                          />
+                          <Bar
+                            dataKey="appointments"
+                            name="Agendamentos"
+                            fill="currentColor"
+                            className="text-primary"
+                            radius={[6, 6, 0, 0]}
+                            maxBarSize={42}
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      A atividade considera a data de criação dos registros, não a data marcada para o atendimento.
+                    </p>
+                  </section>
+
+                  <section>
                     <h3 className="mb-3 font-semibold">Histórico de status</h3>
                     {detailsQuery.data.statusHistory.length === 0 ? (
                       <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">

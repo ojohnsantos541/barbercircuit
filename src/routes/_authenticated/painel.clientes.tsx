@@ -5,7 +5,7 @@ import { Mail, Pencil, Phone, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader, Panel, StatusPill } from "@/components/barber/ui";
-import { CustomerDialog, DeleteCustomer } from "@/components/barber/CustomerForms";
+import { CustomerAccountInvitation, CustomerDialog, DeleteCustomer } from "@/components/barber/CustomerForms";
 import { customersQuery } from "@/lib/customers-query";
 import { brl, dateBR } from "@/lib/format";
 
@@ -52,6 +52,11 @@ function Clientes() {
             <div className="flex items-start justify-between gap-2"><h2 className="text-3xl font-semibold">{current.name}</h2><div className="flex"><CustomerDialog customer={current} trigger={<Button size="icon" variant="ghost" aria-label={`Editar ${current.name}`}><Pencil className="h-4 w-4" /></Button>} /><DeleteCustomer customer={current} onDeleted={() => setSel(undefined)} /></div></div>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Phone className="h-3.5 w-3.5" />{current.phone || "Sem telefone"}{current.email && <><Mail className="ml-2 h-3.5 w-3.5" />{current.email}</>} · Cliente desde {dateBR(current.created_at.slice(0, 10), { month: "long", year: "numeric" })}</p>
             {current.notes && <p className="mt-3 rounded-lg bg-secondary p-3 text-sm">{current.notes}</p>}
+            <section className="mt-4 rounded-lg border p-3">
+              <h3 className="text-sm font-semibold">Acesso do cliente</h3>
+              <p className="mb-3 mt-1 text-xs text-muted-foreground">Envie um convite para o cliente criar a própria senha e acessar seus agendamentos.</p>
+              <CustomerAccountInvitation customer={current} />
+            </section>
             <div className="my-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[["Visitas", String(done.length)], ["Total gasto", brl(done.reduce((s, a) => s + Number(a.price), 0))], ["Última visita", done[0] ? dt(done[0].starts_at).slice(0, 5) : "—"]].map(([l, v]) => (
                 <div key={l} className="rounded-lg bg-secondary p-3"><div className="text-[11px] uppercase text-muted-foreground">{l}</div><div className="font-display text-xl">{v}</div></div>

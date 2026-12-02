@@ -426,15 +426,16 @@ function PlatformAdminDashboard() {
                         ))}
                       </div>
                     )}
-                    {data.engagement.shopsNeedingAttention > data.engagement.attentionShops.length ? (
+                    {data.engagement.shopsNeedingAttention >
+                    data.engagement.attentionShops.length ? (
                       <p className="mt-3 text-xs text-muted-foreground">
                         Exibindo {data.engagement.attentionShops.length} de{" "}
                         {data.engagement.shopsNeedingAttention} barbearias.
                       </p>
                     ) : null}
                     <p className="mt-3 text-xs text-muted-foreground">
-                      A atividade é calculada pela criação de agendamentos. Ausência de movimentação não
-                      significa cancelamento da assinatura.
+                      A atividade é calculada pela criação de agendamentos. Ausência de movimentação
+                      não significa cancelamento da assinatura.
                     </p>
                   </section>
     
@@ -487,9 +488,9 @@ function PlatformAdminDashboard() {
                                 color: "var(--foreground)",
                               }}
                               formatter={(value) => [
-                          Number(value).toLocaleString("pt-BR"),
-                          "Barbearias",
-                        ]}
+                                Number(value).toLocaleString("pt-BR"),
+                                "Barbearias",
+                              ]}
                             />
                             <Bar
                               dataKey="shops"
@@ -577,8 +578,8 @@ function PlatformAdminDashboard() {
                           <Store className="size-5 text-primary" aria-hidden="true" />
                           <h2 className="font-display text-xl font-semibold">
                             {activeSection === "monitoring"
-                        ? "Monitoramento individual"
-                        : "Barbearias"}
+                              ? "Monitoramento individual"
+                              : "Barbearias"}
                           </h2>
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">
@@ -642,9 +643,9 @@ function PlatformAdminDashboard() {
                     {data.shops.length === 0 ? (
                       <div className="p-10 text-center">
                         <Store
-                        className="mx-auto size-8 text-muted-foreground/60"
-                        aria-hidden="true"
-                      />
+                          className="mx-auto size-8 text-muted-foreground/60"
+                          aria-hidden="true"
+                        />
                         <p className="mt-3 font-medium">Nenhuma barbearia cadastrada</p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           Os novos estabelecimentos aparecerão aqui.
@@ -712,8 +713,8 @@ function PlatformAdminDashboard() {
                                     {shop.address || "—"}
                                   </td>
                                   <td className="px-5 py-4 text-muted-foreground">
-                                {shop.phone || "—"}
-                              </td>
+                                    {shop.phone || "—"}
+                                  </td>
                                   <td className="px-5 py-4 text-muted-foreground">
                                     {dateFormatter.format(new Date(shop.created_at))}
                                   </td>
@@ -768,10 +769,9 @@ function PlatformAdminDashboard() {
                           <button
                             type="button"
                             onClick={() =>
-                              setPage((current) => Math.min(
-                            data.pagination.totalPages,
-                            current + 1,
-                          ))
+                              setPage((current) =>
+                                Math.min(data.pagination.totalPages, current + 1),
+                              )
                             }
                             disabled={page >= data.pagination.totalPages || isFetching}
                             className="h-9 rounded-lg border border-input px-3 font-medium text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
@@ -801,9 +801,9 @@ function PlatformAdminDashboard() {
                       Gestão do estabelecimento
                     </p>
                     <h2
-                    id="shop-details-title"
-                    className="mt-1 font-display text-2xl font-semibold"
-                  >
+                      id="shop-details-title"
+                      className="mt-1 font-display text-2xl font-semibold"
+                    >
                       {detailsQuery.data?.shop.name ?? "Detalhes da barbearia"}
                     </h2>
                   </div>
@@ -979,9 +979,9 @@ function PlatformAdminDashboard() {
                           <div>
                             <p className="text-xs text-muted-foreground">Cadastro</p>
                             <p className="mt-1 text-sm">
-                              {dateTimeFormatter.format(new Date(
-                              detailsQuery.data.shop.created_at,
-                            ))}
+                              {dateTimeFormatter.format(
+                                new Date(detailsQuery.data.shop.created_at),
+                              )}
                             </p>
                           </div>
                         </div>
@@ -990,9 +990,9 @@ function PlatformAdminDashboard() {
                           <div>
                             <p className="text-xs text-muted-foreground">Última atualização</p>
                             <p className="mt-1 text-sm">
-                              {dateTimeFormatter.format(new Date(
-                              detailsQuery.data.shop.updated_at,
-                            ))}
+                              {dateTimeFormatter.format(
+                                new Date(detailsQuery.data.shop.updated_at),
+                              )}
                             </p>
                           </div>
                         </div>
@@ -1067,8 +1067,8 @@ function PlatformAdminDashboard() {
                           </div>
                           <div className="rounded-xl border border-border p-4">
                             <p className="text-xs text-muted-foreground">
-                          Último agendamento criado
-                        </p>
+                              Último agendamento criado
+                            </p>
                             <p className="mt-1 text-sm font-semibold">
                               {detailsQuery.data.activity.lastAppointmentCreatedAt
                                 ? dateTimeFormatter.format(

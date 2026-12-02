@@ -17,12 +17,10 @@ export const Route = createFileRoute("/")({
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "pt_BR" },
       { property: "og:site_name", content: "BarberCircuit" },
-      { property: "og:url", content: "https://barbercircuit.lovable.app/" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: pageTitle },
       { name: "twitter:description", content: pageDescription },
     ],
-    links: [{ rel: "canonical", href: "https://barbercircuit.lovable.app/" }],
   }),
   component: LandingPage,
 });

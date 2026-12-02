@@ -14,6 +14,25 @@ import {
   Wrench,
 } from "lucide-react";
 import { PageHeader, Panel } from "@/components/barber/ui";
+type SupportTicket = {
+  id: string;
+  subject: string;
+  category: string;
+  status: string;
+  priority: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type SupportMessage = {
+  id: string;
+  ticket_id: string;
+  sender_user_id: string;
+  sender_type: string;
+  body: string;
+  created_at: string;
+};
+
 import {
   createMySupportTicket,
   getMySupportMessages,
@@ -78,7 +97,7 @@ function SupportPage() {
 
   const tickets = ticketsQuery.data ?? [];
   const activeTicketId = selectedTicketId ?? tickets[0]?.id ?? null;
-  const activeTicket = tickets.find((ticket) => ticket.id === activeTicketId);
+  const activeTicket = tickets.find((ticket: SupportTicket) => ticket.id === activeTicketId);
   const messagesQuery = useQuery({
     queryKey: ["my-support-messages", activeTicketId],
     queryFn: () => getMySupportMessages({ data: { ticketId: activeTicketId! } }),
@@ -274,7 +293,7 @@ function SupportPage() {
         ) : (
           <div className="grid gap-5 pt-4 lg:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.2fr)]">
             <div className="space-y-2">
-              {tickets.map((ticket) => (
+              {tickets.map((ticket: SupportTicket) => (
                 <button
                   key={ticket.id}
                   type="button"
@@ -307,7 +326,7 @@ function SupportPage() {
                       <p role="alert" className="text-sm text-destructive">Não foi possível carregar as mensagens.</p>
                     ) : (messagesQuery.data ?? []).length === 0 ? (
                       <p className="text-sm text-muted-foreground">Nenhuma mensagem nesta conversa.</p>
-                    ) : (messagesQuery.data ?? []).map((message) => (
+                    ) : (messagesQuery.data ?? []).map((message: SupportMessage) => (
                       <article key={message.id} className={`max-w-[92%] rounded-xl p-3 text-sm ${message.sender_type === "support" ? "mr-auto bg-muted" : "ml-auto bg-primary/10"}`}>
                         <p className="mb-1 text-[11px] font-semibold text-muted-foreground">{message.sender_type === "support" ? "Equipe BarberCircuit" : "Você"}</p>
                         <p className="whitespace-pre-wrap leading-6">{message.body}</p>

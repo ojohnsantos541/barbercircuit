@@ -22,7 +22,7 @@ Esta proposta cria somente a base de dados para chamados e mensagens. Não cria 
 - Cliente só pode vincular o chamado a uma ficha de cliente pertencente à sua conta.
 - Proprietário só pode abrir chamados vinculados à própria barbearia.
 - Respostas enviadas pelo usuário só podem ser inseridas como `requester`, no próprio chamado, enquanto não estiver resolvido/fechado.
-- Usuários do navegador não recebem permissões de atualização/exclusão.
+- Usuários do navegador não recebem permissões de atualização/exclusão; privilégios de INSERT são concedidos somente para colunas que o solicitante pode controlar, deixando status, prioridade e datas sob controle do servidor.
 - Atendimento administrativo será feito exclusivamente por funções de servidor protegidas por `requirePlatformAdmin` e chave secreta mantida no servidor. Nenhuma chave privilegiada vai para o navegador.
 - Acesso anônimo é revogado explicitamente.
 - Como o Supabase passou a exigir exposição explícita de novas tabelas no Data API em alguns projetos, antes da ativação deve-se confirmar que as duas tabelas estão expostas no schema permitido do projeto; os GRANTs e as políticas RLS não substituem essa configuração.

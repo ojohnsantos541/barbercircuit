@@ -317,9 +317,7 @@ function PlatformAdminDashboard() {
                 <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
                 Acesso protegido
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Área exclusiva do administrador.
-              </p>
+              <p className="mt-1 text-xs text-muted-foreground">Área exclusiva do administrador.</p>
             </div>
           </aside>
         </div>

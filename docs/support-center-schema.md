@@ -9,6 +9,8 @@ Esta proposta cria somente a base de dados para chamados e mensagens. Não cria 
 - `support_tickets`: solicitante, tipo de solicitante, barbearia relacionada, cliente/barbeiro relacionado, assunto, categoria, prioridade, status e datas.
 - `support_messages`: histórico de mensagens vinculado a cada chamado.
 
+Índices adicionais em `customer_id` e `barber_id`, combinados com a data de criação, ajudam a localizar chamados por cliente/barbeiro e reduzem o custo de verificações de chave estrangeira durante exclusões.
+
 ## Quem pode abrir chamados
 
 - **Cliente:** usuário autenticado. Pode abrir chamado geral sem informar uma barbearia ou vincular um chamado à própria ficha de cliente já associada à conta.

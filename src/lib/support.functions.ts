@@ -51,6 +51,8 @@ const replySchema = z.object({
 export const getMySupportTickets = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    // The support tables are introduced by a migration not yet reflected in generated Supabase types.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supportDb = context.supabase as any;
     const { data, error } = await supportDb
       .from("support_tickets")
@@ -68,6 +70,8 @@ export const createMySupportTicket = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => createTicketSchema.parse(input))
   .handler(async ({ data, context }) => {
     const shopId = await getOwnedShopId(context);
+    // The support tables are introduced by a migration not yet reflected in generated Supabase types.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supportDb = context.supabase as any;
     const { data: ticket, error } = await supportDb
       .from("support_tickets")
@@ -90,6 +94,8 @@ export const getMySupportMessages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => ticketIdSchema.parse(input))
   .handler(async ({ data, context }) => {
+    // The support tables are introduced by a migration not yet reflected in generated Supabase types.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supportDb = context.supabase as any;
     const { data: messages, error } = await supportDb
       .from("support_messages")
@@ -106,6 +112,8 @@ export const replyToMySupportTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => replySchema.parse(input))
   .handler(async ({ data, context }) => {
+    // The support tables are introduced by a migration not yet reflected in generated Supabase types.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supportDb = context.supabase as any;
     const { data: message, error } = await supportDb
       .from("support_messages")

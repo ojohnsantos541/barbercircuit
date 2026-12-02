@@ -12,7 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { isPasswordSetupHash, RECOVERY_EVENT, RECOVERY_STORAGE_KEY } from "@/lib/password-recovery";
+import { RECOVERY_EVENT, RECOVERY_STORAGE_KEY } from "@/lib/password-recovery";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -168,7 +168,7 @@ function RootComponent() {
   const router = useRouter();
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session && (event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && (isPasswordSetupHash(window.location.hash) || new URLSearchParams(window.location.search).get("setup") === "invite")))) {
+      if (event === "PASSWORD_RECOVERY" && session) {
         sessionStorage.setItem(RECOVERY_STORAGE_KEY, session.user.id);
         window.dispatchEvent(new Event(RECOVERY_EVENT));
         return;

@@ -25,6 +25,7 @@ Esta proposta cria somente a base de dados para chamados e mensagens. Não cria 
 - Usuários do navegador não recebem permissões de atualização/exclusão.
 - Atendimento administrativo será feito exclusivamente por funções de servidor protegidas por `requirePlatformAdmin` e chave secreta mantida no servidor. Nenhuma chave privilegiada vai para o navegador.
 - Acesso anônimo é revogado explicitamente.
+- Como o Supabase passou a exigir exposição explícita de novas tabelas no Data API em alguns projetos, antes da ativação deve-se confirmar que as duas tabelas estão expostas no schema permitido do projeto; os GRANTs e as políticas RLS não substituem essa configuração.
 
 ## Categorias e estados iniciais
 

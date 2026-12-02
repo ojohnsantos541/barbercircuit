@@ -47,17 +47,21 @@ export const saveCustomer = createServerFn({ method: "POST" }).middleware([requi
   const shopId = await shopOf(context);
   const { id, ...v } = data;
   const phone = normalizeCustomerPhone(v.phone);
-  if (phone) {
+  if (phone || v.email.trim()) {
     const { data: existing, error: lookupError } = await context.supabase
       .from("customers")
-      .select("id,name,phone")
+      .select("id,name,phone,email")
       .eq("barbershop_id", shopId);
-    if (lookupError) throw new Error("Não foi possível verificar se o telefone já está cadastrado.");
-    const duplicate = (existing ?? []).find((customer) =>
-      customer.id !== id && normalizeCustomerPhone(customer.phone ?? "") === phone
-    );
+    if (lookupError) throw new Error("Não foi possível verificar se o cliente já está cadastrado.");
+    const normalizedEmail = v.email.trim().toLowerCase();
+    const duplicate = (existing ?? []).find((customer) => {
+      if (customer.id === id) return false;
+      const samePhone = Boolean(phone) && normalizeCustomerPhone(customer.phone ?? "") === phone;
+      const sameEmail = Boolean(normalizedEmail) && customer.email?.trim().toLowerCase() === normalizedEmail;
+      return samePhone || sameEmail;
+    });
     if (duplicate) {
-      throw new Error(`Este telefone já está cadastrado para ${duplicate.name}. Abra o cadastro existente para editar os dados.`);
+      throw new Error(`Este cliente já está cadastrado como ${duplicate.name}. Abra o cadastro existente para aproveitar o mesmo e-mail e telefone, sem duplicar o cliente.`);
     }
   }
 
@@ -67,7 +71,7 @@ export const saveCustomer = createServerFn({ method: "POST" }).middleware([requi
     : context.supabase.from("customers").insert({ ...values, barbershop_id: shopId });
   const r = await q.select("id").single();
   if (r.error?.code === "23505") {
-    throw new Error("Este telefone já está cadastrado. Abra o cadastro existente para editar os dados.");
+    throw new Error("Este e-mail ou telefone já está cadastrado. Abra o cadastro existente para editar os dados.");
   }
   if (r.error) throw new Error("Não foi possível salvar o cliente.");
   return r.data;

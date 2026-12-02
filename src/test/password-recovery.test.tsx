@@ -96,6 +96,21 @@ describe("Password recovery", () => {
     expect(sessionStorage.getItem(RECOVERY_STORAGE_KEY)).toBeNull();
   });
 
+  it("lets an invited customer set a first password and continue to the public shop", async () => {
+    authSearch.redirect = "/b/example-shop";
+    window.history.replaceState(null, "", "/reset-password?redirect=%2Fb%2Fexample-shop#type=invite&access_token=example");
+    render(<ResetPasswordPage />);
+    fireEvent.change(await screen.findByLabelText("Nova senha"), {
+      target: { value: "customer-secret-123" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirmar nova senha"), {
+      target: { value: "customer-secret-123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar nova senha" }));
+    await screen.findByRole("heading", { name: "Senha atualizada" });
+    expect(screen.getByRole("link", { name: "Continuar" })).toHaveAttribute("href", "/b/example-shop");
+  });
+
   it("blocks mismatched passwords before contacting Supabase", async () => {
     sessionStorage.setItem(RECOVERY_STORAGE_KEY, "recovery-user");
     render(<ResetPasswordPage />);

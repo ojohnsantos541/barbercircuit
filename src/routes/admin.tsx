@@ -12,7 +12,7 @@ import {
   Clock3,
   LayoutDashboard,
   MapPin,
-  MoreVertical,
+  Menu,
   Phone,
   Search,
   Scissors,
@@ -22,6 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { Logo } from "@/components/barber/ui";
 import { verifyPlatformAdminAccess } from "@/lib/admin-middleware";
 import {
   getPlatformAdminDashboard,
@@ -224,11 +225,8 @@ function PlatformAdminDashboard() {
     attention: "Barbearias ativas sem agendamentos criados nos últimos 30 dias.",
   };
 
-  const renderNavigation = (mobile = false) => (
-    <nav
-      aria-label="Navegação administrativa"
-      className={mobile ? "flex flex-wrap gap-2" : "space-y-1"}
-    >
+  const renderNavigation = (onNavigate?: () => void) => (
+    <nav aria-label="Navegação administrativa" className="flex-1 space-y-1 px-3">
       {adminNavigation.map((item) => {
         const Icon = item.icon;
         const isActive = activeSection === item.id;
@@ -238,20 +236,18 @@ function PlatformAdminDashboard() {
             type="button"
             onClick={() => {
               setActiveSection(item.id);
-              if (mobile) setMobileMenuOpen(false);
+              onNavigate?.();
             }}
             aria-current={isActive ? "page" : undefined}
-            className={
-              (mobile
-                ? "flex items-center gap-2 rounded-xl px-3 py-2 text-sm "
-                : "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm ") +
-              (isActive
-                ? "bg-primary font-medium text-primary-foreground shadow-sm"
-                : "font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground")
-            }
+            className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+              isActive
+                ? "bg-sidebar-accent font-semibold text-sidebar-primary"
+                : "text-sidebar-foreground hover:bg-sidebar-accent/60"
+            }`}
           >
-            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{item.label}</span>
+            {isActive && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" />}
           </button>
         );
       })}
@@ -260,57 +256,89 @@ function PlatformAdminDashboard() {
 
   return (
     <div className="min-h-dvh bg-background md:flex">
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border/70 bg-card px-4 py-6 md:flex">
-        <div className="mb-8 flex items-center gap-3 px-2">
-          <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <Store className="size-5" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="font-display text-lg font-semibold tracking-tight">BarberCircuit</p>
-            <p className="text-xs text-muted-foreground">Painel administrativo</p>
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-0 py-0 md:flex">
+        <div className="px-5 py-6">
+          <Logo />
+        </div>
+        <div className="mx-4 mb-4 rounded-lg border border-sidebar-border bg-sidebar-accent p-3">
+          <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+            Plataforma
+          </div>
+          <div className="font-display text-lg font-semibold text-sidebar-accent-foreground">
+            Administração
           </div>
         </div>
-        <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Plataforma
-        </p>
         {renderNavigation()}
-        <div className="mt-auto rounded-xl border border-border bg-muted/40 p-3">
-          <div className="flex items-center gap-2 text-xs font-medium">
+        <div className="mx-4 mb-5 mt-auto rounded-lg border border-sidebar-border bg-sidebar-accent p-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-sidebar-accent-foreground">
             <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
             Acesso protegido
           </div>
           <p className="mt-1 text-xs text-muted-foreground">Área exclusiva do administrador.</p>
         </div>
       </aside>
-      <div className="min-w-0 flex-1">
-        <div className="sticky top-0 z-30 border-b border-border/70 bg-card px-4 py-3 shadow-sm md:hidden">
-          <div className="flex items-center gap-2">
-            <Store className="size-5 text-primary" aria-hidden="true" />
-            <span className="font-display text-lg font-semibold">BarberCircuit</span>
-            <span className="ml-auto text-xs text-muted-foreground">Admin</span>
+
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            className="absolute inset-0 bg-background/80 backdrop-blur-sm"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu administrativo"
+            className="absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar pb-[env(safe-area-inset-bottom)] shadow-xl"
+          >
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              aria-label={mobileMenuOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"}
-              aria-expanded={mobileMenuOpen}
-              aria-controls="admin-mobile-navigation"
-              className="ml-2 grid size-10 place-items-center rounded-xl border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Fechar menu"
+              className="absolute right-3 top-6 z-10 grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent"
             >
-              <MoreVertical className="size-5" aria-hidden="true" />
+              <X className="size-5" />
             </button>
-          </div>
-          {mobileMenuOpen && (
-            <div
-              id="admin-mobile-navigation"
-              className="absolute inset-x-0 top-full border-b border-border/70 bg-card px-4 py-3 shadow-lg"
-            >
-              <p className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Navegação administrativa
-              </p>
-              {renderNavigation()}
+            <div className="px-5 py-6">
+              <Logo />
             </div>
-          )}
+            <div className="mx-4 mb-4 rounded-lg border border-sidebar-border bg-sidebar-accent p-3">
+              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                Plataforma
+              </div>
+              <div className="font-display text-lg font-semibold text-sidebar-accent-foreground">
+                Administração
+              </div>
+            </div>
+            {renderNavigation(() => setMobileMenuOpen(false))}
+            <div className="mx-4 mb-5 mt-auto rounded-lg border border-sidebar-border bg-sidebar-accent p-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-sidebar-accent-foreground">
+                <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+                Acesso protegido
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Área exclusiva do administrador.
+              </p>
+            </div>
+          </aside>
         </div>
+      )}
+
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-border/70 bg-background/95 px-3 backdrop-blur md:hidden">
+          <button
+            type="button"
+            aria-label="Abrir menu administrativo"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen(true)}
+            className="grid size-10 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted"
+          >
+            <Menu className="size-5" />
+          </button>
+          <Logo />
+          <span className="ml-auto text-xs text-muted-foreground">Admin</span>
+        </header>
         <main className="min-h-dvh bg-background">
           <div className="mx-auto w-full max-w-4xl space-y-6 px-5 py-8">
             <header className="flex flex-col gap-4 border-b border-border/70 pb-6 sm:flex-row sm:items-center sm:justify-between">

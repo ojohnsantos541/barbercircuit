@@ -10,7 +10,6 @@ import { isPasswordSetupHash, RECOVERY_EVENT, RECOVERY_STORAGE_KEY, validateNewP
 export const Route = createFileRoute("/reset-password")({
   validateSearch: (search: Record<string, unknown>) => ({
     redirect: typeof search["redirect"] === "string" && search["redirect"].startsWith("/") && !search["redirect"].startsWith("//") ? search["redirect"] : "/painel",
-    setup: search["setup"] === "invite" ? "invite" : undefined,
   }),
   head: () => ({ meta: [
     { title: "Redefinir senha — BarberCircuit" },
@@ -24,7 +23,7 @@ export const Route = createFileRoute("/reset-password")({
 });
 
 export function ResetPasswordPage() {
-  const { redirect, setup } = Route.useSearch();
+  const { redirect } = Route.useSearch();
   const isCustomerAccess = redirect === "/minha-conta" || redirect.startsWith("/b/");
   const [state, setState] = useState<"checking" | "ready" | "invalid" | "success">("checking");
   const [loading, setLoading] = useState(false);
@@ -38,7 +37,7 @@ export function ResetPasswordPage() {
         const { data, error: authError } = await supabase.auth.getUser();
         if (!active) return;
         const user = data.user;
-        const valid = !authError && user && (passwordSetupHash || setup === "invite" || sessionStorage.getItem(RECOVERY_STORAGE_KEY) === user.id);
+        const valid = !authError && user && (passwordSetupHash || sessionStorage.getItem(RECOVERY_STORAGE_KEY) === user.id);
         if (valid && user) sessionStorage.setItem(RECOVERY_STORAGE_KEY, user.id);
         setState(valid ? "ready" : "invalid");
       } catch {

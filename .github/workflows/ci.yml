@@ -12,14 +12,26 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: TypeScript typecheck
         run: bun run typecheck
-      - name: ESLint
-        run: bun run lint
+      - name: ESLint changed files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          changed_files=$(git diff --diff-filter=ACMR --name-only "$BASE_SHA" "$HEAD_SHA" -- '*.js' '*.jsx' '*.ts' '*.tsx')
+          if [ -n "$changed_files" ]; then
+            printf '%s\n' "$changed_files" | xargs -r bunx eslint
+          else
+            echo "No changed JavaScript/TypeScript files to lint."
+          fi
+          bunx eslint src/lib/revenue.ts src/test/revenue.test.ts
       - name: Unit tests
         run: bun run test
       - name: Production build

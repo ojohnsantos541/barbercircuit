@@ -104,6 +104,7 @@ export const inviteCustomerAccess = createServerFn({ method: "POST" })
     if (!request?.url) throw new Error("Não foi possível preparar o link de ativação.");
     const redirect = new URL("/reset-password", request.url);
     redirect.searchParams.set("redirect", `/b/${encodeURIComponent(shop.slug)}`);
+    redirect.searchParams.set("setup", "invite");
 
     try {
       // The service-role client is loaded only inside this server handler.

@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { myShopQuery } from "@/lib/my-shop";
 import { ShopOnboarding } from "./ShopOnboarding";
 import { useState } from "react";
-import { BarChart3, Calendar, CalendarClock, LayoutDashboard, Menu, Scissors, Settings, Users, UserSquare2, Wallet, X, LogOut } from "lucide-react";
+import { BarChart3, Calendar, CalendarClock, LayoutDashboard, LifeBuoy, Menu, Scissors, Settings, Users, UserSquare2, Wallet, X, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "./ui";
 import { NotificationCenter } from "./NotificationCenter";
@@ -19,6 +19,7 @@ const items = [
   { to: "/painel/financeiro", label: "Financeiro", icon: Wallet },
   { to: "/painel/relatorios", label: "Relatórios", icon: BarChart3 },
   { to: "/painel/configuracoes", label: "Configurações", icon: Settings },
+  { to: "/painel/suporte", label: "Suporte", icon: LifeBuoy },
 ] as const;
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {

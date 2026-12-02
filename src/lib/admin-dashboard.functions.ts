@@ -184,8 +184,103 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
       }),
     );
 
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const allShopRecords: Array<{
+      id: string;
+      name: string;
+      created_at: string;
+      is_active: boolean;
+    }> = [];
+    const shopPageSize = 1000;
+    let shopOffset = 0;
+
+    while (true) {
+      const shopPage = await adminClient
+        .from("barbershops")
+        .select("id, name, created_at, is_active")
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(shopOffset, shopOffset + shopPageSize - 1);
+
+      if (shopPage.error) {
+        console.error(
+          "[Platform admin] Failed to load shop engagement:",
+          shopPage.error.code ?? "UNKNOWN",
+        );
+        throw new Error("Não foi possível calcular os indicadores de atividade.");
+      }
+
+      allShopRecords.push(...(shopPage.data ?? []));
+      if ((shopPage.data ?? []).length < shopPageSize) break;
+      shopOffset += shopPageSize;
+    }
+
+    const recentAppointmentShopIds = new Set<string>();
+    const appointmentPageSize = 1000;
+    let appointmentOffset = 0;
+
+    while (true) {
+      const appointmentPage = await adminClient
+        .from("appointments")
+        .select("barbershop_id")
+        .gte("created_at", thirtyDaysAgo.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(appointmentOffset, appointmentOffset + appointmentPageSize - 1);
+
+      if (appointmentPage.error) {
+        console.error(
+          "[Platform admin] Failed to load recent appointment activity:",
+          appointmentPage.error.code ?? "UNKNOWN",
+        );
+        throw new Error("Não foi possível calcular os indicadores de atividade.");
+      }
+
+      for (const appointment of appointmentPage.data ?? []) {
+        recentAppointmentShopIds.add(appointment.barbershop_id);
+      }
+
+      if ((appointmentPage.data ?? []).length < appointmentPageSize) break;
+      appointmentOffset += appointmentPageSize;
+    }
+
+    const activeShopRecords = allShopRecords.filter((shop) => shop.is_active);
+    const shopsWithRecentActivity = activeShopRecords.filter((shop) =>
+      recentAppointmentShopIds.has(shop.id),
+    );
+    const shopsNeedingAttention = activeShopRecords
+      .filter((shop) => !recentAppointmentShopIds.has(shop.id))
+      .slice(0, 8);
+    const newShops = allShopRecords.filter(
+      (shop) => new Date(shop.created_at) >= thirtyDaysAgo,
+    );
+    const activeNewShops = newShops.filter((shop) => shop.is_active);
+    const activatedNewShops = activeNewShops.filter((shop) =>
+      recentAppointmentShopIds.has(shop.id),
+    );
+
+    const engagement = {
+      activeShopsWithRecentActivity: shopsWithRecentActivity.length,
+      retentionRate: activeShopRecords.length
+        ? Math.round((shopsWithRecentActivity.length / activeShopRecords.length) * 100)
+        : 0,
+      shopsNeedingAttention: activeShopRecords.length - shopsWithRecentActivity.length,
+      attentionShops: shopsNeedingAttention.map((shop) => ({
+        id: shop.id,
+        name: shop.name,
+        createdAt: shop.created_at,
+      })),
+      newShopsLast30Days: newShops.length,
+      newShopActivationRate: activeNewShops.length
+        ? Math.round((activatedNewShops.length / activeNewShops.length) * 100)
+        : 0,
+      activeNewShops: activeNewShops.length,
+      activatedNewShops: activatedNewShops.length,
+    };
+
     return {
       monthlyTrends,
+      engagement,
       totals: {
         shops: shopsResult.count ?? 0,
         activeShops: activeShopsResult.count ?? 0,

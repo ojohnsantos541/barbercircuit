@@ -18,6 +18,7 @@ type SupportTicket = {
   id: string;
   subject: string;
   category: string;
+  description: string;
   status: string;
   priority: string;
   created_at: string;
@@ -320,6 +321,11 @@ function SupportPage() {
                     <p className="mt-1 text-xs text-muted-foreground">Aberto em {dateTime.format(new Date(activeTicket.created_at))}</p>
                   </header>
                   <div className="max-h-[420px] min-h-40 space-y-3 overflow-y-auto p-4">
+                    <article className="mr-auto max-w-[92%] rounded-xl border border-border bg-muted/50 p-3 text-sm">
+                      <p className="mb-1 text-[11px] font-semibold text-muted-foreground">Descrição inicial</p>
+                      <p className="whitespace-pre-wrap leading-6">{activeTicket.description}</p>
+                      <p className="mt-2 text-right text-[10px] text-muted-foreground">{dateTime.format(new Date(activeTicket.created_at))}</p>
+                    </article>
                     {messagesQuery.isPending ? (
                       <p className="text-sm text-muted-foreground">Carregando conversa...</p>
                     ) : messagesQuery.error ? (

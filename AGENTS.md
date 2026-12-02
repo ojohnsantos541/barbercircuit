@@ -37,6 +37,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Application architecture
+- Storage branding writes require active shop ownership; customer account linkage is writable only through trusted verified-identity functions, not owner Data API grants, to preserve suspension and identity boundaries.
 - Appointment writes rely on PostgreSQL exclusion constraints (including the preparation gap) for concurrency integrity; application prechecks only improve feedback, and all owner write paths share appointmentWriteError.
 - Keep tenant-scoped demonstration data behind getShopData; every entity carries shopId to ease future session-scoped access without implying real security.
 - Panel routes live under src/routes/_authenticated/ (Supabase email/password via /auth); public /b/$slug stays outside the gate; root redirects to /painel.

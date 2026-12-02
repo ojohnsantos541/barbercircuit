@@ -1,5 +1,10 @@
 # BarberCircuit — Roadmap de produção
 
+## Correções de segurança selecionadas
+- [x] Bloquear envio, alteração e exclusão de capas e logotipos por proprietários suspensos.
+- [x] Impedir atribuição direta de contas a clientes pelo proprietário, preservando os vínculos verificados.
+- [ ] Ativar proteção contra senhas vazadas no painel do Supabase externo (exige acesso do usuário às configurações de autenticação).
+
 ## Base já conectada ao Supabase
 - [x] Autenticação de proprietários e recuperação de senha.
 - [x] Cadastro e leitura da barbearia do proprietário.

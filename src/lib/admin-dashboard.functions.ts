@@ -185,17 +185,34 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
     );
 
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const allShopsResult = await adminClient
-      .from("barbershops")
-      .select("id, name, created_at, is_active")
-      .order("created_at", { ascending: true });
+    const allShopRecords: Array<{
+      id: string;
+      name: string;
+      created_at: string;
+      is_active: boolean;
+    }> = [];
+    const shopPageSize = 1000;
+    let shopOffset = 0;
 
-    if (allShopsResult.error) {
-      console.error(
-        "[Platform admin] Failed to load shop engagement:",
-        allShopsResult.error.code ?? "UNKNOWN",
-      );
-      throw new Error("Não foi possível calcular os indicadores de atividade.");
+    while (true) {
+      const shopPage = await adminClient
+        .from("barbershops")
+        .select("id, name, created_at, is_active")
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(shopOffset, shopOffset + shopPageSize - 1);
+
+      if (shopPage.error) {
+        console.error(
+          "[Platform admin] Failed to load shop engagement:",
+          shopPage.error.code ?? "UNKNOWN",
+        );
+        throw new Error("Não foi possível calcular os indicadores de atividade.");
+      }
+
+      allShopRecords.push(...(shopPage.data ?? []));
+      if ((shopPage.data ?? []).length < shopPageSize) break;
+      shopOffset += shopPageSize;
     }
 
     const recentAppointmentShopIds = new Set<string>();
@@ -207,6 +224,8 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
         .from("appointments")
         .select("barbershop_id")
         .gte("created_at", thirtyDaysAgo.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(appointmentOffset, appointmentOffset + appointmentPageSize - 1);
 
       if (appointmentPage.error) {
@@ -225,7 +244,7 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
       appointmentOffset += appointmentPageSize;
     }
 
-    const activeShopRecords = (allShopsResult.data ?? []).filter((shop) => shop.is_active);
+    const activeShopRecords = allShopRecords.filter((shop) => shop.is_active);
     const shopsWithRecentActivity = activeShopRecords.filter((shop) =>
       recentAppointmentShopIds.has(shop.id),
     );

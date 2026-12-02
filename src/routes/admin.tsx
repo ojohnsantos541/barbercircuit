@@ -1,4 +1,3 @@
-/* eslint-disable prettier/prettier -- legacy file formatting is outside this change; new chart code is type-checked. */
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

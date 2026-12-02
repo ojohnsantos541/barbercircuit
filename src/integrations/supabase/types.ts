@@ -28,6 +28,7 @@ export type Database = {
           occurred_at: string
           old_values: Json | null
         }
+        ComputedFields: never
         Insert: {
           actor_name: string
           actor_type: string
@@ -79,6 +80,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           barber_id?: string | null
           barbershop_id: string
@@ -166,17 +168,18 @@ export type Database = {
           barbershop_id: string
           created_at: string
           id: string
-          intervals: Json
+          intervals: NonNullable<Json>
           is_available: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           available_date: string
           barber_id: string
           barbershop_id: string
           created_at?: string
           id?: string
-          intervals?: Json
+          intervals?: NonNullable<Json>
           is_available?: boolean
           updated_at?: string
         }
@@ -186,7 +189,7 @@ export type Database = {
           barbershop_id?: string
           created_at?: string
           id?: string
-          intervals?: Json
+          intervals?: NonNullable<Json>
           is_available?: boolean
           updated_at?: string
         }
@@ -217,6 +220,7 @@ export type Database = {
           reason: string | null
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           barber_id: string
           barbershop_id: string
@@ -262,6 +266,7 @@ export type Database = {
           id: string
           start_time: string
         }
+        ComputedFields: never
         Insert: {
           barber_id: string
           barbershop_id: string
@@ -309,6 +314,7 @@ export type Database = {
           specialty: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           agenda_token?: string
@@ -351,6 +357,7 @@ export type Database = {
           previous_is_active: boolean
           reason: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_user_id: string
           barbershop_id: string
@@ -392,6 +399,7 @@ export type Database = {
           open_time: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           barbershop_id: string
           break_end?: string | null
@@ -443,6 +451,7 @@ export type Database = {
           timezone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           cover_image_url?: string | null
@@ -497,6 +506,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           barbershop_id: string
           created_at?: string
@@ -540,6 +550,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           barbershop_id: string
@@ -581,6 +592,7 @@ export type Database = {
           read_at: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           barbershop_id: string
@@ -625,6 +637,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           full_name?: string | null
@@ -651,6 +664,7 @@ export type Database = {
           price: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           barbershop_id: string
@@ -756,7 +770,7 @@ export type Database = {
         }[]
       }
       get_my_customer_appointments: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           appointment_id: string
           barber_name: string

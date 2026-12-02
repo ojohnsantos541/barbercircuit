@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AdminSuporteRouteImport } from './routes/admin.suporte'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as MinhaContaRouteImport } from './routes/minha-conta'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -41,6 +42,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSuporteRoute = AdminSuporteRouteImport.update({
+  id: '/admin/suporte',
+  path: '/admin/suporte',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -136,6 +142,7 @@ const AuthenticatedPainelServicosRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/admin/suporte': typeof AdminSuporteRoute
   '/auth': typeof AuthRoute
   '/minha-conta': typeof MinhaContaRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -156,6 +163,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/admin/suporte': typeof AdminSuporteRoute
   '/auth': typeof AuthRoute
   '/minha-conta': typeof MinhaContaRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -199,6 +207,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/admin/suporte'
     | '/auth'
     | '/minha-conta'
     | '/reset-password'
@@ -219,6 +228,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin'
+    | '/admin/suporte'
     | '/auth'
     | '/minha-conta'
     | '/reset-password'
@@ -239,6 +249,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/admin'
+    | '/admin/suporte'
     | '/auth'
     | '/minha-conta'
     | '/reset-password'
@@ -261,6 +272,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminRoute: typeof AdminRoute
+  AdminSuporteRoute: typeof AdminSuporteRoute
   AuthRoute: typeof AuthRoute
   MinhaContaRoute: typeof MinhaContaRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -290,6 +302,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/suporte': {
+      id: '/admin/suporte'
+      path: '/admin/suporte'
+      fullPath: '/admin/suporte'
+      preLoaderRoute: typeof AdminSuporteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -450,6 +469,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminRoute: AdminRoute,
+  AdminSuporteRoute: AdminSuporteRoute,
   AuthRoute: AuthRoute,
   MinhaContaRoute: MinhaContaRoute,
   ResetPasswordRoute: ResetPasswordRoute,

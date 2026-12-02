@@ -1,11 +1,17 @@
 # BarberCircuit — Roadmap de produção
 
+## Apresentação comercial
+
+- [x] Landing page pública na rota `/`, responsiva e conectada ao cadastro de proprietários.
+
 ## Correções de segurança selecionadas
+
 - [x] Bloquear envio, alteração e exclusão de capas e logotipos por proprietários suspensos.
 - [x] Impedir atribuição direta de contas a clientes pelo proprietário, preservando os vínculos verificados.
 - [ ] Ativar proteção contra senhas vazadas no painel do Supabase externo (exige acesso do usuário às configurações de autenticação).
 
 ## Base já conectada ao Supabase
+
 - [x] Autenticação de proprietários e recuperação de senha.
 - [x] Cadastro e leitura da barbearia do proprietário.
 - [x] Serviços: criar, editar, ativar/desativar e excluir.
@@ -22,6 +28,7 @@
 - [x] Navegação sem fallback para a barbearia fictícia.
 
 ## Notificações e experiência mobile
+
 - [x] Central visual de notificações no painel com eventos de agendamento em tempo real (novos, cancelados, alterados e mudanças de status).
 - [x] Solicitação de permissão para notificações do navegador e registro do service worker.
 - [x] Service worker preparado para exibir notificações push recebidas e abrir a agenda ao tocar.
@@ -31,6 +38,7 @@
 - [ ] Criar tabela de notificações persistentes e gatilhos para histórico durável, incluindo lembretes agendados antes do atendimento.
 
 ## Banco de dados — correções aplicadas diretamente ao Supabase
+
 - [x] Garantir unicidade de `barbershops.owner_user_id` (pré-verificação sem duplicidades).
 - [x] Restringir leitura pública de `barbershops` via RPC de campos mínimos e retirar SELECT direto de `anon`.
 - [x] Alterar `is_shop_owner` para SECURITY INVOKER.
@@ -47,6 +55,7 @@
 - [ ] Criar estrutura de assinaturas, planos, status de cobrança, trial, limites e histórico de pagamentos.
 
 ## Pendências de produto e operação
+
 - [ ] Integrar provedor de cobrança recorrente após definição de provedor e credenciais em Secrets.
 - [ ] Implementar gestão de plano, assinatura, cancelamento, inadimplência e limites por plano.
 - [x] Criar as tabelas `barber_weekly_hours` e `barber_time_blocks` com RLS para o proprietário (ver docs/disponibilidade-barbercircuit.md).
@@ -58,6 +67,7 @@
 - [ ] Configurar domínio, monitoramento, política de privacidade e termos de uso.
 
 ## Observações de integridade
+
 - [x] Reforçar concorrência com exclusão incluindo intervalo de 5 minutos, mensagens no painel e testes PostgreSQL isolados (8 testes PostgreSQL e 43 testes Vitest aprovados; restrição confirmada no Supabase).
 - Não usar dados fictícios como se fossem dados de clientes.
 - Dashboard e relatórios usam `appointments.price`, não o preço atual do catálogo.

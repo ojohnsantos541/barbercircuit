@@ -30,7 +30,7 @@ function NotFoundComponent() {
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Voltar ao painel
+            Voltar ao início
           </Link>
         </div>
       </div>
@@ -39,14 +39,18 @@ function NotFoundComponent() {
 }
 
 function safeErrorDetails(error: unknown): string {
-  const raw = error instanceof Error
-    ? [error.name + ": " + error.message, error.stack].filter(Boolean).join("\\n")
-    : typeof error === "string"
-      ? error
-      : (() => {
-          try { return JSON.stringify(error, null, 2) ?? String(error); }
-          catch { return String(error); }
-        })();
+  const raw =
+    error instanceof Error
+      ? [error.name + ": " + error.message, error.stack].filter(Boolean).join("\\n")
+      : typeof error === "string"
+        ? error
+        : (() => {
+            try {
+              return JSON.stringify(error, null, 2) ?? String(error);
+            } catch {
+              return String(error);
+            }
+          })();
 
   // Keep diagnostics useful without exposing auth credentials or bearer tokens.
   return raw
@@ -95,7 +99,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Voltar ao painel
+            Voltar ao início
           </a>
         </div>
       </div>
@@ -112,12 +116,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "BarberCircuit — Gestão de barbearias" },
-      { name: "description", content: "Software de gestão para barbearias: agenda, clientes, financeiro e agendamento online." },
+      {
+        name: "description",
+        content:
+          "Software de gestão para barbearias: agenda, clientes, financeiro e agendamento online.",
+      },
       { name: "author", content: "BarberCircuit" },
       { property: "og:title", content: "BarberCircuit" },
       { property: "og:description", content: "Gestão premium para barbearias." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#171715" },
     ],
     links: [
       {
@@ -126,10 +135,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "manifest", href: "/manifest.webmanifest" },
-      { name: "theme-color", content: "#171715" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -173,7 +184,8 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /><Toaster /> breaks all child routes. */}
-      <Outlet /><Toaster />
+      <Outlet />
+      <Toaster />
     </QueryClientProvider>
   );
 }

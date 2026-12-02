@@ -3,12 +3,19 @@ import type { PropsWithChildren } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({
-  getUser: vi.fn(), updateUser: vi.fn(), resetPasswordForEmail: vi.fn(),
-  signInWithPassword: vi.fn(), signUp: vi.fn(),
+  getUser: vi.fn(),
+  updateUser: vi.fn(),
+  resetPasswordForEmail: vi.fn(),
+  signInWithPassword: vi.fn(),
+  signUp: vi.fn(),
+}));
+const authSearch = vi.hoisted(() => ({
+  redirect: "/painel",
+  mode: undefined as string | undefined,
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: object) => ({ ...options, useSearch: () => ({ redirect: "/painel" }) }),
+  createFileRoute: () => (options: object) => ({ ...options, useSearch: () => authSearch }),
   useNavigate: () => vi.fn(),
   Link: ({ to, children }: PropsWithChildren<{ to: string }>) => <a href={to}>{children}</a>,
 }));
@@ -20,6 +27,8 @@ import { isRecoveryHash, RECOVERY_STORAGE_KEY, validateNewPassword } from "@/lib
 
 beforeEach(() => {
   vi.resetAllMocks();
+  authSearch.redirect = "/painel";
+  authSearch.mode = undefined;
   sessionStorage.clear();
   window.history.replaceState(null, "", "/");
   auth.getUser.mockResolvedValue({ data: { user: { id: "recovery-user" } }, error: null });
@@ -28,13 +37,32 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("Owner access modes", () => {
+  it("opens owner registration when the signup search parameter is present", () => {
+    authSearch.mode = "cadastrar";
+    render(<AuthPage />);
+    expect(screen.getByRole("heading", { name: "Criar conta" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome completo")).toBeInTheDocument();
+  });
+
+  it("keeps login as the default owner access mode", () => {
+    render(<AuthPage />);
+    expect(screen.getByRole("heading", { name: "Entrar no painel" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nome completo")).not.toBeInTheDocument();
+  });
+});
+
 describe("Password recovery", () => {
   it("requests the recovery email with the same-origin public reset destination", async () => {
     render(<AuthPage />);
     fireEvent.click(screen.getByRole("button", { name: "Esqueceu sua senha?" }));
     fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "owner@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar link de recuperação" }));
-    await waitFor(() => expect(auth.resetPasswordForEmail).toHaveBeenCalledWith("owner@example.com", { redirectTo: `${window.location.origin}/reset-password` }));
+    await waitFor(() =>
+      expect(auth.resetPasswordForEmail).toHaveBeenCalledWith("owner@example.com", {
+        redirectTo: `${window.location.origin}/reset-password`,
+      }),
+    );
     expect(await screen.findByRole("status")).toBeTruthy();
     expect(auth.signInWithPassword).not.toHaveBeenCalled();
   });
@@ -56,8 +84,12 @@ describe("Password recovery", () => {
   it("saves matching passwords through Supabase without a current password", async () => {
     sessionStorage.setItem(RECOVERY_STORAGE_KEY, "recovery-user");
     render(<ResetPasswordPage />);
-    fireEvent.change(await screen.findByLabelText("Nova senha"), { target: { value: "new-secret-123" } });
-    fireEvent.change(screen.getByLabelText("Confirmar nova senha"), { target: { value: "new-secret-123" } });
+    fireEvent.change(await screen.findByLabelText("Nova senha"), {
+      target: { value: "new-secret-123" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirmar nova senha"), {
+      target: { value: "new-secret-123" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Salvar nova senha" }));
     await screen.findByRole("heading", { name: "Senha atualizada" });
     expect(auth.updateUser).toHaveBeenCalledWith({ password: "new-secret-123" });
@@ -67,8 +99,12 @@ describe("Password recovery", () => {
   it("blocks mismatched passwords before contacting Supabase", async () => {
     sessionStorage.setItem(RECOVERY_STORAGE_KEY, "recovery-user");
     render(<ResetPasswordPage />);
-    fireEvent.change(await screen.findByLabelText("Nova senha"), { target: { value: "new-secret-123" } });
-    fireEvent.change(screen.getByLabelText("Confirmar nova senha"), { target: { value: "different-secret" } });
+    fireEvent.change(await screen.findByLabelText("Nova senha"), {
+      target: { value: "new-secret-123" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirmar nova senha"), {
+      target: { value: "different-secret" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Salvar nova senha" }));
     await screen.findByRole("alert");
     expect(auth.updateUser).not.toHaveBeenCalled();
@@ -78,8 +114,12 @@ describe("Password recovery", () => {
     sessionStorage.setItem(RECOVERY_STORAGE_KEY, "recovery-user");
     auth.updateUser.mockResolvedValue({ error: { code: "same_password" } });
     render(<ResetPasswordPage />);
-    fireEvent.change(await screen.findByLabelText("Nova senha"), { target: { value: "new-secret-123" } });
-    fireEvent.change(screen.getByLabelText("Confirmar nova senha"), { target: { value: "new-secret-123" } });
+    fireEvent.change(await screen.findByLabelText("Nova senha"), {
+      target: { value: "new-secret-123" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirmar nova senha"), {
+      target: { value: "new-secret-123" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Salvar nova senha" }));
     await screen.findByRole("alert");
     expect(screen.queryByRole("heading", { name: "Senha atualizada" })).toBeNull();

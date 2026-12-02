@@ -86,19 +86,28 @@
   --sidebar-border: oklch(0.22 0.005 80);
   --sidebar-ring: oklch(0.78 0.12 82);
   --gradient-gold: linear-gradient(135deg, oklch(0.86 0.1 90), oklch(0.72 0.13 75));
-  --gradient-hero: radial-gradient(ellipse at top, oklch(0.25 0.03 80 / 0.7), transparent 60%), linear-gradient(180deg, oklch(0.13 0.004 80), oklch(0.1 0.003 80));
+  --gradient-hero:
+    radial-gradient(ellipse at top, oklch(0.25 0.03 80 / 0.7), transparent 60%),
+    linear-gradient(180deg, oklch(0.13 0.004 80), oklch(0.1 0.003 80));
   --shadow-gold: 0 10px 40px -12px color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
 @layer base {
-  * { border-color: var(--color-border); }
+  * {
+    border-color: var(--color-border);
+  }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
-  h1, h2, h3 { font-family: var(--font-display); letter-spacing: 0; }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: 0;
+  }
 }
 
 @utility text-gold {
@@ -107,9 +116,15 @@
   background-clip: text;
   color: transparent;
 }
-@utility bg-gold { background: var(--gradient-gold); }
-@utility bg-hero { background: var(--gradient-hero); }
-@utility shadow-gold { box-shadow: var(--shadow-gold); }
+@utility bg-gold {
+  background: var(--gradient-gold);
+}
+@utility bg-hero {
+  background: var(--gradient-hero);
+}
+@utility shadow-gold {
+  box-shadow: var(--shadow-gold);
+}
 @utility panel {
   min-width: 0;
   background-color: var(--color-card);
@@ -117,4 +132,98 @@
   border-radius: var(--radius);
 }
 
-.booking-cover { background: linear-gradient(180deg, transparent, var(--background)); }
+.booking-cover {
+  background: linear-gradient(180deg, transparent, var(--background));
+}
+
+/* Public marketing page */
+.landing-hero {
+  isolation: isolate;
+  background:
+    radial-gradient(
+      circle at 82% 24%,
+      color-mix(in oklab, var(--primary) 11%, transparent),
+      transparent 32%
+    ),
+    radial-gradient(
+      circle at 8% 4%,
+      color-mix(in oklab, var(--primary) 6%, transparent),
+      transparent 26%
+    );
+}
+
+.landing-grid {
+  pointer-events: none;
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--border) 35%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--border) 35%, transparent) 1px, transparent 1px);
+  background-size: 52px 52px;
+  mask-image: linear-gradient(to bottom, black, transparent 88%);
+}
+
+.landing-card {
+  transition:
+    transform 220ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+
+.landing-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in oklab, var(--primary) 34%, var(--border));
+  background-color: color-mix(in oklab, var(--card) 88%, var(--primary));
+}
+
+.landing-reveal {
+  animation: landing-reveal 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.landing-delay-2 {
+  animation-delay: 160ms;
+}
+.landing-float {
+  animation: landing-float 5s ease-in-out infinite;
+}
+
+@keyframes landing-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes landing-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .landing-reveal,
+  .landing-float {
+    animation: none;
+  }
+  .landing-card {
+    transition: none;
+  }
+  .landing-card:hover {
+    transform: none;
+  }
+}

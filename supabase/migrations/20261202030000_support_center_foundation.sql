@@ -30,15 +30,14 @@ CREATE TABLE IF NOT EXISTS public.support_tickets (
     CHECK (priority IN ('low', 'normal', 'high', 'urgent')),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  closed_at timestamptz,
-  CONSTRAINT support_tickets_customer_context
-    CHECK (requester_type <> 'customer' OR (
-      (barbershop_id IS NULL AND customer_id IS NULL AND barber_id IS NULL)
-      OR (barbershop_id IS NOT NULL AND customer_id IS NOT NULL)
-    )),
-  CONSTRAINT support_tickets_owner_context
-    CHECK (requester_type <> 'shop_owner' OR barbershop_id IS NOT NULL)
+  closed_at timestamptz
 );
+
+-- Related records may later be deleted. Their foreign keys use ON DELETE SET NULL
+-- so support history remains available to the original requester. The INSERT
+-- RLS policy below validates the full customer/shop/barber relationship when
+-- a new ticket is created; do not add CHECK constraints that would reject the
+-- intentional NULL values produced by those ON DELETE actions.
 
 CREATE TABLE IF NOT EXISTS public.support_messages (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

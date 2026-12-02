@@ -319,9 +319,7 @@ function PlatformAdminDashboard() {
                   <ShieldCheck className="size-3.5" aria-hidden="true" />
                   Área exclusiva do administrador
                 </div>
-                <h1 className="mt-2 text-3xl font-semibold">
-                  {sectionTitles[activeSection]}
-                </h1>
+                <h1 className="mt-2 text-3xl font-semibold">{sectionTitles[activeSection]}</h1>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {sectionDescriptions[activeSection]}
                 </p>

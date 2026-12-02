@@ -12,6 +12,7 @@ import {
   Clock3,
   LayoutDashboard,
   MapPin,
+  MoreVertical,
   Phone,
   Search,
   Scissors,
@@ -118,6 +119,7 @@ type AdminSection = (typeof adminNavigation)[number]["id"];
 
 function PlatformAdminDashboard() {
   const [activeSection, setActiveSection] = useState<AdminSection>("dashboard");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
@@ -234,7 +236,10 @@ function PlatformAdminDashboard() {
           <button
             key={item.id}
             type="button"
-            onClick={() => setActiveSection(item.id)}
+            onClick={() => {
+              setActiveSection(item.id);
+              if (mobile) setMobileMenuOpen(false);
+            }}
             aria-current={isActive ? "page" : undefined}
             className={
               (mobile
@@ -278,13 +283,33 @@ function PlatformAdminDashboard() {
         </div>
       </aside>
       <div className="min-w-0 flex-1">
-        <div className="border-b border-border/70 bg-card px-4 py-3 md:hidden">
-          <div className="mb-3 flex items-center gap-2">
+        <div className="sticky top-0 z-30 border-b border-border/70 bg-card px-4 py-3 shadow-sm md:hidden">
+          <div className="flex items-center gap-2">
             <Store className="size-5 text-primary" aria-hidden="true" />
             <span className="font-display text-lg font-semibold">BarberCircuit</span>
             <span className="ml-auto text-xs text-muted-foreground">Admin</span>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-label={mobileMenuOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="admin-mobile-navigation"
+              className="ml-2 grid size-10 place-items-center rounded-xl border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <MoreVertical className="size-5" aria-hidden="true" />
+            </button>
           </div>
-          {renderNavigation(true)}
+          {mobileMenuOpen && (
+            <div
+              id="admin-mobile-navigation"
+              className="absolute inset-x-0 top-full border-b border-border/70 bg-card px-4 py-3 shadow-lg"
+            >
+              <p className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Navegação administrativa
+              </p>
+              {renderNavigation()}
+            </div>
+          )}
         </div>
         <main className="min-h-dvh bg-background">
           <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">

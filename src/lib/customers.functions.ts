@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { customerIdSchema, customerSchema, normalizeCustomerPhone } from "./customer-schema";
 
@@ -72,6 +74,54 @@ export const saveCustomer = createServerFn({ method: "POST" }).middleware([requi
   if (r.error) throw new Error("Não foi possível salvar o cliente.");
   return r.data;
 });
+
+export const inviteCustomerAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ customerId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const shopId = await shopOf(context);
+    const [{ data: shop, error: shopError }, { data: customer, error: customerError }] = await Promise.all([
+      context.supabase.from("barbershops").select("slug").eq("id", shopId).maybeSingle(),
+      context.supabase.from("customers").select("id,name,email,user_id").eq("id", data.customerId).eq("barbershop_id", shopId).maybeSingle(),
+    ]);
+
+    if (shopError || !shop) throw new Error("Não foi possível localizar sua barbearia.");
+    if (customerError || !customer) throw new Error("Cliente não encontrado nesta barbearia.");
+    if (customer.user_id) return { status: "already_linked" as const };
+    if (!customer.email?.trim()) throw new Error("Adicione um e-mail ao cadastro do cliente antes de enviar o convite.");
+
+    const request = getRequest();
+    if (!request?.url) throw new Error("Não foi possível preparar o link de ativação.");
+    const redirect = new URL("/reset-password", request.url);
+    redirect.searchParams.set("redirect", `/b/${encodeURIComponent(shop.slug)}`);
+
+    try {
+      // The service-role client is loaded only inside this server handler.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { error: inviteError } = await supabaseAdmin.auth.admin.inviteUserByEmail(
+        customer.email.trim().toLowerCase(),
+        {
+          redirectTo: redirect.toString(),
+          data: { full_name: customer.name },
+        },
+      );
+
+      if (inviteError) {
+        const message = inviteError.message.toLowerCase();
+        if (message.includes("already registered") || message.includes("already been registered") || message.includes("user_already_exists")) {
+          return { status: "account_exists" as const };
+        }
+        console.error("[Customer invite] Supabase invitation failed:", inviteError.message);
+        throw new Error("Não foi possível enviar o convite. Verifique a configuração de e-mail e tente novamente.");
+      }
+    } catch (cause) {
+      if (cause instanceof Error && cause.message.startsWith("Não foi possível enviar")) throw cause;
+      console.error("[Customer invite] Invitation could not be completed:", cause);
+      throw new Error("Não foi possível enviar o convite. Tente novamente mais tarde.");
+    }
+
+    return { status: "sent" as const };
+  });
 
 export const deleteCustomer = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => customerIdSchema.parse(i)).handler(async ({ data, context }) => {
   const shopId = await shopOf(context);

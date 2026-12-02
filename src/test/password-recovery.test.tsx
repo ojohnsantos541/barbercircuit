@@ -71,8 +71,6 @@ describe("Customer account registration", () => {
         setCustomerPhone={vi.fn()}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Nome completo"), { target: { value: "Cliente Teste" } });
-    fireEvent.change(screen.getByLabelText("WhatsApp com DDD"), { target: { value: "(11) 99999-9999" } });
     fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "cliente@example.com" } });
     fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "senha-teste-123" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar conta e continuar" }));

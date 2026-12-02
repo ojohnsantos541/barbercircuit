@@ -91,18 +91,18 @@ function MetricCard({
   icon: typeof Store;
 }) {
   return (
-      <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
-            <Icon className="size-5" aria-hidden="true" />
-          </span>
-        </div>
-        <p className="mt-4 font-display text-3xl font-semibold tracking-tight">
-          {value.toLocaleString("pt-BR")}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
-      </section>
+    <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+          <Icon className="size-5" aria-hidden="true" />
+        </span>
+      </div>
+      <p className="mt-4 font-display text-3xl font-semibold tracking-tight">
+        {value.toLocaleString("pt-BR")}
+      </p>
+      <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+    </section>
   );
 }
 
@@ -306,7 +306,7 @@ function PlatformAdminDashboard() {
                 Sessão administrativa protegida
               </div>
             </header>
-    
+
             {error && (
               <section
                 role="alert"
@@ -327,7 +327,7 @@ function PlatformAdminDashboard() {
                 </button>
               </section>
             )}
-    
+
             {isPending ? (
               <div className="rounded-2xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
                 Carregando indicadores da plataforma...
@@ -368,7 +368,7 @@ function PlatformAdminDashboard() {
                     />
                   </section>
                 )}
-    
+
                 {(activeSection === "dashboard" || activeSection === "growth") && (
                   <section className="grid gap-4 md:grid-cols-3">
                     <MetricCard
@@ -391,7 +391,7 @@ function PlatformAdminDashboard() {
                     />
                   </section>
                 )}
-    
+
                 {(activeSection === "attention" || activeSection === "dashboard") && (
                   <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
                     <div className="mb-4">
@@ -438,9 +438,9 @@ function PlatformAdminDashboard() {
                       não significa cancelamento da assinatura.
                     </p>
                   </section>
-    
+
                 )}
-    
+
                 {(activeSection === "growth" || activeSection === "dashboard") && (
                   <section className="grid gap-4 lg:grid-cols-2">
                     <article className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
@@ -504,7 +504,7 @@ function PlatformAdminDashboard() {
                         </ResponsiveContainer>
                       </div>
                     </article>
-      
+
                     <article className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
                       <div className="mb-5">
                         <h2 className="font-display text-lg font-semibold">
@@ -567,9 +567,9 @@ function PlatformAdminDashboard() {
                       </div>
                     </article>
                   </section>
-    
+
                 )}
-    
+
                 {(activeSection === "shops" || activeSection === "monitoring") && (
                   <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
                     <div className="flex flex-col gap-4 border-b border-border/70 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -639,7 +639,7 @@ function PlatformAdminDashboard() {
                         </select>
                       </div>
                     </div>
-      
+
                     {data.shops.length === 0 ? (
                       <div className="p-10 text-center">
                         <Store
@@ -786,7 +786,7 @@ function PlatformAdminDashboard() {
               </>
             ) : null}
           </div>
-    
+
           {selectedShopId && (
             <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-3 sm:p-6">
               <section
@@ -817,7 +817,7 @@ function PlatformAdminDashboard() {
                     <X className="size-4" />
                   </button>
                 </header>
-    
+
                 <div className="space-y-6 p-5 sm:p-6">
                   {detailsQuery.isPending ? (
                     <div className="py-12 text-center text-sm text-muted-foreground">
@@ -867,7 +867,7 @@ function PlatformAdminDashboard() {
                             : "Reativar barbearia"}
                         </button>
                       </div>
-    
+
                       {confirmStatus !== null && (
                         <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
                           <div>
@@ -921,7 +921,7 @@ function PlatformAdminDashboard() {
                           )}
                         </div>
                       )}
-    
+
                       {statusMessage && (
                         <p
                           role="status"
@@ -930,7 +930,7 @@ function PlatformAdminDashboard() {
                           {statusMessage}
                         </p>
                       )}
-    
+
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="rounded-xl border border-border p-4">
                           <p className="text-xs text-muted-foreground">Proprietário</p>
@@ -954,7 +954,7 @@ function PlatformAdminDashboard() {
                           </p>
                         </div>
                       </div>
-    
+
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="flex items-start gap-3 rounded-xl border border-border p-4">
                           <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -997,7 +997,7 @@ function PlatformAdminDashboard() {
                           </div>
                         </div>
                       </div>
-    
+
                       <section>
                         <h3 className="mb-3 font-semibold">Resumo da operação</h3>
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1033,7 +1033,7 @@ function PlatformAdminDashboard() {
                           ))}
                         </div>
                       </section>
-    
+
                       <section>
                         <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                           <div>
@@ -1126,11 +1126,11 @@ function PlatformAdminDashboard() {
                           </ResponsiveContainer>
                         </div>
                         <p className="mt-2 text-xs text-muted-foreground">
-                          A atividade considera a data de criação dos registros, não a data marcada para
-                          o atendimento.
+                          A atividade considera a data de criação dos registros, não a data marcada
+                          para o atendimento.
                         </p>
                       </section>
-    
+
                       <section>
                         <h3 className="mb-3 font-semibold">Histórico de status</h3>
                         {detailsQuery.data.statusHistory.length === 0 ? (

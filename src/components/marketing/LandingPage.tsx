@@ -37,12 +37,36 @@ const navigation = [
 ];
 
 const benefits = [
-  { icon: CalendarDays, label: "Agenda inteligente", description: "Horários organizados conforme a disponibilidade de cada barbeiro." },
-  { icon: CalendarCheck2, label: "Agendamento online", description: "Clientes podem reservar pelo link da barbearia." },
-  { icon: UserRound, label: "Gestão de clientes", description: "Cadastros e histórico de atendimentos." },
-  { icon: UsersRound, label: "Gestão da equipe", description: "Barbeiros, serviços, preços e horários." },
-  { icon: BellRing, label: "Notificações em tempo real", description: "Acompanhe novos agendamentos." },
-  { icon: ChartNoAxesCombined, label: "Relatórios financeiros", description: "Acompanhe o faturamento por período e profissional." },
+  {
+    icon: CalendarDays,
+    label: "Agenda inteligente",
+    description: "Horários organizados conforme a disponibilidade de cada barbeiro.",
+  },
+  {
+    icon: CalendarCheck2,
+    label: "Agendamento online",
+    description: "Clientes podem reservar pelo link da barbearia.",
+  },
+  {
+    icon: UserRound,
+    label: "Gestão de clientes",
+    description: "Cadastros e histórico de atendimentos.",
+  },
+  {
+    icon: UsersRound,
+    label: "Gestão da equipe",
+    description: "Barbeiros, serviços, preços e horários.",
+  },
+  {
+    icon: BellRing,
+    label: "Notificações em tempo real",
+    description: "Acompanhe novos agendamentos.",
+  },
+  {
+    icon: ChartNoAxesCombined,
+    label: "Relatórios financeiros",
+    description: "Acompanhe o faturamento por período e profissional.",
+  },
 ];
 
 const features = [
@@ -97,16 +121,44 @@ const features = [
 ];
 
 const steps = [
-  { number: "01", title: "Crie sua barbearia", description: "Faça seu cadastro e configure as informações do seu negócio." },
-  { number: "02", title: "Organize sua operação", description: "Cadastre barbeiros, serviços, preços e disponibilidades." },
-  { number: "03", title: "Comece a receber agendamentos", description: "Compartilhe seu link e acompanhe sua barbearia pelo painel." },
+  {
+    number: "01",
+    title: "Crie sua barbearia",
+    description: "Faça seu cadastro e configure as informações do seu negócio.",
+  },
+  {
+    number: "02",
+    title: "Organize sua operação",
+    description: "Cadastre barbeiros, serviços, preços e disponibilidades.",
+  },
+  {
+    number: "03",
+    title: "Comece a receber agendamentos",
+    description: "Compartilhe seu link e acompanhe sua barbearia pelo painel.",
+  },
 ];
 
 const differentiators = [
-  { icon: CalendarCheck2, title: "Tudo em um só lugar", description: "Agenda, clientes, equipe e faturamento reunidos em uma única plataforma." },
-  { icon: ChartNoAxesCombined, title: "Acesso de qualquer lugar", description: "Use o BarberCircuit pelo celular ou computador, direto no navegador." },
-  { icon: UsersRound, title: "Mais organização", description: "Cada barbeiro conta com sua própria disponibilidade e horários." },
-  { icon: ShieldCheck, title: "Mais controle", description: "Notificações em tempo real e acompanhamento dos resultados da barbearia." },
+  {
+    icon: CalendarCheck2,
+    title: "Tudo em um só lugar",
+    description: "Agenda, clientes, equipe e faturamento reunidos em uma única plataforma.",
+  },
+  {
+    icon: ChartNoAxesCombined,
+    title: "Acesso de qualquer lugar",
+    description: "Use o BarberCircuit pelo celular ou computador, direto no navegador.",
+  },
+  {
+    icon: UsersRound,
+    title: "Mais organização",
+    description: "Cada barbeiro conta com sua própria disponibilidade e horários.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Mais controle",
+    description: "Notificações em tempo real e acompanhamento dos resultados da barbearia.",
+  },
 ];
 
 const faqs = [
@@ -446,7 +498,9 @@ export function LandingPage() {
               >
                 <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-semibold leading-5 text-secondary-foreground">{label}</p>
+                  <p className="text-xs font-semibold leading-5 text-secondary-foreground">
+                    {label}
+                  </p>
                   <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{description}</p>
                 </div>
               </div>
@@ -610,7 +664,10 @@ export function LandingPage() {
             />
             <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {differentiators.map(({ icon: Icon, title, description }) => (
-                <article key={title} className="rounded-2xl border border-border/70 bg-background/60 p-6">
+                <article
+                  key={title}
+                  className="rounded-2xl border border-border/70 bg-background/60 p-6"
+                >
                   <span className="grid size-11 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
                     <Icon className="size-5" aria-hidden="true" />
                   </span>

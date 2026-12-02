@@ -92,7 +92,7 @@ function MetricCard({
   icon: typeof Store;
 }) {
   return (
-    <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
+    <section className="panel p-5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{label}</p>
         <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -312,16 +312,14 @@ function PlatformAdminDashboard() {
           )}
         </div>
         <main className="min-h-dvh bg-background">
-          <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+          <div className="mx-auto w-full max-w-4xl space-y-6 px-5 py-8">
             <header className="flex flex-col gap-4 border-b border-border/70 pb-6 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
                   <ShieldCheck className="size-3.5" aria-hidden="true" />
                   Área exclusiva do administrador
                 </div>
-                <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-                  {sectionTitles[activeSection]}
-                </h1>
+                <h1 className="mt-2 text-3xl font-semibold">{sectionTitles[activeSection]}</h1>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {sectionDescriptions[activeSection]}
                 </p>
@@ -354,7 +352,7 @@ function PlatformAdminDashboard() {
             )}
 
             {isPending ? (
-              <div className="rounded-2xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
+              <div className="panel p-8 text-center text-sm text-muted-foreground">
                 Carregando indicadores da plataforma...
               </div>
             ) : data ? (
@@ -418,7 +416,7 @@ function PlatformAdminDashboard() {
                 )}
 
                 {(activeSection === "attention" || activeSection === "dashboard") && (
-                  <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
+                  <section className="panel p-5">
                     <div className="mb-4">
                       <h2 className="font-display text-lg font-semibold">
                         Barbearias que precisam de atenção

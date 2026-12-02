@@ -4,17 +4,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Activity,
+  AlertCircle,
   AlertTriangle,
   Building2,
   CalendarCheck,
   CheckCircle2,
   Clock3,
+  LayoutDashboard,
   MapPin,
   Phone,
   Search,
   Scissors,
   ShieldCheck,
   Store,
+  TrendingUp,
   Users,
   X,
 } from "lucide-react";
@@ -103,7 +106,18 @@ function MetricCard({
   );
 }
 
+const adminNavigation = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "shops", label: "Barbearias", icon: Store },
+  { id: "monitoring", label: "Monitoramento", icon: Activity },
+  { id: "growth", label: "Crescimento", icon: TrendingUp },
+  { id: "attention", label: "Atenção", icon: AlertCircle },
+] as const;
+
+type AdminSection = (typeof adminNavigation)[number]["id"];
+
 function PlatformAdminDashboard() {
+  const [activeSection, setActiveSection] = useState<AdminSection>("dashboard");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
@@ -193,8 +207,74 @@ function PlatformAdminDashboard() {
     });
   };
 
+  const sectionTitles: Record<AdminSection, string> = {
+    dashboard: "Dashboard",
+    shops: "Barbearias",
+    monitoring: "Monitoramento individual",
+    growth: "Crescimento",
+    attention: "Atenção",
+  };
+  const sectionDescriptions: Record<AdminSection, string> = {
+    dashboard: "Visão geral da operação e dos principais indicadores da plataforma.",
+    shops: "Pesquise, filtre e gerencie os estabelecimentos cadastrados.",
+    monitoring: "Acompanhe a atividade e consulte os detalhes de cada barbearia.",
+    growth: "Acompanhe novos cadastros, ativação e evolução da plataforma.",
+    attention: "Barbearias ativas sem agendamentos criados nos últimos 30 dias.",
+  };
+
+  const renderNavigation = (mobile = false) => (
+    <nav aria-label="Navegação administrativa" className={mobile ? "flex flex-wrap gap-2" : "space-y-1"}>
+      {adminNavigation.map((item) => {
+        const Icon = item.icon;
+        const isActive = activeSection === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setActiveSection(item.id)}
+            aria-current={isActive ? "page" : undefined}
+            className={(mobile ? "flex items-center gap-2 rounded-xl px-3 py-2 text-sm " : "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm ") + (isActive ? "bg-primary font-medium text-primary-foreground shadow-sm" : "font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground")}
+          >
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
-    <main className="min-h-dvh bg-background">
+    <div className="min-h-dvh bg-background md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border/70 bg-card px-4 py-6 md:flex">
+        <div className="mb-8 flex items-center gap-3 px-2">
+          <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground">
+            <Store className="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="font-display text-lg font-semibold tracking-tight">BarberCircuit</p>
+            <p className="text-xs text-muted-foreground">Painel administrativo</p>
+          </div>
+        </div>
+        <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Plataforma</p>
+        {renderNavigation()}
+        <div className="mt-auto rounded-xl border border-border bg-muted/40 p-3">
+          <div className="flex items-center gap-2 text-xs font-medium">
+            <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+            Acesso protegido
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">Área exclusiva do administrador.</p>
+        </div>
+      </aside>
+      <div className="min-w-0 flex-1">
+        <div className="border-b border-border/70 bg-card px-4 py-3 md:hidden">
+          <div className="mb-3 flex items-center gap-2">
+            <Store className="size-5 text-primary" aria-hidden="true" />
+            <span className="font-display text-lg font-semibold">BarberCircuit</span>
+            <span className="ml-auto text-xs text-muted-foreground">Admin</span>
+          </div>
+          {renderNavigation(true)}
+        </div>
+        <main className="min-h-dvh bg-background">
       <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
         <header className="flex flex-col gap-4 border-b border-border/70 pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -203,10 +283,10 @@ function PlatformAdminDashboard() {
               Área exclusiva do administrador
             </div>
             <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-              Administração
+              {sectionTitles[activeSection]}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Acompanhe a operação e gerencie os estabelecimentos cadastrados no BarberCircuit.
+              {sectionDescriptions[activeSection]}
             </p>
           </div>
           <div className="flex items-center gap-2 self-start rounded-xl border border-border bg-card px-3 py-2 text-xs text-muted-foreground sm:self-auto">
@@ -242,6 +322,7 @@ function PlatformAdminDashboard() {
           </div>
         ) : data ? (
           <>
+            {activeSection === "dashboard" && (
             <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
               <MetricCard
                 label="Barbearias cadastradas"
@@ -296,6 +377,9 @@ function PlatformAdminDashboard() {
               />
             </section>
 
+            )}
+
+            {(activeSection === "attention" || activeSection === "dashboard") && (
             <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
               <div className="mb-4">
                 <h2 className="font-display text-lg font-semibold">
@@ -341,6 +425,9 @@ function PlatformAdminDashboard() {
               </p>
             </section>
 
+            )}
+
+            {(activeSection === "growth" || activeSection === "dashboard") && (
             <section className="grid gap-4 lg:grid-cols-2">
               <article className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
                 <div className="mb-5">
@@ -460,15 +547,22 @@ function PlatformAdminDashboard() {
               </article>
             </section>
 
+            )}
+
+            {(activeSection === "shops" || activeSection === "monitoring") && (
             <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
               <div className="flex flex-col gap-4 border-b border-border/70 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="flex items-center gap-2">
                     <Store className="size-5 text-primary" aria-hidden="true" />
-                    <h2 className="font-display text-xl font-semibold">Barbearias</h2>
+                    <h2 className="font-display text-xl font-semibold">
+                      {activeSection === "monitoring" ? "Monitoramento individual" : "Barbearias"}
+                    </h2>
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Pesquise, filtre e organize todos os estabelecimentos cadastrados.
+                    {activeSection === "monitoring"
+                      ? "Abra os detalhes de uma barbearia para acompanhar agendamentos, histórico e atividade."
+                      : "Pesquise, filtre e organize todos os estabelecimentos cadastrados."}
                   </p>
                 </div>
                 <div className="grid w-full gap-2 sm:w-auto sm:min-w-[560px] sm:grid-cols-[minmax(180px,1fr)_150px_170px]">
@@ -658,6 +752,7 @@ function PlatformAdminDashboard() {
                 </div>
               </footer>
             </section>
+            )}
           </>
         ) : null}
       </div>
@@ -1034,6 +1129,8 @@ function PlatformAdminDashboard() {
           </section>
         </div>
       )}
-    </main>
+        </main>
+      </div>
+    </div>
   );
 }

@@ -843,11 +843,11 @@ function PlatformAdminDashboard() {
                         </p>
                       </div>
                       <span
-                        className={\`inline-flex w-fit items-center rounded-full px-3 py-1 text-xs font-medium \${
+                        className={`inline-flex w-fit items-center rounded-full px-3 py-1 text-xs font-medium ${
                           detailsQuery.data.activity.appointmentsLast30Days > 0
                             ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                             : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                        }\`}
+                        }`}
                       >
                         {detailsQuery.data.activity.appointmentsLast30Days > 0
                           ? "Com atividade nos últimos 30 dias"

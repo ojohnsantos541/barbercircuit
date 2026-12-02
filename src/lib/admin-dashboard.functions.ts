@@ -251,7 +251,7 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
     const shopsNeedingAttention = activeShopRecords
       .filter((shop) => !recentAppointmentShopIds.has(shop.id))
       .slice(0, 8);
-    const newShops = (allShopsResult.data ?? []).filter(
+    const newShops = allShopRecords.filter(
       (shop) => new Date(shop.created_at) >= thirtyDaysAgo,
     );
     const activeNewShops = newShops.filter((shop) => shop.is_active);

@@ -70,8 +70,14 @@ ALTER TABLE public.support_messages ENABLE ROW LEVEL SECURITY;
 -- read only tickets they opened and can create tickets only for themselves.
 REVOKE ALL ON TABLE public.support_tickets FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.support_messages FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT ON TABLE public.support_tickets TO authenticated;
-GRANT SELECT, INSERT ON TABLE public.support_messages TO authenticated;
+GRANT SELECT ON TABLE public.support_tickets TO authenticated;
+GRANT INSERT (
+  requester_user_id, requester_type, barbershop_id, customer_id, barber_id,
+  subject, category, description
+) ON TABLE public.support_tickets TO authenticated;
+GRANT SELECT ON TABLE public.support_messages TO authenticated;
+GRANT INSERT (ticket_id, sender_user_id, sender_type, body)
+  ON TABLE public.support_messages TO authenticated;
 
 DROP POLICY IF EXISTS "Requesters read own support tickets" ON public.support_tickets;
 CREATE POLICY "Requesters read own support tickets"

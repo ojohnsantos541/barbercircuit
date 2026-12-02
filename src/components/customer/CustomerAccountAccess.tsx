@@ -142,6 +142,14 @@ export function CustomerAccountAccess({
           },
         });
         if (signUpError) throw signUpError;
+        // Supabase returns an empty identities array when email signup is attempted
+        // for an address that already belongs to an account (with email confirmations enabled).
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setMode("entrar");
+          setPassword("");
+          setError("Este e-mail já possui uma conta no BarberCircuit. Entre com sua senha ou use “Esqueci minha senha” para redefini-la.");
+          return;
+        }
         setCustomerPhone(normalizedPhone);
         if (data.session && data.user) {
           onAuthenticated(data.user, customerName.trim());
@@ -175,7 +183,9 @@ export function CustomerAccountAccess({
       if (normalized.includes("invalid login") || normalized.includes("invalid_credentials")) {
         setError("E-mail ou senha incorretos.");
       } else if (normalized.includes("already registered") || normalized.includes("user_already_exists")) {
-        setError("Este e-mail já possui conta. Escolha “Já tenho conta” para entrar.");
+        setMode("entrar");
+        setPassword("");
+        setError("Este e-mail já possui uma conta no BarberCircuit. Entre com sua senha ou use “Esqueci minha senha” para redefini-la.");
       } else if (normalized.includes("email not confirmed") || normalized.includes("email_not_confirmed")) {
         setError("Confirme seu e-mail antes de entrar. Confira também a pasta de spam.");
       } else if (normalized.includes("rate limit") || normalized.includes("over_email_send_rate_limit")) {

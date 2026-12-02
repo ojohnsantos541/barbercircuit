@@ -74,7 +74,7 @@ export const requirePlatformAdmin = createMiddleware({ type: "function" })
 
 // Route loaders can call this to decide whether to render the private admin area.
 // All future admin reads and writes must also use requirePlatformAdmin directly.
-export const verifyPlatformAdminAccess = createServerFn({ method: "GET" })
+export const verifyPlatformAdminAccess = createServerFn({ method: "POST" })
   .middleware([requirePlatformAdmin])
   .handler(async ({ context }) => ({
     authorized: true as const,

@@ -393,50 +393,50 @@ function PlatformAdminDashboard() {
                 )}
     
                 {(activeSection === "attention" || activeSection === "dashboard") && (
-                <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
-                  <div className="mb-4">
-                    <h2 className="font-display text-lg font-semibold">
-                      Barbearias que precisam de atenção
-                    </h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Estabelecimentos ativos sem agendamentos criados nos últimos 30 dias.
-                    </p>
-                  </div>
-                  {data.engagement.attentionShops.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                      Todas as barbearias ativas tiveram movimentação nos últimos 30 dias.
-                    </p>
-                  ) : (
-                    <div className="divide-y divide-border">
-                      {data.engagement.attentionShops.map((shop) => (
-                        <div
-                          key={shop.id}
-                          className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                        >
-                          <div>
-                            <p className="font-medium">{shop.name}</p>
-                            <p className="text-xs text-muted-foreground">
-                              Cadastro em {dateFormatter.format(new Date(shop.createdAt))}
-                            </p>
-                          </div>
-                          <span className="inline-flex w-fit items-center rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-                            Sem atividade recente
-                          </span>
-                        </div>
-                      ))}
+                  <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
+                    <div className="mb-4">
+                      <h2 className="font-display text-lg font-semibold">
+                        Barbearias que precisam de atenção
+                      </h2>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Estabelecimentos ativos sem agendamentos criados nos últimos 30 dias.
+                      </p>
                     </div>
-                  )}
-                  {data.engagement.shopsNeedingAttention > data.engagement.attentionShops.length ? (
+                    {data.engagement.attentionShops.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+                        Todas as barbearias ativas tiveram movimentação nos últimos 30 dias.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-border">
+                        {data.engagement.attentionShops.map((shop) => (
+                          <div
+                            key={shop.id}
+                            className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div>
+                              <p className="font-medium">{shop.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                Cadastro em {dateFormatter.format(new Date(shop.createdAt))}
+                              </p>
+                            </div>
+                            <span className="inline-flex w-fit items-center rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                              Sem atividade recente
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {data.engagement.shopsNeedingAttention > data.engagement.attentionShops.length ? (
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        Exibindo {data.engagement.attentionShops.length} de{" "}
+                        {data.engagement.shopsNeedingAttention} barbearias.
+                      </p>
+                    ) : null}
                     <p className="mt-3 text-xs text-muted-foreground">
-                      Exibindo {data.engagement.attentionShops.length} de{" "}
-                      {data.engagement.shopsNeedingAttention} barbearias.
+                      A atividade é calculada pela criação de agendamentos. Ausência de movimentação não
+                      significa cancelamento da assinatura.
                     </p>
-                  ) : null}
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    A atividade é calculada pela criação de agendamentos. Ausência de movimentação não
-                    significa cancelamento da assinatura.
-                  </p>
-                </section>
+                  </section>
     
                 )}
     
@@ -444,7 +444,9 @@ function PlatformAdminDashboard() {
                   <section className="grid gap-4 lg:grid-cols-2">
                     <article className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
                       <div className="mb-5">
-                        <h2 className="font-display text-lg font-semibold">Crescimento de barbearias</h2>
+                        <h2 className="font-display text-lg font-semibold">
+                          Crescimento de barbearias
+                        </h2>
                         <p className="mt-1 text-sm text-muted-foreground">
                           Novos estabelecimentos cadastrados nos últimos seis meses.
                         </p>
@@ -484,7 +486,10 @@ function PlatformAdminDashboard() {
                                 background: "var(--card)",
                                 color: "var(--foreground)",
                               }}
-                              formatter={(value) => [Number(value).toLocaleString("pt-BR"), "Barbearias"]}
+                              formatter={(value) => [
+                          Number(value).toLocaleString("pt-BR"),
+                          "Barbearias",
+                        ]}
                             />
                             <Bar
                               dataKey="shops"
@@ -501,7 +506,9 @@ function PlatformAdminDashboard() {
       
                     <article className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
                       <div className="mb-5">
-                        <h2 className="font-display text-lg font-semibold">Volume de agendamentos</h2>
+                        <h2 className="font-display text-lg font-semibold">
+                          Volume de agendamentos
+                        </h2>
                         <p className="mt-1 text-sm text-muted-foreground">
                           Agendamentos registrados na plataforma por mês.
                         </p>
@@ -569,7 +576,9 @@ function PlatformAdminDashboard() {
                         <div className="flex items-center gap-2">
                           <Store className="size-5 text-primary" aria-hidden="true" />
                           <h2 className="font-display text-xl font-semibold">
-                            {activeSection === "monitoring" ? "Monitoramento individual" : "Barbearias"}
+                            {activeSection === "monitoring"
+                        ? "Monitoramento individual"
+                        : "Barbearias"}
                           </h2>
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">
@@ -632,7 +641,10 @@ function PlatformAdminDashboard() {
       
                     {data.shops.length === 0 ? (
                       <div className="p-10 text-center">
-                        <Store className="mx-auto size-8 text-muted-foreground/60" aria-hidden="true" />
+                        <Store
+                        className="mx-auto size-8 text-muted-foreground/60"
+                        aria-hidden="true"
+                      />
                         <p className="mt-3 font-medium">Nenhuma barbearia cadastrada</p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           Os novos estabelecimentos aparecerão aqui.
@@ -699,7 +711,9 @@ function PlatformAdminDashboard() {
                                   <td className="px-5 py-4 text-muted-foreground">
                                     {shop.address || "—"}
                                   </td>
-                                  <td className="px-5 py-4 text-muted-foreground">{shop.phone || "—"}</td>
+                                  <td className="px-5 py-4 text-muted-foreground">
+                                {shop.phone || "—"}
+                              </td>
                                   <td className="px-5 py-4 text-muted-foreground">
                                     {dateFormatter.format(new Date(shop.created_at))}
                                   </td>
@@ -754,7 +768,10 @@ function PlatformAdminDashboard() {
                           <button
                             type="button"
                             onClick={() =>
-                              setPage((current) => Math.min(data.pagination.totalPages, current + 1))
+                              setPage((current) => Math.min(
+                            data.pagination.totalPages,
+                            current + 1,
+                          ))
                             }
                             disabled={page >= data.pagination.totalPages || isFetching}
                             className="h-9 rounded-lg border border-input px-3 font-medium text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
@@ -783,7 +800,10 @@ function PlatformAdminDashboard() {
                     <p className="text-xs font-medium uppercase tracking-wider text-primary">
                       Gestão do estabelecimento
                     </p>
-                    <h2 id="shop-details-title" className="mt-1 font-display text-2xl font-semibold">
+                    <h2
+                    id="shop-details-title"
+                    className="mt-1 font-display text-2xl font-semibold"
+                  >
                       {detailsQuery.data?.shop.name ?? "Detalhes da barbearia"}
                     </h2>
                   </div>
@@ -959,7 +979,9 @@ function PlatformAdminDashboard() {
                           <div>
                             <p className="text-xs text-muted-foreground">Cadastro</p>
                             <p className="mt-1 text-sm">
-                              {dateTimeFormatter.format(new Date(detailsQuery.data.shop.created_at))}
+                              {dateTimeFormatter.format(new Date(
+                              detailsQuery.data.shop.created_at,
+                            ))}
                             </p>
                           </div>
                         </div>
@@ -968,7 +990,9 @@ function PlatformAdminDashboard() {
                           <div>
                             <p className="text-xs text-muted-foreground">Última atualização</p>
                             <p className="mt-1 text-sm">
-                              {dateTimeFormatter.format(new Date(detailsQuery.data.shop.updated_at))}
+                              {dateTimeFormatter.format(new Date(
+                              detailsQuery.data.shop.updated_at,
+                            ))}
                             </p>
                           </div>
                         </div>
@@ -1015,7 +1039,7 @@ function PlatformAdminDashboard() {
                           <div>
                             <h3 className="font-semibold">Atividade da barbearia</h3>
                             <p className="text-sm text-muted-foreground">
-                              Agendamentos criados nos últimos seis meses.
+                              Agendamentos criados nos últimos seis meses para análise de atividade.
                             </p>
                           </div>
                           <span
@@ -1042,7 +1066,9 @@ function PlatformAdminDashboard() {
                             </p>
                           </div>
                           <div className="rounded-xl border border-border p-4">
-                            <p className="text-xs text-muted-foreground">Último agendamento criado</p>
+                            <p className="text-xs text-muted-foreground">
+                          Último agendamento criado
+                        </p>
                             <p className="mt-1 text-sm font-semibold">
                               {detailsQuery.data.activity.lastAppointmentCreatedAt
                                 ? dateTimeFormatter.format(

@@ -1,0 +1,123 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+type SupportContext = {
+  supabase: import("@supabase/supabase-js").SupabaseClient;
+  userId: string;
+};
+
+async function getOwnedShopId({ supabase, userId }: SupportContext) {
+  const { data, error } = await supabase
+    .from("barbershops")
+    .select("id")
+    .eq("owner_user_id", userId)
+    .maybeSingle();
+
+  if (error || !data) {
+    throw new Error("Não foi possível identificar sua barbearia.");
+  }
+
+  return data.id;
+}
+
+function supportUnavailable(error: { code?: string | null }) {
+  console.error("[Support] Database request failed:", error.code ?? "UNKNOWN");
+  throw new Error(
+    "A Central de Suporte ainda aguarda ativação no banco de dados. Seus dados não foram alterados.",
+  );
+}
+
+const createTicketSchema = z.object({
+  subject: z.string().trim().min(4).max(120),
+  category: z.enum([
+    "appointments",
+    "account_access",
+    "barbershop_profile",
+    "team_and_services",
+    "billing_questions",
+    "technical_issue",
+    "other",
+  ]),
+  description: z.string().trim().min(10).max(5000),
+});
+
+const ticketIdSchema = z.object({ ticketId: z.string().uuid() });
+const replySchema = z.object({
+  ticketId: z.string().uuid(),
+  body: z.string().trim().min(1).max(5000),
+});
+
+export const getMySupportTickets = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const supportDb = context.supabase as any;
+    const { data, error } = await supportDb
+      .from("support_tickets")
+      .select("id, subject, category, status, priority, created_at, updated_at")
+      .eq("requester_user_id", context.userId)
+      .order("updated_at", { ascending: false })
+      .limit(100);
+
+    if (error) supportUnavailable(error);
+    return data ?? [];
+  });
+
+export const createMySupportTicket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => createTicketSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const shopId = await getOwnedShopId(context);
+    const supportDb = context.supabase as any;
+    const { data: ticket, error } = await supportDb
+      .from("support_tickets")
+      .insert({
+        requester_user_id: context.userId,
+        requester_type: "shop_owner",
+        barbershop_id: shopId,
+        subject: data.subject,
+        category: data.category,
+        description: data.description,
+      })
+      .select("id, subject, category, status, priority, created_at, updated_at")
+      .single();
+
+    if (error || !ticket) supportUnavailable(error ?? {});
+    return ticket;
+  });
+
+export const getMySupportMessages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => ticketIdSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const supportDb = context.supabase as any;
+    const { data: messages, error } = await supportDb
+      .from("support_messages")
+      .select("id, ticket_id, sender_user_id, sender_type, body, created_at")
+      .eq("ticket_id", data.ticketId)
+      .order("created_at", { ascending: true })
+      .limit(200);
+
+    if (error) supportUnavailable(error);
+    return messages ?? [];
+  });
+
+export const replyToMySupportTicket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => replySchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const supportDb = context.supabase as any;
+    const { data: message, error } = await supportDb
+      .from("support_messages")
+      .insert({
+        ticket_id: data.ticketId,
+        sender_user_id: context.userId,
+        sender_type: "requester",
+        body: data.body,
+      })
+      .select("id, ticket_id, sender_user_id, sender_type, body, created_at")
+      .single();
+
+    if (error || !message) supportUnavailable(error ?? {});
+    return message;
+  });

@@ -21,10 +21,18 @@ async function getOwnedShopId({ supabase, userId }: SupportContext) {
   return data.id;
 }
 
-function supportUnavailable(error: { code?: string | null }) {
-  console.error("[Support] Database request failed:", error.code ?? "UNKNOWN");
+function handleSupportDatabaseError(error: { code?: string | null; message?: string }) {
+  const code = error.code ?? "UNKNOWN";
+  console.error("[Support] Database request failed:", code, error.message ?? "");
+
+  if (code === "42P01" || code === "PGRST205" || code === "PGRST204") {
+    throw new Error(
+      "A Central de Suporte ainda aguarda ativação no banco de dados. Seus dados não foram alterados.",
+    );
+  }
+
   throw new Error(
-    "A Central de Suporte ainda aguarda ativação no banco de dados. Seus dados não foram alterados.",
+    "Não foi possível concluir a operação de suporte. Verifique sua conexão e tente novamente.",
   );
 }
 
@@ -56,12 +64,12 @@ export const getMySupportTickets = createServerFn({ method: "GET" })
     const supportDb = context.supabase as any;
     const { data, error } = await supportDb
       .from("support_tickets")
-      .select("id, subject, category, status, priority, created_at, updated_at")
+      .select("id, subject, category, description, status, priority, created_at, updated_at")
       .eq("requester_user_id", context.userId)
       .order("updated_at", { ascending: false })
       .limit(100);
 
-    if (error) supportUnavailable(error);
+    if (error) handleSupportDatabaseError(error);
     return data ?? [];
   });
 
@@ -86,7 +94,8 @@ export const createMySupportTicket = createServerFn({ method: "POST" })
       .select("id, subject, category, status, priority, created_at, updated_at")
       .single();
 
-    if (error || !ticket) supportUnavailable(error ?? {});
+    if (error) handleSupportDatabaseError(error);
+    if (!ticket) throw new Error("Não foi possível criar o chamado. Tente novamente.");
     return ticket;
   });
 
@@ -126,6 +135,7 @@ export const replyToMySupportTicket = createServerFn({ method: "POST" })
       .select("id, ticket_id, sender_user_id, sender_type, body, created_at")
       .single();
 
-    if (error || !message) supportUnavailable(error ?? {});
+    if (error) handleSupportDatabaseError(error);
+    if (!message) throw new Error("Não foi possível enviar a resposta. Tente novamente.");
     return message;
   });

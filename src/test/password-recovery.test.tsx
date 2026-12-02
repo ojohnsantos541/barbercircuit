@@ -65,9 +65,9 @@ describe("Customer account registration", () => {
         user={null}
         onAuthenticated={onAuthenticated}
         onSignOut={vi.fn()}
-        customerName=""
+        customerName="Cliente Teste"
         setCustomerName={vi.fn()}
-        customerPhone=""
+        customerPhone="(11) 99999-9999"
         setCustomerPhone={vi.fn()}
       />,
     );

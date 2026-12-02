@@ -43,6 +43,10 @@ CREATE INDEX IF NOT EXISTS barber_weekly_hours_shop_barber_day_idx
   ON public.barber_weekly_hours (barbershop_id, barber_id, day_of_week, start_time);
 
 ALTER TABLE public.barber_weekly_hours ENABLE ROW LEVEL SECURITY;
+-- Production may already have these policies because the tables predate
+-- this recovered migration. Recreate them safely when the migration is replayed.
+DROP POLICY IF EXISTS "Owner manages barber weekly hours"
+  ON public.barber_weekly_hours;
 CREATE POLICY "Owner manages barber weekly hours"
   ON public.barber_weekly_hours
   FOR ALL TO authenticated
@@ -79,6 +83,8 @@ CREATE INDEX IF NOT EXISTS barber_time_blocks_shop_barber_start_idx
   ON public.barber_time_blocks (barbershop_id, barber_id, starts_at);
 
 ALTER TABLE public.barber_time_blocks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Owner manages barber time blocks"
+  ON public.barber_time_blocks;
 CREATE POLICY "Owner manages barber time blocks"
   ON public.barber_time_blocks
   FOR ALL TO authenticated

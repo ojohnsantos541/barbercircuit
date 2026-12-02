@@ -10,6 +10,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   Clock3,
+  Headset,
   LayoutDashboard,
   MapPin,
   Menu,
@@ -269,6 +270,13 @@ function PlatformAdminDashboard() {
           </div>
         </div>
         {renderNavigation()}
+        <a
+          href="/admin/suporte"
+          className="mx-3 mb-3 flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent/60"
+        >
+          <Headset className="size-4 shrink-0" aria-hidden="true" />
+          <span>Central de suporte</span>
+        </a>
         <div className="mx-4 mb-5 mt-auto rounded-lg border border-sidebar-border bg-sidebar-accent p-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-sidebar-accent-foreground">
             <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
@@ -312,6 +320,14 @@ function PlatformAdminDashboard() {
               </div>
             </div>
             {renderNavigation(() => setMobileMenuOpen(false))}
+            <a
+              href="/admin/suporte"
+              onClick={() => setMobileMenuOpen(false)}
+              className="mx-3 mb-3 flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent/60"
+            >
+              <Headset className="size-4 shrink-0" aria-hidden="true" />
+              <span>Central de suporte</span>
+            </a>
             <div className="mx-4 mb-5 mt-auto rounded-lg border border-sidebar-border bg-sidebar-accent p-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-sidebar-accent-foreground">
                 <ShieldCheck className="size-4 text-primary" aria-hidden="true" />

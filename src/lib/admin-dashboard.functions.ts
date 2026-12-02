@@ -7,9 +7,7 @@ import type { Database } from "@/integrations/supabase/types";
 
 function createPlatformAdminClient() {
   const supabaseUrl = process.env["SUPABASE_URL"];
-  const secretKey =
-    process.env["SUPABASE_SECRET_KEY"] ??
-    process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  const secretKey = process.env["SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
 
   if (!supabaseUrl || !secretKey) {
     throw new Error("A chave secreta do Supabase ainda não foi configurada no servidor.");
@@ -39,19 +37,20 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => dashboardInputSchema.parse(input))
   .handler(async ({ data }) => {
     const adminClient = createPlatformAdminClient();
-    const [
-      shopsResult,
-      activeShopsResult,
-      inactiveShopsResult,
-      barbersResult,
-      appointmentsResult,
-    ] = await Promise.all([
-      adminClient.from("barbershops").select("id", { count: "exact", head: true }),
-      adminClient.from("barbershops").select("id", { count: "exact", head: true }).eq("is_active", true),
-      adminClient.from("barbershops").select("id", { count: "exact", head: true }).eq("is_active", false),
-      adminClient.from("barbers").select("id", { count: "exact", head: true }),
-      adminClient.from("appointments").select("id", { count: "exact", head: true }),
-    ]);
+    const [shopsResult, activeShopsResult, inactiveShopsResult, barbersResult, appointmentsResult] =
+      await Promise.all([
+        adminClient.from("barbershops").select("id", { count: "exact", head: true }),
+        adminClient
+          .from("barbershops")
+          .select("id", { count: "exact", head: true })
+          .eq("is_active", true),
+        adminClient
+          .from("barbershops")
+          .select("id", { count: "exact", head: true })
+          .eq("is_active", false),
+        adminClient.from("barbers").select("id", { count: "exact", head: true }),
+        adminClient.from("appointments").select("id", { count: "exact", head: true }),
+      ]);
 
     const totalsError =
       shopsResult.error ??
@@ -61,18 +60,27 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
       appointmentsResult.error;
 
     if (totalsError) {
-      console.error("[Platform admin] Failed to load dashboard totals:", totalsError.code ?? "UNKNOWN");
+      console.error(
+        "[Platform admin] Failed to load dashboard totals:",
+        totalsError.code ?? "UNKNOWN",
+      );
       throw new Error("Não foi possível carregar os indicadores administrativos.");
     }
 
     let shopsQuery = adminClient
       .from("barbershops")
-      .select("id, name, address, phone, slug, created_at, is_active, owner_user_id", { count: "exact" });
+      .select("id, name, address, phone, slug, created_at, is_active, owner_user_id", {
+        count: "exact",
+      });
 
     if (data.status === "active") shopsQuery = shopsQuery.eq("is_active", true);
     if (data.status === "inactive") shopsQuery = shopsQuery.eq("is_active", false);
 
-    const term = data.search.trim().replace(/[%,_()]/g, " ").replace(/\\s+/g, " ").trim();
+    const term = data.search
+      .trim()
+      .replace(/[%,_()]/g, " ")
+      .replace(/\\s+/g, " ")
+      .trim();
     if (term) {
       const profileMatches = await adminClient
         .from("profiles")
@@ -80,7 +88,10 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
         .ilike("full_name", `%${term}%`)
         .limit(500);
       if (profileMatches.error) {
-        console.error("[Platform admin] Failed to search owners:", profileMatches.error.code ?? "UNKNOWN");
+        console.error(
+          "[Platform admin] Failed to search owners:",
+          profileMatches.error.code ?? "UNKNOWN",
+        );
         throw new Error("Não foi possível pesquisar os proprietários.");
       }
       const ownerIds = (profileMatches.data ?? []).map((profile) => profile.id);
@@ -99,7 +110,11 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
     else shopsQuery = shopsQuery.order("created_at", { ascending: false });
 
     const from = (data.page - 1) * data.pageSize;
-    const { data: shops, error: shopsError, count } = await shopsQuery.range(from, from + data.pageSize - 1);
+    const {
+      data: shops,
+      error: shopsError,
+      count,
+    } = await shopsQuery.range(from, from + data.pageSize - 1);
 
     if (shopsError) {
       console.error("[Platform admin] Failed to load shops:", shopsError.code ?? "UNKNOWN");
@@ -111,10 +126,15 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
       ? await adminClient.from("profiles").select("id, full_name").in("id", ownerIds)
       : { data: [], error: null };
     if (ownersResult.error) {
-      console.error("[Platform admin] Failed to load owner names:", ownersResult.error.code ?? "UNKNOWN");
+      console.error(
+        "[Platform admin] Failed to load owner names:",
+        ownersResult.error.code ?? "UNKNOWN",
+      );
       throw new Error("Não foi possível carregar os proprietários das barbearias.");
     }
-    const ownerNames = new Map((ownersResult.data ?? []).map((owner) => [owner.id, owner.full_name]));
+    const ownerNames = new Map(
+      (ownersResult.data ?? []).map((owner) => [owner.id, owner.full_name]),
+    );
     const shopsWithOwners = (shops ?? []).map(({ owner_user_id: _ownerId, ...shop }) => ({
       ...shop,
       owner_name: ownerNames.get(_ownerId) ?? "Nome não informado",
@@ -123,12 +143,16 @@ export const getPlatformAdminDashboard = createServerFn({ method: "GET" })
     const currentMonth = new Date();
     const monthStarts = Array.from({ length: 6 }, (_, index) => {
       const monthOffset = 5 - index;
-      return new Date(Date.UTC(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth() - monthOffset, 1));
+      return new Date(
+        Date.UTC(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth() - monthOffset, 1),
+      );
     });
 
     const monthlyTrends = await Promise.all(
       monthStarts.map(async (monthStart) => {
-        const nextMonth = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 1));
+        const nextMonth = new Date(
+          Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 1),
+        );
         const [monthlyShops, monthlyAppointments] = await Promise.all([
           adminClient
             .from("barbershops")
@@ -190,7 +214,9 @@ export const getPlatformAdminShopDetails = createServerFn({ method: "GET" })
     const adminClient = createPlatformAdminClient();
     const { data: shop, error: shopError } = await adminClient
       .from("barbershops")
-      .select("id,name,slug,address,phone,slogan,logo_url,public_hours_text,timezone,created_at,updated_at,is_active,owner_user_id")
+      .select(
+        "id,name,slug,address,phone,slogan,logo_url,public_hours_text,timezone,created_at,updated_at,is_active,owner_user_id",
+      )
       .eq("id", data.shopId)
       .maybeSingle();
 
@@ -209,10 +235,22 @@ export const getPlatformAdminShopDetails = createServerFn({ method: "GET" })
     ] = await Promise.all([
       adminClient.from("profiles").select("full_name").eq("id", shop.owner_user_id).maybeSingle(),
       adminClient.auth.admin.getUserById(shop.owner_user_id),
-      adminClient.from("barbers").select("id", { count: "exact", head: true }).eq("barbershop_id", shop.id),
-      adminClient.from("services").select("id", { count: "exact", head: true }).eq("barbershop_id", shop.id),
-      adminClient.from("customers").select("id", { count: "exact", head: true }).eq("barbershop_id", shop.id),
-      adminClient.from("appointments").select("id", { count: "exact", head: true }).eq("barbershop_id", shop.id),
+      adminClient
+        .from("barbers")
+        .select("id", { count: "exact", head: true })
+        .eq("barbershop_id", shop.id),
+      adminClient
+        .from("services")
+        .select("id", { count: "exact", head: true })
+        .eq("barbershop_id", shop.id),
+      adminClient
+        .from("customers")
+        .select("id", { count: "exact", head: true })
+        .eq("barbershop_id", shop.id),
+      adminClient
+        .from("appointments")
+        .select("id", { count: "exact", head: true })
+        .eq("barbershop_id", shop.id),
       adminClient
         .from("barbershop_status_history")
         .select("id,previous_is_active,new_is_active,reason,created_at,actor_user_id")

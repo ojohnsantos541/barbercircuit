@@ -1,15 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Building2,
   CalendarCheck,
@@ -32,7 +24,23 @@ import {
 } from "@/lib/admin-dashboard.functions";
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Administração da plataforma — BarberCircuit" }, { name: "description", content: "Gestão das barbearias cadastradas na plataforma BarberCircuit." }, { property: "og:title", content: "Administração da plataforma — BarberCircuit" }, { property: "og:description", content: "Gestão das barbearias cadastradas na plataforma BarberCircuit." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [
+      { title: "Administração da plataforma — BarberCircuit" },
+      {
+        name: "description",
+        content: "Gestão das barbearias cadastradas na plataforma BarberCircuit.",
+      },
+      { property: "og:title", content: "Administração da plataforma — BarberCircuit" },
+      {
+        property: "og:description",
+        content: "Gestão das barbearias cadastradas na plataforma BarberCircuit.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
+  }),
   ssr: false,
   beforeLoad: async () => {
     await verifyPlatformAdminAccess();
@@ -112,8 +120,18 @@ function PlatformAdminDashboard() {
   const queryClient = useQueryClient();
 
   const { data, isPending, error, refetch, isFetching } = useQuery({
-    queryKey: ["platform-admin-dashboard", page, pageSize, statusFilter, debouncedSearch, sortOrder],
-    queryFn: () => getPlatformAdminDashboard({ data: { page, pageSize, status: statusFilter, search: debouncedSearch, sort: sortOrder } }),
+    queryKey: [
+      "platform-admin-dashboard",
+      page,
+      pageSize,
+      statusFilter,
+      debouncedSearch,
+      sortOrder,
+    ],
+    queryFn: () =>
+      getPlatformAdminDashboard({
+        data: { page, pageSize, status: statusFilter, search: debouncedSearch, sort: sortOrder },
+      }),
     staleTime: 30_000,
     placeholderData: (previousData) => previousData,
   });
@@ -139,14 +157,16 @@ function PlatformAdminDashboard() {
       );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["platform-admin-dashboard"] }),
-        queryClient.invalidateQueries({ queryKey: ["platform-admin-shop-details", selectedShopId] }),
+        queryClient.invalidateQueries({
+          queryKey: ["platform-admin-shop-details", selectedShopId],
+        }),
       ]);
     },
   });
 
   const filteredShops = useMemo(() => data?.shops ?? [], [data?.shops]);
 
-    const openDetails = (shopId: string) => {
+  const openDetails = (shopId: string) => {
     setSelectedShopId(shopId);
     setConfirmStatus(null);
     setReason("");
@@ -194,10 +214,15 @@ function PlatformAdminDashboard() {
         </header>
 
         {error && (
-          <section role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+          <section
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/5 p-4"
+          >
             <p className="font-medium text-destructive">Não foi possível carregar o painel.</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {error instanceof Error ? error.message : "Verifique a configuração do servidor e tente novamente."}
+              {error instanceof Error
+                ? error.message
+                : "Verifique a configuração do servidor e tente novamente."}
             </p>
             <button
               type="button"
@@ -248,7 +273,6 @@ function PlatformAdminDashboard() {
               />
             </section>
 
-
             <section className="grid gap-4 lg:grid-cols-2">
               <article className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
                 <div className="mb-5">
@@ -257,18 +281,51 @@ function PlatformAdminDashboard() {
                     Novos estabelecimentos cadastrados nos últimos seis meses.
                   </p>
                 </div>
-                <div className="h-[260px] w-full" role="img" aria-label="Gráfico de novas barbearias cadastradas por mês">
+                <div
+                  className="h-[260px] w-full"
+                  role="img"
+                  aria-label="Gráfico de novas barbearias cadastradas por mês"
+                >
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data.monthlyTrends} margin={{ top: 8, right: 8, left: -20, bottom: 4 }}>
-                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                    <BarChart
+                      data={data.monthlyTrends}
+                      margin={{ top: 8, right: 8, left: -20, bottom: 4 }}
+                    >
+                      <CartesianGrid
+                        stroke="var(--border)"
+                        strokeDasharray="3 3"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="month"
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
+                      />
                       <Tooltip
                         cursor={{ fill: "var(--muted)", opacity: 0.45 }}
-                        contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }}
+                        contentStyle={{
+                          borderRadius: 12,
+                          border: "1px solid var(--border)",
+                          background: "var(--card)",
+                          color: "var(--foreground)",
+                        }}
                         formatter={(value) => [Number(value).toLocaleString("pt-BR"), "Barbearias"]}
                       />
-                      <Bar dataKey="shops" name="Barbearias" fill="currentColor" className="text-primary" radius={[6, 6, 0, 0]} maxBarSize={42} />
+                      <Bar
+                        dataKey="shops"
+                        name="Barbearias"
+                        fill="currentColor"
+                        className="text-primary"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={42}
+                      />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -281,18 +338,54 @@ function PlatformAdminDashboard() {
                     Agendamentos registrados na plataforma por mês.
                   </p>
                 </div>
-                <div className="h-[260px] w-full" role="img" aria-label="Gráfico de agendamentos registrados por mês">
+                <div
+                  className="h-[260px] w-full"
+                  role="img"
+                  aria-label="Gráfico de agendamentos registrados por mês"
+                >
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data.monthlyTrends} margin={{ top: 8, right: 8, left: -20, bottom: 4 }}>
-                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                    <BarChart
+                      data={data.monthlyTrends}
+                      margin={{ top: 8, right: 8, left: -20, bottom: 4 }}
+                    >
+                      <CartesianGrid
+                        stroke="var(--border)"
+                        strokeDasharray="3 3"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="month"
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
+                      />
                       <Tooltip
                         cursor={{ fill: "var(--muted)", opacity: 0.45 }}
-                        contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }}
-                        formatter={(value) => [Number(value).toLocaleString("pt-BR"), "Agendamentos"]}
+                        contentStyle={{
+                          borderRadius: 12,
+                          border: "1px solid var(--border)",
+                          background: "var(--card)",
+                          color: "var(--foreground)",
+                        }}
+                        formatter={(value) => [
+                          Number(value).toLocaleString("pt-BR"),
+                          "Agendamentos",
+                        ]}
                       />
-                      <Bar dataKey="appointments" name="Agendamentos" fill="currentColor" className="text-primary" radius={[6, 6, 0, 0]} maxBarSize={42} />
+                      <Bar
+                        dataKey="appointments"
+                        name="Agendamentos"
+                        fill="currentColor"
+                        className="text-primary"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={42}
+                      />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -312,31 +405,47 @@ function PlatformAdminDashboard() {
                 </div>
                 <div className="grid w-full gap-2 sm:w-auto sm:min-w-[560px] sm:grid-cols-[minmax(180px,1fr)_150px_170px]">
                   <label className="relative block">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden="true"
+                    />
                     <input
                       value={search}
-                      onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+                      onChange={(event) => {
+                        setSearch(event.target.value);
+                        setPage(1);
+                      }}
                       placeholder="Nome, proprietário, telefone..."
                       aria-label="Buscar barbearia ou proprietário"
                       className="h-10 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </label>
-                  <label className="sr-only" htmlFor="shop-status-filter">Filtrar por status</label>
+                  <label className="sr-only" htmlFor="shop-status-filter">
+                    Filtrar por status
+                  </label>
                   <select
                     id="shop-status-filter"
                     value={statusFilter}
-                    onChange={(event) => { setStatusFilter(event.target.value as typeof statusFilter); setPage(1); }}
+                    onChange={(event) => {
+                      setStatusFilter(event.target.value as typeof statusFilter);
+                      setPage(1);
+                    }}
                     className="h-10 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <option value="all">Todos os status</option>
                     <option value="active">Ativas</option>
                     <option value="inactive">Desativadas</option>
                   </select>
-                  <label className="sr-only" htmlFor="shop-sort-order">Ordenar barbearias</label>
+                  <label className="sr-only" htmlFor="shop-sort-order">
+                    Ordenar barbearias
+                  </label>
                   <select
                     id="shop-sort-order"
                     value={sortOrder}
-                    onChange={(event) => { setSortOrder(event.target.value as typeof sortOrder); setPage(1); }}
+                    onChange={(event) => {
+                      setSortOrder(event.target.value as typeof sortOrder);
+                      setPage(1);
+                    }}
                     className="h-10 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <option value="newest">Mais recentes</option>
@@ -366,15 +475,21 @@ function PlatformAdminDashboard() {
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <h3 className="font-medium">{shop.name}</h3>
-                            <p className="mt-1 text-xs text-muted-foreground">Proprietário: {shop.owner_name}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Proprietário: {shop.owner_name}
+                            </p>
                             <p className="mt-1 text-xs text-muted-foreground">
                               Cadastro em {dateFormatter.format(new Date(shop.created_at))}
                             </p>
                           </div>
                           <StatusPill active={shop.is_active} />
                         </div>
-                        <p className="text-sm text-muted-foreground">{shop.address || "Endereço não informado"}</p>
-                        <p className="text-xs text-muted-foreground">{shop.phone || "Telefone não informado"}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {shop.address || "Endereço não informado"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {shop.phone || "Telefone não informado"}
+                        </p>
                         <button
                           type="button"
                           onClick={() => openDetails(shop.id)}
@@ -400,13 +515,22 @@ function PlatformAdminDashboard() {
                       <tbody className="divide-y divide-border/70">
                         {filteredShops.map((shop) => (
                           <tr key={shop.id} className="transition-colors hover:bg-muted/30">
-                            <td className="px-5 py-4"><p className="font-medium">{shop.name}</p><p className="mt-1 text-xs text-muted-foreground">Proprietário: {shop.owner_name}</p></td>
-                            <td className="px-5 py-4 text-muted-foreground">{shop.address || "—"}</td>
+                            <td className="px-5 py-4">
+                              <p className="font-medium">{shop.name}</p>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Proprietário: {shop.owner_name}
+                              </p>
+                            </td>
+                            <td className="px-5 py-4 text-muted-foreground">
+                              {shop.address || "—"}
+                            </td>
                             <td className="px-5 py-4 text-muted-foreground">{shop.phone || "—"}</td>
                             <td className="px-5 py-4 text-muted-foreground">
                               {dateFormatter.format(new Date(shop.created_at))}
                             </td>
-                            <td className="px-5 py-4"><StatusPill active={shop.is_active} /></td>
+                            <td className="px-5 py-4">
+                              <StatusPill active={shop.is_active} />
+                            </td>
                             <td className="px-5 py-4 text-right">
                               <button
                                 type="button"
@@ -440,7 +564,9 @@ function PlatformAdminDashboard() {
                   </button>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <span>Página {data.pagination.page} de {data.pagination.totalPages}</span>
+                  <span>
+                    Página {data.pagination.page} de {data.pagination.totalPages}
+                  </span>
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -452,7 +578,9 @@ function PlatformAdminDashboard() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPage((current) => Math.min(data.pagination.totalPages, current + 1))}
+                      onClick={() =>
+                        setPage((current) => Math.min(data.pagination.totalPages, current + 1))
+                      }
                       disabled={page >= data.pagination.totalPages || isFetching}
                       className="h-9 rounded-lg border border-input px-3 font-medium text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                     >
@@ -476,7 +604,9 @@ function PlatformAdminDashboard() {
           >
             <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-background/95 p-5 backdrop-blur">
               <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-primary">Gestão do estabelecimento</p>
+                <p className="text-xs font-medium uppercase tracking-wider text-primary">
+                  Gestão do estabelecimento
+                </p>
                 <h2 id="shop-details-title" className="mt-1 font-display text-2xl font-semibold">
                   {detailsQuery.data?.shop.name ?? "Detalhes da barbearia"}
                 </h2>
@@ -494,18 +624,33 @@ function PlatformAdminDashboard() {
 
             <div className="space-y-6 p-5 sm:p-6">
               {detailsQuery.isPending ? (
-                <div className="py-12 text-center text-sm text-muted-foreground">Carregando detalhes...</div>
+                <div className="py-12 text-center text-sm text-muted-foreground">
+                  Carregando detalhes...
+                </div>
               ) : detailsQuery.error ? (
-                <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-                  {detailsQuery.error instanceof Error ? detailsQuery.error.message : "Não foi possível carregar os detalhes."}
-                  <button type="button" onClick={() => void detailsQuery.refetch()} className="ml-2 underline">Tentar novamente</button>
+                <div
+                  role="alert"
+                  className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
+                >
+                  {detailsQuery.error instanceof Error
+                    ? detailsQuery.error.message
+                    : "Não foi possível carregar os detalhes."}
+                  <button
+                    type="button"
+                    onClick={() => void detailsQuery.refetch()}
+                    className="ml-2 underline"
+                  >
+                    Tentar novamente
+                  </button>
                 </div>
               ) : detailsQuery.data ? (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
                     <div>
                       <p className="text-xs text-muted-foreground">Status atual</p>
-                      <div className="mt-2"><StatusPill active={detailsQuery.data.shop.is_active} /></div>
+                      <div className="mt-2">
+                        <StatusPill active={detailsQuery.data.shop.is_active} />
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -521,7 +666,9 @@ function PlatformAdminDashboard() {
                           : "bg-primary text-primary-foreground hover:bg-primary/90"
                       }`}
                     >
-                      {detailsQuery.data.shop.is_active ? "Desativar barbearia" : "Reativar barbearia"}
+                      {detailsQuery.data.shop.is_active
+                        ? "Desativar barbearia"
+                        : "Reativar barbearia"}
                     </button>
                   </div>
 
@@ -547,7 +694,9 @@ function PlatformAdminDashboard() {
                           placeholder="Registre o motivo para o histórico administrativo..."
                           className="w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
-                        <span className="block text-right text-xs text-muted-foreground">{reason.length}/300</span>
+                        <span className="block text-right text-xs text-muted-foreground">
+                          {reason.length}/300
+                        </span>
                       </label>
                       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         <button
@@ -569,14 +718,19 @@ function PlatformAdminDashboard() {
                       </div>
                       {statusMutation.error && (
                         <p role="alert" className="text-sm text-destructive">
-                          {statusMutation.error instanceof Error ? statusMutation.error.message : "Não foi possível alterar o status."}
+                          {statusMutation.error instanceof Error
+                            ? statusMutation.error.message
+                            : "Não foi possível alterar o status."}
                         </p>
                       )}
                     </div>
                   )}
 
                   {statusMessage && (
-                    <p role="status" className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-700 dark:text-emerald-400">
+                    <p
+                      role="status"
+                      className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-700 dark:text-emerald-400"
+                    >
                       {statusMessage}
                     </p>
                   )}
@@ -585,7 +739,9 @@ function PlatformAdminDashboard() {
                     <div className="rounded-xl border border-border p-4">
                       <p className="text-xs text-muted-foreground">Proprietário</p>
                       <p className="mt-1 font-medium">{detailsQuery.data.owner.name}</p>
-                      <p className="mt-1 break-all text-sm text-muted-foreground">{detailsQuery.data.owner.email}</p>
+                      <p className="mt-1 break-all text-sm text-muted-foreground">
+                        {detailsQuery.data.owner.email}
+                      </p>
                     </div>
                     <div className="rounded-xl border border-border p-4">
                       <p className="text-xs text-muted-foreground">Link público</p>
@@ -597,26 +753,48 @@ function PlatformAdminDashboard() {
                       >
                         /b/{detailsQuery.data.shop.slug}
                       </a>
-                      <p className="mt-1 text-xs text-muted-foreground">Identificador: {detailsQuery.data.shop.id}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Identificador: {detailsQuery.data.shop.id}
+                      </p>
                     </div>
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="flex items-start gap-3 rounded-xl border border-border p-4">
                       <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                      <div><p className="text-xs text-muted-foreground">Endereço</p><p className="mt-1 text-sm">{detailsQuery.data.shop.address || "Não informado"}</p></div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Endereço</p>
+                        <p className="mt-1 text-sm">
+                          {detailsQuery.data.shop.address || "Não informado"}
+                        </p>
+                      </div>
                     </div>
                     <div className="flex items-start gap-3 rounded-xl border border-border p-4">
                       <Phone className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                      <div><p className="text-xs text-muted-foreground">Telefone</p><p className="mt-1 text-sm">{detailsQuery.data.shop.phone || "Não informado"}</p></div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Telefone</p>
+                        <p className="mt-1 text-sm">
+                          {detailsQuery.data.shop.phone || "Não informado"}
+                        </p>
+                      </div>
                     </div>
                     <div className="flex items-start gap-3 rounded-xl border border-border p-4">
                       <Clock3 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                      <div><p className="text-xs text-muted-foreground">Cadastro</p><p className="mt-1 text-sm">{dateTimeFormatter.format(new Date(detailsQuery.data.shop.created_at))}</p></div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Cadastro</p>
+                        <p className="mt-1 text-sm">
+                          {dateTimeFormatter.format(new Date(detailsQuery.data.shop.created_at))}
+                        </p>
+                      </div>
                     </div>
                     <div className="flex items-start gap-3 rounded-xl border border-border p-4">
                       <Clock3 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                      <div><p className="text-xs text-muted-foreground">Última atualização</p><p className="mt-1 text-sm">{dateTimeFormatter.format(new Date(detailsQuery.data.shop.updated_at))}</p></div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Última atualização</p>
+                        <p className="mt-1 text-sm">
+                          {dateTimeFormatter.format(new Date(detailsQuery.data.shop.updated_at))}
+                        </p>
+                      </div>
                     </div>
                   </div>
 
@@ -624,14 +802,32 @@ function PlatformAdminDashboard() {
                     <h3 className="mb-3 font-semibold">Resumo da operação</h3>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                       {[
-                        { label: "Barbeiros", value: detailsQuery.data.totals.barbers, icon: Scissors },
-                        { label: "Serviços", value: detailsQuery.data.totals.services, icon: Store },
-                        { label: "Clientes", value: detailsQuery.data.totals.customers, icon: Users },
-                        { label: "Agendamentos", value: detailsQuery.data.totals.appointments, icon: CalendarCheck },
+                        {
+                          label: "Barbeiros",
+                          value: detailsQuery.data.totals.barbers,
+                          icon: Scissors,
+                        },
+                        {
+                          label: "Serviços",
+                          value: detailsQuery.data.totals.services,
+                          icon: Store,
+                        },
+                        {
+                          label: "Clientes",
+                          value: detailsQuery.data.totals.customers,
+                          icon: Users,
+                        },
+                        {
+                          label: "Agendamentos",
+                          value: detailsQuery.data.totals.appointments,
+                          icon: CalendarCheck,
+                        },
                       ].map((item) => (
                         <div key={item.label} className="rounded-xl border border-border p-3">
                           <item.icon className="size-4 text-primary" aria-hidden="true" />
-                          <p className="mt-2 text-2xl font-semibold tabular-nums">{item.value.toLocaleString("pt-BR")}</p>
+                          <p className="mt-2 text-2xl font-semibold tabular-nums">
+                            {item.value.toLocaleString("pt-BR")}
+                          </p>
                           <p className="text-xs text-muted-foreground">{item.label}</p>
                         </div>
                       ))}
@@ -647,14 +843,23 @@ function PlatformAdminDashboard() {
                     ) : (
                       <div className="space-y-2">
                         {detailsQuery.data.statusHistory.map((entry) => (
-                          <article key={entry.id} className="flex flex-col gap-1 rounded-xl border border-border p-3 sm:flex-row sm:items-center sm:justify-between">
+                          <article
+                            key={entry.id}
+                            className="flex flex-col gap-1 rounded-xl border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+                          >
                             <div>
                               <p className="text-sm font-medium">
-                                {entry.new_is_active ? "Barbearia reativada" : "Barbearia desativada"}
+                                {entry.new_is_active
+                                  ? "Barbearia reativada"
+                                  : "Barbearia desativada"}
                               </p>
-                              <p className="text-xs text-muted-foreground">{entry.reason || "Sem motivo informado"}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {entry.reason || "Sem motivo informado"}
+                              </p>
                             </div>
-                            <time className="text-xs text-muted-foreground">{dateTimeFormatter.format(new Date(entry.created_at))}</time>
+                            <time className="text-xs text-muted-foreground">
+                              {dateTimeFormatter.format(new Date(entry.created_at))}
+                            </time>
                           </article>
                         ))}
                       </div>

@@ -72,6 +72,22 @@ const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   timeStyle: "short",
 });
 
+
+async function uploadAdminSupportImages(ticketId: string, messageId: string, files: File[]) {
+  for (const file of files) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      throw new Error("Use imagens JPG, PNG ou WebP de até 5 MB.");
+    }
+  }
+  for (const file of files) {
+    const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+    const upload = await createPlatformSupportAttachmentUpload({ data: { ticketId, extension } });
+    const { error } = await supabase.storage.from("support-attachments").uploadToSignedUrl(upload.objectPath, upload.token, file, { contentType: file.type, upsert: false });
+    if (error) throw new Error("Não foi possível enviar uma das imagens. Tente novamente.");
+    await registerPlatformSupportAttachment({ data: { ticketId, messageId, objectPath: upload.objectPath, fileName: file.name, mimeType: file.type as "image/jpeg" | "image/png" | "image/webp", sizeBytes: file.size } });
+  }
+}
+
 function PlatformSupportInbox() {
   const [statusFilter, setStatusFilter] = useState<"all" | TicketStatus>("all");
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
@@ -109,13 +125,18 @@ function PlatformSupportInbox() {
   };
 
   const replyMutation = useMutation({
-    mutationFn: () =>
-      replyToPlatformSupportTicket({
-        data: { ticketId: selectedTicketId!, body: reply.trim() },
-      }),
+    mutationFn: async () => {
+      const message = await replyToPlatformSupportTicket({
+        data: { ticketId: selectedTicketId!, body: reply.trim() || "Imagem anexada" },
+      });
+      await uploadAdminSupportImages(selectedTicketId!, message.id, replyFiles);
+      return message;
+    },
     onSuccess: async () => {
       setReply("");
+      setReplyFiles([]);
       await refreshTickets();
+      if (selectedTicketId) await queryClient.invalidateQueries({ queryKey: ["platform-support-attachments", selectedTicketId] });
     },
   });
 

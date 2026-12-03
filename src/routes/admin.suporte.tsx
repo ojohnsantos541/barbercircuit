@@ -175,10 +175,13 @@ function PlatformSupportInbox() {
         </header>
 
         <div className="grid gap-5 lg:grid-cols-[minmax(280px,0.85fr)_minmax(0,1.4fr)]">
-          <section className="overflow-hidden rounded-2xl border border-border bg-card">
+          <section className={`overflow-hidden rounded-2xl border border-border bg-card ${selectedTicketId ? "hidden lg:block" : "block"}`}>
             <div className="space-y-3 border-b border-border p-4">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-semibold">Chamados recebidos</h2>
+                <div>
+                  <h2 className="font-semibold">Chamados recebidos</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">{ticketsQuery.data?.length ?? 0} exibido(s)</p>
+                </div>
                 <button
                   type="button"
                   onClick={() => void ticketsQuery.refetch()}
@@ -233,8 +236,8 @@ function PlatformSupportInbox() {
                     <p className="text-xs text-muted-foreground">
                       {ticket.requester_type === "shop_owner" ? "Proprietário" : "Cliente"}
                       {ticket.barbershop_id ? " · Barbearia vinculada" : " · Geral"}
-                      {" · "}{categoryLabels[ticket.category] ?? ticket.category}
                     </p>
+                    <p className="text-xs font-medium text-muted-foreground">{categoryLabels[ticket.category] ?? ticket.category}</p>
                     <p className="text-xs text-muted-foreground">
                       {dateTimeFormatter.format(new Date(ticket.created_at))}
                     </p>
@@ -250,7 +253,7 @@ function PlatformSupportInbox() {
             )}
           </section>
 
-          <section className="min-h-[520px] overflow-hidden rounded-2xl border border-border bg-card">
+          <section className={`min-h-[520px] overflow-hidden rounded-2xl border border-border bg-card ${selectedTicketId ? "block" : "hidden lg:block"}`}>
             {!selectedTicketId ? (
               <div className="grid min-h-[520px] place-items-center p-8 text-center">
                 <div>
@@ -264,6 +267,9 @@ function PlatformSupportInbox() {
             ) : selectedTicket ? (
               <>
                 <header className="space-y-3 border-b border-border p-4 sm:p-5">
+                  <button type="button" onClick={() => setSelectedTicketId(null)} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden">
+                    <ArrowLeft className="size-4" /> Voltar aos chamados
+                  </button>
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
                       <p className="text-xs font-medium uppercase tracking-wide text-primary">Detalhes do chamado</p>

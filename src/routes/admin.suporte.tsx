@@ -5,6 +5,7 @@ import { ArrowLeft, Headset, MessageSquare, Send, ShieldCheck } from "lucide-rea
 import {
   getPlatformSupportTickets,
   getPlatformSupportMessages,
+  getPlatformSupportAttachments,
   replyToPlatformSupportTicket,
   setPlatformSupportTicketStatus,
 } from "@/lib/admin-support.functions";
@@ -81,6 +82,12 @@ function PlatformSupportInbox() {
   });
 
   const selectedTicket = ticketsQuery.data?.find((ticket) => ticket.id === selectedTicketId) ?? null;
+
+  const attachmentsQuery = useQuery({
+    queryKey: ["platform-support-attachments", selectedTicketId],
+    queryFn: async () => (await getPlatformSupportAttachments({ data: { ticketId: selectedTicketId! } })) as Array<{ id: string; file_name: string; signed_url: string }>,
+    enabled: Boolean(selectedTicketId),
+  });
 
   const messagesQuery = useQuery({
     queryKey: ["platform-support-messages", selectedTicketId],
@@ -256,6 +263,18 @@ function PlatformSupportInbox() {
                     </label>
                   </div>
                   <p className="whitespace-pre-wrap rounded-xl bg-muted/40 p-3 text-sm">{selectedTicket.description}</p>
+                  {attachmentsQuery.isPending ? (
+                    <p className="text-xs text-muted-foreground">Carregando imagens...</p>
+                  ) : attachmentsQuery.data?.length ? (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {attachmentsQuery.data.map((attachment) => (
+                        <a key={attachment.id} href={attachment.signed_url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-border bg-muted/30">
+                          <img src={attachment.signed_url} alt={attachment.file_name} className="aspect-square w-full object-cover" loading="lazy" />
+                          <span className="block truncate px-2 py-1 text-xs text-muted-foreground">{attachment.file_name}</span>
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
                   {statusMutation.error && (
                     <p role="alert" className="text-sm text-destructive">
                       {statusMutation.error instanceof Error ? statusMutation.error.message : "Não foi possível atualizar o status."}

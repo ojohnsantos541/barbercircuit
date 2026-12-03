@@ -171,6 +171,16 @@ BEGIN
       RAISE EXCEPTION 'Este telefone já está associado a outro cadastro desta barbearia. Fale com a barbearia para corrigir os registros.' USING ERRCODE = '23505';
     END IF;
 
+    IF EXISTS (
+      SELECT 1 FROM public.customers AS c
+      WHERE c.barbershop_id = v_shop_id
+        AND c.id <> v_customer_id
+        AND lower(trim(coalesce(c.email, ''))) = lower(trim(v_email))
+        AND trim(coalesce(c.email, '')) <> ''
+    ) THEN
+      RAISE EXCEPTION 'Este e-mail já está cadastrado para outro cliente desta barbearia.' USING ERRCODE = '23505';
+    END IF;
+
     UPDATE public.customers
     SET name = trim(_customer_name),
         phone = v_phone_digits,
@@ -202,6 +212,16 @@ BEGIN
         END = v_phone_digits
       FOR UPDATE;
 
+      IF EXISTS (
+        SELECT 1 FROM public.customers AS c
+        WHERE c.barbershop_id = v_shop_id
+          AND c.id <> v_customer_id
+          AND lower(trim(coalesce(c.email, ''))) = lower(trim(v_email))
+          AND trim(coalesce(c.email, '')) <> ''
+      ) THEN
+        RAISE EXCEPTION 'Este e-mail já está cadastrado para outro cliente desta barbearia.' USING ERRCODE = '23505';
+      END IF;
+
       -- Refresh contact data while preserving the existing customer ID and any
       -- previously linked Auth identity. Only unlinked records may be claimed.
       UPDATE public.customers
@@ -213,6 +233,15 @@ BEGIN
       WHERE id = v_customer_id
         AND barbershop_id = v_shop_id;
     ELSE
+      IF EXISTS (
+        SELECT 1 FROM public.customers AS c
+        WHERE c.barbershop_id = v_shop_id
+          AND lower(trim(coalesce(c.email, ''))) = lower(trim(v_email))
+          AND trim(coalesce(c.email, '')) <> ''
+      ) THEN
+        RAISE EXCEPTION 'Este e-mail já está cadastrado para outro cliente desta barbearia.' USING ERRCODE = '23505';
+      END IF;
+
       INSERT INTO public.customers(barbershop_id, user_id, name, phone, email)
       VALUES (v_shop_id, v_user_id, trim(_customer_name), v_phone_digits, v_email)
       RETURNING id INTO v_customer_id;

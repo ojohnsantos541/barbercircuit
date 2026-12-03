@@ -124,3 +124,32 @@ export const setPlatformSupportTicketStatus = createServerFn({ method: "POST" })
     }
     return ticket;
   });
+
+
+export const getPlatformSupportAttachments = createServerFn({ method: "POST" })
+  .middleware([attachCatalogAuth, requirePlatformAdmin])
+  .inputValidator((input: unknown) => ticketIdSchema.parse(input))
+  .handler(async ({ data }) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const adminDb = createPlatformAdminClient() as any;
+    const { data: attachments, error } = await adminDb
+      .from("support_attachments")
+      .select("id, ticket_id, object_path, file_name, mime_type, size_bytes, created_at")
+      .eq("ticket_id", data.ticketId)
+      .order("created_at", { ascending: true });
+    if (error) {
+      console.error("[Platform support] Failed to load attachments:", error.code ?? "UNKNOWN");
+      throw new Error("Não foi possível carregar as imagens do chamado.");
+    }
+    return Promise.all((attachments ?? []).map(async (attachment: {
+      id: string; object_path: string;
+    }) => {
+      const { data: signed, error: signedError } = await adminDb.storage
+        .from("support-attachments")
+        .createSignedUrl(attachment.object_path, 300);
+      if (signedError || !signed) {
+        throw new Error("Não foi possível gerar acesso às imagens do chamado.");
+      }
+      return { ...attachment, signed_url: signed.signedUrl };
+    }));
+  });

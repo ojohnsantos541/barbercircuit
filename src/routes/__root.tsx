@@ -57,9 +57,9 @@ function safeErrorDetails(error: unknown): string {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
   const router = useRouter();
   const details = safeErrorDetails(error);
+  console.error(details);
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);

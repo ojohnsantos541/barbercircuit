@@ -1,12 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  Outlet,
-  RouterProvider,
-} from "@tanstack/react-router";
+import { QueryClient } from "@tanstack/react-query";
+import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,7 +10,10 @@ const api = vi.hoisted(() => ({
   reply: vi.fn(),
   status: vi.fn(),
 }));
-vi.mock("@/lib/admin-middleware", () => ({ verifyPlatformAdminAccess: api.verify }));
+vi.mock("@/lib/admin-middleware", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/admin-middleware")>();
+  return { ...actual, verifyPlatformAdminAccess: api.verify };
+});
 vi.mock("@/lib/admin-support.functions", () => ({
   getPlatformSupportTickets: api.tickets,
   getPlatformSupportMessages: api.messages,
@@ -25,8 +21,7 @@ vi.mock("@/lib/admin-support.functions", () => ({
   setPlatformSupportTicketStatus: api.status,
 }));
 
-import { Route as AdminRoute } from "@/routes/admin";
-import { Route as SupportRoute } from "@/routes/admin.suporte";
+import { routeTree } from "@/routeTree.gen";
 
 const ticketId = "50000000-0000-4000-8000-000000000001";
 const ticket = {
@@ -41,22 +36,9 @@ const ticket = {
 
 async function openSupport() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const root = createRootRoute({
-    component: () => (
-      <QueryClientProvider client={queryClient}>
-        <Outlet />
-      </QueryClientProvider>
-    ),
-  });
-  // Exercise the actual layout and inbox options, not a replacement UI.
-  const admin = createRoute({ ...AdminRoute.options, getParentRoute: () => root, path: "admin" });
-  const support = createRoute({
-    ...SupportRoute.options,
-    getParentRoute: () => admin,
-    path: "suporte",
-  });
   const router = createRouter({
-    routeTree: root.addChildren([admin.addChildren([support])]),
+    routeTree,
+    context: { queryClient },
     history: createMemoryHistory({ initialEntries: ["/admin/suporte"] }),
   });
   await router.load();

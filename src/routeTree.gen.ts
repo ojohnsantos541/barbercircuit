@@ -12,11 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminRouteImport } from './routes/admin'
-import { Route as AdminSuporteRouteImport } from './routes/admin.suporte'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as MinhaContaRouteImport } from './routes/minha-conta'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
+import { Route as AdminSuporteRouteImport } from './routes/admin.suporte'
 import { Route as AgendaTokenRouteImport } from './routes/agenda.$token'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as ClienteEntrarRouteImport } from './routes/cliente.entrar'
@@ -29,6 +29,7 @@ import { Route as AuthenticatedPainelDisponibilidadeRouteImport } from './routes
 import { Route as AuthenticatedPainelFinanceiroRouteImport } from './routes/_authenticated/painel.financeiro'
 import { Route as AuthenticatedPainelRelatoriosRouteImport } from './routes/_authenticated/painel.relatorios'
 import { Route as AuthenticatedPainelServicosRouteImport } from './routes/_authenticated/painel.servicos'
+import { Route as AuthenticatedPainelSuporteRouteImport } from './routes/_authenticated/painel.suporte'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -42,11 +43,6 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminSuporteRoute = AdminSuporteRouteImport.update({
-  id: '/admin/suporte',
-  path: '/admin/suporte',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -68,6 +64,11 @@ const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
   id: '/painel',
   path: '/painel',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AdminSuporteRoute = AdminSuporteRouteImport.update({
+  id: '/suporte',
+  path: '/suporte',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AgendaTokenRoute = AgendaTokenRouteImport.update({
   id: '/agenda/$token',
@@ -138,15 +139,21 @@ const AuthenticatedPainelServicosRoute =
     path: '/servicos',
     getParentRoute: () => AuthenticatedPainelRoute,
   } as any)
+const AuthenticatedPainelSuporteRoute =
+  AuthenticatedPainelSuporteRouteImport.update({
+    id: '/suporte',
+    path: '/suporte',
+    getParentRoute: () => AuthenticatedPainelRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
-  '/admin/suporte': typeof AdminSuporteRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/minha-conta': typeof MinhaContaRoute
   '/reset-password': typeof ResetPasswordRoute
   '/painel': typeof AuthenticatedPainelRouteWithChildren
+  '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
@@ -158,15 +165,16 @@ export interface FileRoutesByFullPath {
   '/painel/financeiro': typeof AuthenticatedPainelFinanceiroRoute
   '/painel/relatorios': typeof AuthenticatedPainelRelatoriosRoute
   '/painel/servicos': typeof AuthenticatedPainelServicosRoute
+  '/painel/suporte': typeof AuthenticatedPainelSuporteRoute
   '/painel/': typeof AuthenticatedPainelIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
-  '/admin/suporte': typeof AdminSuporteRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/minha-conta': typeof MinhaContaRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
@@ -178,17 +186,19 @@ export interface FileRoutesByTo {
   '/painel/financeiro': typeof AuthenticatedPainelFinanceiroRoute
   '/painel/relatorios': typeof AuthenticatedPainelRelatoriosRoute
   '/painel/servicos': typeof AuthenticatedPainelServicosRoute
+  '/painel/suporte': typeof AuthenticatedPainelSuporteRoute
   '/painel': typeof AuthenticatedPainelIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/minha-conta': typeof MinhaContaRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRouteWithChildren
+  '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
@@ -200,6 +210,7 @@ export interface FileRoutesById {
   '/_authenticated/painel/financeiro': typeof AuthenticatedPainelFinanceiroRoute
   '/_authenticated/painel/relatorios': typeof AuthenticatedPainelRelatoriosRoute
   '/_authenticated/painel/servicos': typeof AuthenticatedPainelServicosRoute
+  '/_authenticated/painel/suporte': typeof AuthenticatedPainelSuporteRoute
   '/_authenticated/painel/': typeof AuthenticatedPainelIndexRoute
 }
 export interface FileRouteTypes {
@@ -207,11 +218,11 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
-    | '/admin/suporte'
     | '/auth'
     | '/minha-conta'
     | '/reset-password'
     | '/painel'
+    | '/admin/suporte'
     | '/agenda/$token'
     | '/b/$slug'
     | '/cliente/entrar'
@@ -223,15 +234,16 @@ export interface FileRouteTypes {
     | '/painel/financeiro'
     | '/painel/relatorios'
     | '/painel/servicos'
+    | '/painel/suporte'
     | '/painel/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
-    | '/admin/suporte'
     | '/auth'
     | '/minha-conta'
     | '/reset-password'
+    | '/admin/suporte'
     | '/agenda/$token'
     | '/b/$slug'
     | '/cliente/entrar'
@@ -243,17 +255,18 @@ export interface FileRouteTypes {
     | '/painel/financeiro'
     | '/painel/relatorios'
     | '/painel/servicos'
+    | '/painel/suporte'
     | '/painel'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/admin'
-    | '/admin/suporte'
     | '/auth'
     | '/minha-conta'
     | '/reset-password'
     | '/_authenticated/painel'
+    | '/admin/suporte'
     | '/agenda/$token'
     | '/b/$slug'
     | '/cliente/entrar'
@@ -265,14 +278,14 @@ export interface FileRouteTypes {
     | '/_authenticated/painel/financeiro'
     | '/_authenticated/painel/relatorios'
     | '/_authenticated/painel/servicos'
+    | '/_authenticated/painel/suporte'
     | '/_authenticated/painel/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
-  AdminRoute: typeof AdminRoute
-  AdminSuporteRoute: typeof AdminSuporteRoute
+  AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRoute
   MinhaContaRoute: typeof MinhaContaRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -304,13 +317,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/suporte': {
-      id: '/admin/suporte'
-      path: '/admin/suporte'
-      fullPath: '/admin/suporte'
-      preLoaderRoute: typeof AdminSuporteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/auth': {
       id: '/auth'
       path: '/auth'
@@ -338,6 +344,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/painel'
       preLoaderRoute: typeof AuthenticatedPainelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/admin/suporte': {
+      id: '/admin/suporte'
+      path: '/suporte'
+      fullPath: '/admin/suporte'
+      preLoaderRoute: typeof AdminSuporteRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/agenda/$token': {
       id: '/agenda/$token'
@@ -423,6 +436,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPainelServicosRouteImport
       parentRoute: typeof AuthenticatedPainelRoute
     }
+    '/_authenticated/painel/suporte': {
+      id: '/_authenticated/painel/suporte'
+      path: '/suporte'
+      fullPath: '/painel/suporte'
+      preLoaderRoute: typeof AuthenticatedPainelSuporteRouteImport
+      parentRoute: typeof AuthenticatedPainelRoute
+    }
   }
 }
 
@@ -435,6 +455,7 @@ interface AuthenticatedPainelRouteChildren {
   AuthenticatedPainelFinanceiroRoute: typeof AuthenticatedPainelFinanceiroRoute
   AuthenticatedPainelRelatoriosRoute: typeof AuthenticatedPainelRelatoriosRoute
   AuthenticatedPainelServicosRoute: typeof AuthenticatedPainelServicosRoute
+  AuthenticatedPainelSuporteRoute: typeof AuthenticatedPainelSuporteRoute
   AuthenticatedPainelIndexRoute: typeof AuthenticatedPainelIndexRoute
 }
 
@@ -448,6 +469,7 @@ const AuthenticatedPainelRouteChildren: AuthenticatedPainelRouteChildren = {
   AuthenticatedPainelFinanceiroRoute: AuthenticatedPainelFinanceiroRoute,
   AuthenticatedPainelRelatoriosRoute: AuthenticatedPainelRelatoriosRoute,
   AuthenticatedPainelServicosRoute: AuthenticatedPainelServicosRoute,
+  AuthenticatedPainelSuporteRoute: AuthenticatedPainelSuporteRoute,
   AuthenticatedPainelIndexRoute: AuthenticatedPainelIndexRoute,
 }
 
@@ -465,11 +487,20 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface AdminRouteChildren {
+  AdminSuporteRoute: typeof AdminSuporteRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminSuporteRoute: AdminSuporteRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
-  AdminRoute: AdminRoute,
-  AdminSuporteRoute: AdminSuporteRoute,
+  AdminRoute: AdminRouteWithChildren,
   AuthRoute: AuthRoute,
   MinhaContaRoute: MinhaContaRoute,
   ResetPasswordRoute: ResetPasswordRoute,

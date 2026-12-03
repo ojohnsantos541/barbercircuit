@@ -143,6 +143,7 @@ export const replyToMySupportTicket = createServerFn({ method: "POST" })
 
 const supportAttachmentSchema = z.object({
   ticketId: z.string().uuid(),
+  messageId: z.string().uuid().optional(),
   attachments: z.array(z.object({
     objectPath: z.string().min(1).max(500),
     fileName: z.string().min(1).max(255),
@@ -164,6 +165,7 @@ export const registerMySupportAttachments = createServerFn({ method: "POST" })
       }
       return {
         ticket_id: data.ticketId,
+        message_id: data.messageId ?? null,
         uploaded_by: context.userId,
         object_path: attachment.objectPath,
         file_name: attachment.fileName,
@@ -174,7 +176,7 @@ export const registerMySupportAttachments = createServerFn({ method: "POST" })
     const { data: saved, error } = await supportDb
       .from("support_attachments")
       .insert(rows)
-      .select("id, ticket_id, object_path, file_name, mime_type, size_bytes, created_at");
+      .select("id, ticket_id, message_id, object_path, file_name, mime_type, size_bytes, created_at");
     if (error) handleSupportDatabaseError(error);
     return saved ?? [];
   });

@@ -94,7 +94,7 @@ export function OwnerGoogleCallback() {
               Não foi possível concluir o acesso com Google. Tente novamente ou entre com e-mail e senha.
             </p>
             <Button asChild className="w-full">
-              <Link to="/auth" search={{ mode: "cadastrar" }}>
+              <Link to="/auth" search={{ mode: "cadastrar", redirect: "/painel" }}>
                 Voltar ao cadastro e login
               </Link>
             </Button>

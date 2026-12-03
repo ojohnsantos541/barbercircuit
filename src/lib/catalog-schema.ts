@@ -14,6 +14,6 @@ export const barberSchema = z.object({
   specialty: z.string().trim(),
   phone: z.string().trim(),
   active: z.boolean(),
-  photo_url: z.string().url().nullable().optional(),
+  photo_url: z.string().url().nullable(),
 });
 export const deleteCatalogSchema = z.object({ id: z.string().uuid(), kind: z.enum(["services", "barbers"]) });

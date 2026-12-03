@@ -26,6 +26,14 @@ const replySchema = z.object({
   ticketId: z.string().uuid(),
   body: z.string().trim().min(1).max(5000),
 });
+const adminAttachmentSchema = z.object({
+  ticketId: z.string().uuid(),
+  messageId: z.string().uuid(),
+  objectPath: z.string().min(1).max(500),
+  fileName: z.string().min(1).max(255),
+  mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  sizeBytes: z.number().int().positive().max(5 * 1024 * 1024),
+});
 const statusSchema = z.object({
   ticketId: z.string().uuid(),
   status: z.enum(["open", "in_progress", "waiting_user", "resolved", "closed"]),
@@ -152,4 +160,53 @@ export const getPlatformSupportAttachments = createServerFn({ method: "POST" })
       }
       return { ...attachment, signed_url: signed.signedUrl };
     }));
+  });
+
+export const createPlatformSupportAttachmentUpload = createServerFn({ method: "POST" })
+  .middleware([attachCatalogAuth, requirePlatformAdmin])
+  .inputValidator((input: unknown) => z.object({
+    ticketId: z.string().uuid(),
+    extension: z.enum(["jpg", "png", "webp"]),
+  }).parse(input))
+  .handler(async ({ data }) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const adminDb = createPlatformAdminClient() as any;
+    const objectPath = data.ticketId + "/" + crypto.randomUUID() + "." + data.extension;
+    const { data: signed, error } = await adminDb.storage
+      .from("support-attachments")
+      .createSignedUploadUrl(objectPath);
+    if (error || !signed) {
+      console.error("[Platform support] Failed to create attachment upload URL:", error?.name ?? "UNKNOWN");
+      throw new Error("Não foi possível preparar o envio da imagem.");
+    }
+    return { objectPath, token: signed.token };
+  });
+
+export const registerPlatformSupportAttachment = createServerFn({ method: "POST" })
+  .middleware([attachCatalogAuth, requirePlatformAdmin])
+  .inputValidator((input: unknown) => adminAttachmentSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    if (!data.objectPath.startsWith(data.ticketId + "/")) {
+      throw new Error("Anexo inválido para este chamado.");
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const adminDb = createPlatformAdminClient() as any;
+    const { data: saved, error } = await adminDb
+      .from("support_attachments")
+      .insert({
+        ticket_id: data.ticketId,
+        message_id: data.messageId,
+        uploaded_by: context.adminUserId,
+        object_path: data.objectPath,
+        file_name: data.fileName,
+        mime_type: data.mimeType,
+        size_bytes: data.sizeBytes,
+      })
+      .select("id, ticket_id, message_id, object_path, file_name, mime_type, size_bytes, created_at")
+      .single();
+    if (error || !saved) {
+      console.error("[Platform support] Failed to register attachment:", error?.code ?? "UNKNOWN");
+      throw new Error("A imagem foi enviada, mas não foi possível vinculá-la à resposta.");
+    }
+    return saved;
   });

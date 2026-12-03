@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Headset, MessageSquare, Send, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Headset, MessageSquare, Paperclip, Send, ShieldCheck } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import {
   getPlatformSupportTickets,
   getPlatformSupportMessages,
   getPlatformSupportAttachments,
   replyToPlatformSupportTicket,
+  createPlatformSupportAttachmentUpload,
+  registerPlatformSupportAttachment,
   setPlatformSupportTicketStatus,
 } from "@/lib/admin-support.functions";
 
@@ -69,10 +72,27 @@ const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   timeStyle: "short",
 });
 
+
+async function uploadAdminSupportImages(ticketId: string, messageId: string, files: File[]) {
+  for (const file of files) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      throw new Error("Use imagens JPG, PNG ou WebP de até 5 MB.");
+    }
+  }
+  for (const file of files) {
+    const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+    const upload = await createPlatformSupportAttachmentUpload({ data: { ticketId, extension } });
+    const { error } = await supabase.storage.from("support-attachments").uploadToSignedUrl(upload.objectPath, upload.token, file, { contentType: file.type, upsert: false });
+    if (error) throw new Error("Não foi possível enviar uma das imagens. Tente novamente.");
+    await registerPlatformSupportAttachment({ data: { ticketId, messageId, objectPath: upload.objectPath, fileName: file.name, mimeType: file.type as "image/jpeg" | "image/png" | "image/webp", sizeBytes: file.size } });
+  }
+}
+
 function PlatformSupportInbox() {
   const [statusFilter, setStatusFilter] = useState<"all" | TicketStatus>("all");
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [reply, setReply] = useState("");
+  const [replyFiles, setReplyFiles] = useState<File[]>([]);
   const queryClient = useQueryClient();
 
   const ticketsQuery = useQuery({
@@ -105,13 +125,18 @@ function PlatformSupportInbox() {
   };
 
   const replyMutation = useMutation({
-    mutationFn: () =>
-      replyToPlatformSupportTicket({
-        data: { ticketId: selectedTicketId!, body: reply.trim() },
-      }),
+    mutationFn: async () => {
+      const message = await replyToPlatformSupportTicket({
+        data: { ticketId: selectedTicketId!, body: reply.trim() || "Imagem anexada" },
+      });
+      await uploadAdminSupportImages(selectedTicketId!, message.id, replyFiles);
+      return message;
+    },
     onSuccess: async () => {
       setReply("");
+      setReplyFiles([]);
       await refreshTickets();
+      if (selectedTicketId) await queryClient.invalidateQueries({ queryKey: ["platform-support-attachments", selectedTicketId] });
     },
   });
 
@@ -323,6 +348,25 @@ function PlatformSupportInbox() {
                   }}
                 >
                   <label htmlFor="support-admin-reply" className="block text-sm font-medium">Responder ao solicitante</label>
+                  <div>
+                    <label htmlFor="support-admin-reply-attachments" className="mb-2 flex items-center gap-2 text-sm font-medium">
+                      <Paperclip className="size-4" /> Anexar fotos (opcional)
+                    </label>
+                    <input
+                      id="support-admin-reply-attachments"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={(event) => setReplyFiles(Array.from(event.target.files ?? []).slice(0, 5))}
+                      className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-sm file:font-medium"
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">Até 5 imagens, JPG, PNG ou WebP, máximo de 5 MB cada.</p>
+                    {replyFiles.length > 0 && (
+                      <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                        {replyFiles.map((file) => <li key={file.name + file.lastModified}>{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</li>)}
+                      </ul>
+                    )}
+                  </div>
                   <textarea
                     id="support-admin-reply"
                     value={reply}
@@ -341,7 +385,7 @@ function PlatformSupportInbox() {
                     <p className="text-xs text-muted-foreground">{reply.length}/5000 caracteres</p>
                     <button
                       type="submit"
-                      disabled={!reply.trim() || replyMutation.isPending || selectedTicket.status === "closed" || selectedTicket.status === "resolved"}
+                      disabled={(!reply.trim() && !replyFiles.length) || replyFiles.length > 5 || replyFiles.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) || replyMutation.isPending || selectedTicket.status === "closed" || selectedTicket.status === "resolved"}
                       className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Send className="size-4" />

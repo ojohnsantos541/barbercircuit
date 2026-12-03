@@ -24,7 +24,7 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 import { AuthPage } from "@/routes/auth";
 import { CustomerAccountAccess } from "@/components/customer/CustomerAccountAccess";
 import { ResetPasswordPage } from "@/routes/reset-password";
-import { isRecoveryHash, RECOVERY_STORAGE_KEY, validateNewPassword } from "@/lib/password-recovery";
+import { RECOVERY_STORAGE_KEY, validateNewPassword } from "@/lib/password-recovery";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -102,6 +102,13 @@ describe("Password recovery", () => {
     expect(auth.updateUser).not.toHaveBeenCalled();
   });
 
+  it("does not accept a manually forged recovery hash for a signed-in user", async () => {
+    window.history.replaceState(null, "", "/reset-password#type=recovery&access_token=fake-token");
+    render(<ResetPasswordPage />);
+    await screen.findByRole("heading", { name: "Link inválido ou expirado" });
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+
   it("rejects an expired recovery session", async () => {
     sessionStorage.setItem(RECOVERY_STORAGE_KEY, "recovery-user");
     auth.getUser.mockResolvedValue({ data: { user: null }, error: new Error("expired") });
@@ -153,12 +160,6 @@ describe("Password recovery", () => {
     await screen.findByRole("alert");
     expect(screen.queryByRole("heading", { name: "Senha atualizada" })).toBeNull();
     expect(sessionStorage.getItem(RECOVERY_STORAGE_KEY)).toBe("recovery-user");
-  });
-
-  it("recognizes only error-free recovery hashes", () => {
-    expect(isRecoveryHash("#type=recovery&access_token=example")).toBe(true);
-    expect(isRecoveryHash("#type=signup")).toBe(false);
-    expect(isRecoveryHash("#type=recovery&error_code=otp_expired")).toBe(false);
   });
 
   it("enforces the existing six-character password minimum", () => {

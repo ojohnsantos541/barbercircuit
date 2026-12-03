@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requirePlatformAdmin } from "@/lib/admin-middleware";
+import { attachCatalogAuth } from "@/lib/attach-auth";
 import type { Database } from "@/integrations/supabase/types";
 
 function createPlatformAdminClient() {
@@ -31,7 +32,7 @@ const statusSchema = z.object({
 });
 
 export const getPlatformSupportTickets = createServerFn({ method: "POST" })
-  .middleware([requirePlatformAdmin])
+  .middleware([attachCatalogAuth, requirePlatformAdmin])
   .inputValidator((input: unknown) => listSchema.parse(input))
   .handler(async ({ data }) => {
     // Support tables are not yet included in generated Supabase types.
@@ -52,7 +53,7 @@ export const getPlatformSupportTickets = createServerFn({ method: "POST" })
   });
 
 export const getPlatformSupportMessages = createServerFn({ method: "POST" })
-  .middleware([requirePlatformAdmin])
+  .middleware([attachCatalogAuth, requirePlatformAdmin])
   .inputValidator((input: unknown) => ticketIdSchema.parse(input))
   .handler(async ({ data }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,7 +72,7 @@ export const getPlatformSupportMessages = createServerFn({ method: "POST" })
   });
 
 export const replyToPlatformSupportTicket = createServerFn({ method: "POST" })
-  .middleware([requirePlatformAdmin])
+  .middleware([attachCatalogAuth, requirePlatformAdmin])
   .inputValidator((input: unknown) => replySchema.parse(input))
   .handler(async ({ data, context }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -102,7 +103,7 @@ export const replyToPlatformSupportTicket = createServerFn({ method: "POST" })
   });
 
 export const setPlatformSupportTicketStatus = createServerFn({ method: "POST" })
-  .middleware([requirePlatformAdmin])
+  .middleware([attachCatalogAuth, requirePlatformAdmin])
   .inputValidator((input: unknown) => statusSchema.parse(input))
   .handler(async ({ data }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

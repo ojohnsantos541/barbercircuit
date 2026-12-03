@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/barber/ui";
-import { isRecoveryHash, RECOVERY_EVENT, RECOVERY_STORAGE_KEY, validateNewPassword } from "@/lib/password-recovery";
+import { RECOVERY_EVENT, RECOVERY_STORAGE_KEY, validateNewPassword } from "@/lib/password-recovery";
 
 export const Route = createFileRoute("/reset-password")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -31,14 +31,14 @@ export function ResetPasswordPage() {
 
   useEffect(() => {
     let active = true;
-    const recoveryHash = isRecoveryHash(window.location.hash);
     async function check() {
       try {
         const { data, error: authError } = await supabase.auth.getUser();
         if (!active) return;
         const user = data.user;
-        const valid = !authError && user && (recoveryHash || sessionStorage.getItem(RECOVERY_STORAGE_KEY) === user.id);
-        if (valid && user) sessionStorage.setItem(RECOVERY_STORAGE_KEY, user.id);
+        // Only the PASSWORD_RECOVERY auth event in the root route can set this marker.
+        // A URL hash is user-controlled and must never authorize password changes.
+        const valid = !authError && user && sessionStorage.getItem(RECOVERY_STORAGE_KEY) === user.id;
         setState(valid ? "ready" : "invalid");
       } catch {
         if (active) setState("invalid");

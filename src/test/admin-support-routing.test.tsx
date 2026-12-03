@@ -10,7 +10,10 @@ const api = vi.hoisted(() => ({
   reply: vi.fn(),
   status: vi.fn(),
 }));
-vi.mock("@/lib/admin-middleware", () => ({ verifyPlatformAdminAccess: api.verify }));
+vi.mock("@/lib/admin-middleware", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/admin-middleware")>();
+  return { ...actual, verifyPlatformAdminAccess: api.verify };
+});
 vi.mock("@/lib/admin-support.functions", () => ({
   getPlatformSupportTickets: api.tickets,
   getPlatformSupportMessages: api.messages,

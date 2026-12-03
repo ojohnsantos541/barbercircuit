@@ -20,6 +20,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminSuporteRouteImport } from './routes/admin.suporte'
 import { Route as AgendaTokenRouteImport } from './routes/agenda.$token'
 import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
+import { Route as AuthOwnerGoogleRouteImport } from './routes/auth_.owner-google'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as ClienteEntrarRouteImport } from './routes/cliente.entrar'
 import { Route as AuthenticatedPainelIndexRouteImport } from './routes/_authenticated/painel.index'
@@ -85,6 +86,11 @@ const AgendaTokenRoute = AgendaTokenRouteImport.update({
 const AuthGoogleRoute = AuthGoogleRouteImport.update({
   id: '/auth_/google',
   path: '/auth/google',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthOwnerGoogleRoute = AuthOwnerGoogleRouteImport.update({
+  id: '/auth_/owner-google',
+  path: '/auth/owner-google',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BSlugRoute = BSlugRouteImport.update({
@@ -168,6 +174,8 @@ export interface FileRoutesByFullPath {
   '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/auth/google': typeof AuthGoogleRoute
+  '/auth/owner-google': typeof AuthOwnerGoogleRoute
+  '/auth/owner-google': typeof AuthOwnerGoogleRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
   '/admin/': typeof AdminIndexRoute
@@ -216,6 +224,7 @@ export interface FileRoutesById {
   '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/auth_/google': typeof AuthGoogleRoute
+  '/auth_/owner-google': typeof AuthOwnerGoogleRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
   '/admin/': typeof AdminIndexRoute
@@ -242,6 +251,7 @@ export interface FileRouteTypes {
     | '/admin/suporte'
     | '/agenda/$token'
     | '/auth/google'
+    | '/auth/owner-google'
     | '/b/$slug'
     | '/cliente/entrar'
     | '/admin/'
@@ -289,6 +299,7 @@ export interface FileRouteTypes {
     | '/admin/suporte'
     | '/agenda/$token'
     | '/auth_/google'
+    | '/auth_/owner-google'
     | '/b/$slug'
     | '/cliente/entrar'
     | '/admin/'
@@ -313,6 +324,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   AgendaTokenRoute: typeof AgendaTokenRoute
   AuthGoogleRoute: typeof AuthGoogleRoute
+  AuthOwnerGoogleRoute: typeof AuthOwnerGoogleRoute
   BSlugRoute: typeof BSlugRoute
   ClienteEntrarRoute: typeof ClienteEntrarRoute
 }
@@ -394,6 +406,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/google'
       fullPath: '/auth/google'
       preLoaderRoute: typeof AuthGoogleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth_/owner-google': {
+      id: '/auth_/owner-google'
+      path: '/auth/owner-google'
+      fullPath: '/auth/owner-google'
+      preLoaderRoute: typeof AuthOwnerGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/b/$slug': {
@@ -545,6 +564,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   AgendaTokenRoute: AgendaTokenRoute,
   AuthGoogleRoute: AuthGoogleRoute,
+  AuthOwnerGoogleRoute: AuthOwnerGoogleRoute,
   BSlugRoute: BSlugRoute,
   ClienteEntrarRoute: ClienteEntrarRoute,
 }

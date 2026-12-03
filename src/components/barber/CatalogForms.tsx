@@ -79,6 +79,9 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ name: "", specialty: "", phone: "", active: true, photo_url: null as string | null });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoZoom, setPhotoZoom] = useState(1);
+  const [photoX, setPhotoX] = useState(50);
+  const [photoY, setPhotoY] = useState(50);
   const [photoPreview, setPhotoPreview] = useState<string | null>(barber?.photo_url ?? null);
   const save = useServerFn(saveBarber); const invalidate = useInvalidate();
   const queryClient = useQueryClient();
@@ -94,9 +97,10 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
       if (!catalog?.shopId) throw new Error("Não foi possível identificar sua barbearia.");
       const saved = await save({ data });
       if (!file) return saved;
-      const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      const croppedFile = await createCircularCrop(file, photoZoom, photoX, photoY);
+      const extension = "jpg";
       const path = `${catalog.shopId}/${saved.id}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from("barber-photos").upload(path, file, { contentType: file.type, upsert: false });
+      const { error: uploadError } = await supabase.storage.from("barber-photos").upload(path, croppedFile, { contentType: croppedFile.type, upsert: false });
       if (uploadError) throw new Error("Não foi possível enviar a foto. Tente novamente.");
       const { data: publicData } = supabase.storage.from("barber-photos").getPublicUrl(path);
       const updated = await save({ data: { ...data, id: saved.id, photo_url: publicData.publicUrl } });
@@ -112,6 +116,7 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
   function reset() {
     setF({ name: barber?.name ?? "", specialty: barber?.specialty ?? "", phone: barber?.phone ?? "", active: barber?.active ?? true, photo_url: barber?.photo_url ?? null });
     setPhotoFile(null);
+    setPhotoZoom(1); setPhotoX(50); setPhotoY(50);
   }
   function submit(e: React.FormEvent) {
     e.preventDefault();

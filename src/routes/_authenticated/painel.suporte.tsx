@@ -166,7 +166,7 @@ function SupportPage() {
   const replyMutation = useMutation({
     mutationFn: async () => {
       const message = await replyToMySupportTicket({
-        data: { ticketId: activeTicketId!, body: reply },
+        data: { ticketId: activeTicketId!, body: reply.trim() || "Imagem anexada" },
       });
       await uploadSupportImages(activeTicketId!, replyFiles, message.id);
       return message;

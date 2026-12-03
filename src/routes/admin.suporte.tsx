@@ -265,9 +265,9 @@ function PlatformSupportInbox() {
                   <p className="whitespace-pre-wrap rounded-xl bg-muted/40 p-3 text-sm">{selectedTicket.description}</p>
                   {attachmentsQuery.isPending ? (
                     <p className="text-xs text-muted-foreground">Carregando imagens...</p>
-                  ) : attachmentsQuery.data?.length ? (
+                  ) : attachmentsQuery.data?.filter((attachment) => !attachment.message_id).length ? (
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                      {attachmentsQuery.data.map((attachment) => (
+                      {attachmentsQuery.data.filter((attachment) => !attachment.message_id).map((attachment) => (
                         <a key={attachment.id} href={attachment.signed_url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-border bg-muted/30">
                           <img src={attachment.signed_url} alt={attachment.file_name} className="aspect-square w-full object-cover" loading="lazy" />
                           <span className="block truncate px-2 py-1 text-xs text-muted-foreground">{attachment.file_name}</span>
@@ -299,6 +299,12 @@ function PlatformSupportInbox() {
                           {message.sender_type === "support" ? "Equipe BarberCircuit" : "Solicitante"}
                         </p>
                         <p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>
+                        {attachmentsQuery.data?.filter((attachment) => attachment.message_id === message.id).map((attachment) => (
+                          <a key={attachment.id} href={attachment.signed_url} target="_blank" rel="noreferrer" className="mt-2 block overflow-hidden rounded-lg border border-border">
+                            <img src={attachment.signed_url} alt={attachment.file_name} className="max-h-56 w-auto object-contain" loading="lazy" />
+                            <span className="block truncate px-2 py-1 text-xs text-muted-foreground">{attachment.file_name}</span>
+                          </a>
+                        ))}
                         <time className="mt-2 block text-right text-[10px] text-muted-foreground">
                           {dateTimeFormatter.format(new Date(message.created_at))}
                         </time>

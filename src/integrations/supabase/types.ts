@@ -665,6 +665,7 @@ export type Database = {
           id: string
           name: string
           price: number
+          photo_url: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -677,6 +678,7 @@ export type Database = {
           id?: string
           name: string
           price?: number
+          photo_url?: string | null
           updated_at?: string
         }
         Update: {
@@ -688,6 +690,7 @@ export type Database = {
           id?: string
           name?: string
           price?: number
+          photo_url?: string | null
           updated_at?: string
         }
         Relationships: [

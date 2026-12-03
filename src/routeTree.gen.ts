@@ -175,7 +175,6 @@ export interface FileRoutesByFullPath {
   '/agenda/$token': typeof AgendaTokenRoute
   '/auth/google': typeof AuthGoogleRoute
   '/auth/owner-google': typeof AuthOwnerGoogleRoute
-  '/auth/owner-google': typeof AuthOwnerGoogleRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
   '/admin/': typeof AdminIndexRoute
@@ -198,6 +197,7 @@ export interface FileRoutesByTo {
   '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/auth/google': typeof AuthGoogleRoute
+  '/auth/owner-google': typeof AuthOwnerGoogleRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
   '/admin': typeof AdminIndexRoute
@@ -274,6 +274,7 @@ export interface FileRouteTypes {
     | '/admin/suporte'
     | '/agenda/$token'
     | '/auth/google'
+    | '/auth/owner-google'
     | '/b/$slug'
     | '/cliente/entrar'
     | '/admin'
@@ -406,6 +407,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/google'
       fullPath: '/auth/google'
       preLoaderRoute: typeof AuthGoogleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth_/owner-google': {
+      id: '/auth_/owner-google'
+      path: '/auth/owner-google'
+      fullPath: '/auth/owner-google'
+      preLoaderRoute: typeof AuthOwnerGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth_/owner-google': {

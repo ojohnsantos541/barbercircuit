@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Trash2, Copy, RefreshCw, Camera, ImagePlus } from "lucide-react";
+import { Loader2, Trash2, Copy, RefreshCw, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -72,7 +72,12 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
       const { error: uploadError } = await supabase.storage.from("barber-photos").upload(path, file, { contentType: file.type, upsert: false });
       if (uploadError) throw new Error("Não foi possível enviar a foto. Tente novamente.");
       const { data: publicData } = supabase.storage.from("barber-photos").getPublicUrl(path);
-      return save({ data: { ...data, id: saved.id, photo_url: publicData.publicUrl } });
+      const updated = await save({ data: { ...data, id: saved.id, photo_url: publicData.publicUrl } });
+      const oldPath = barber?.photo_url?.split("/barber-photos/")[1];
+      if (oldPath) {
+        await supabase.storage.from("barber-photos").remove([decodeURIComponent(oldPath)]);
+      }
+      return updated;
     },
     onSuccess: async () => { await invalidate(); toast.success(barber ? "Barbeiro atualizado." : "Barbeiro cadastrado."); setOpen(false); setPhotoFile(null); },
     onError: (e) => toast.error(message(e)),

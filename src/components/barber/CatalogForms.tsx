@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Trash2, Copy, RefreshCw } from "lucide-react";
+import { Loader2, Trash2, Copy, RefreshCw, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { catalogQuery, type Barber, type Service } from "@/lib/catalog-query";
+import { catalogQuery, type Barber, type Service, type Catalog } from "@/lib/catalog-query";
+import { supabase } from "@/integrations/supabase/client";
 import { deleteCatalogItem, saveBarber, saveService, rotateBarberAgendaToken } from "@/lib/catalog.functions";
 
 function message(e: unknown) { return e instanceof Error ? e.message.replace(/^.*?:\s(?=[A-ZÁ-Ú])/, "") : "Tente novamente."; }
@@ -49,19 +50,71 @@ export function ServiceDialog({ service, trigger }: { service?: Service; trigger
 
 export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: "", specialty: "", phone: "", active: true });
+  const [f, setF] = useState({ name: "", specialty: "", phone: "", active: true, photo_url: null as string | null });
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(barber?.photo_url ?? null);
   const save = useServerFn(saveBarber); const invalidate = useInvalidate();
-  const m = useMutation({ mutationFn: save, onSuccess: async () => { await invalidate(); toast.success(barber ? "Barbeiro atualizado." : "Barbeiro cadastrado."); setOpen(false); }, onError: (e) => toast.error(message(e)) });
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!photoFile) { setPhotoPreview(f.photo_url); return; }
+    const url = URL.createObjectURL(photoFile);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile, f.photo_url]);
+  const m = useMutation({
+    mutationFn: async ({ data, file }: { data: typeof f & { id?: string }; file: File | null }) => {
+      const catalog = queryClient.getQueryData<Catalog>(catalogQuery.queryKey);
+      if (!catalog?.shopId) throw new Error("Não foi possível identificar sua barbearia.");
+      const saved = await save({ data });
+      if (!file) return saved;
+      const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      const path = `${catalog.shopId}/${saved.id}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("barber-photos").upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw new Error("Não foi possível enviar a foto. Tente novamente.");
+      const { data: publicData } = supabase.storage.from("barber-photos").getPublicUrl(path);
+      const updated = await save({ data: { ...data, id: saved.id, photo_url: publicData.publicUrl } });
+      const oldPath = barber?.photo_url?.split("/barber-photos/")[1];
+      if (oldPath) {
+        await supabase.storage.from("barber-photos").remove([decodeURIComponent(oldPath)]);
+      }
+      return updated;
+    },
+    onSuccess: async () => { await invalidate(); toast.success(barber ? "Barbeiro atualizado." : "Barbeiro cadastrado."); setOpen(false); setPhotoFile(null); },
+    onError: (e) => toast.error(message(e)),
+  });
+  function reset() {
+    setF({ name: barber?.name ?? "", specialty: barber?.specialty ?? "", phone: barber?.phone ?? "", active: barber?.active ?? true, photo_url: barber?.photo_url ?? null });
+    setPhotoFile(null);
+  }
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!f.name.trim()) { toast.error("Informe o nome do barbeiro."); return; }
-    m.mutate({ data: { ...(barber ? { id: barber.id } : {}), ...f } });
+    if (photoFile && (!["image/jpeg", "image/png", "image/webp"].includes(photoFile.type) || photoFile.size > 5 * 1024 * 1024)) {
+      toast.error("Escolha uma imagem JPG, PNG ou WebP de até 5 MB."); return;
+    }
+    m.mutate({ data: { ...(barber ? { id: barber.id } : {}), ...f }, file: photoFile });
   }
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (o) setF({ name: barber?.name ?? "", specialty: barber?.specialty ?? "", phone: barber?.phone ?? "", active: barber?.active ?? true }); setOpen(o); }}>
+    <Dialog open={open} onOpenChange={(o) => { if (o) reset(); setOpen(o); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent><form onSubmit={submit} className="space-y-4">
-        <DialogHeader><DialogTitle>{barber ? "Editar barbeiro" : "Novo barbeiro"}</DialogTitle><DialogDescription>Profissional da sua equipe.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{barber ? "Editar barbeiro" : "Novo barbeiro"}</DialogTitle><DialogDescription>Cadastre os dados e a foto que aparecerá na página pública.</DialogDescription></DialogHeader>
+        <div className="flex items-center gap-4 rounded-xl border p-3">
+          <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-muted-foreground">
+            {photoPreview ? <img src={photoPreview} alt="Prévia da foto do barbeiro" className="h-full w-full object-cover" /> : <Camera className="h-8 w-8" />}
+          </div>
+          <div className="min-w-0 flex-1 space-y-2">
+            <Label htmlFor="barber-photo">Foto do profissional</Label>
+            <Input id="barber-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+                toast.error("Escolha JPG, PNG ou WebP de até 5 MB."); e.target.value = ""; return;
+              }
+              setPhotoFile(file);
+            }} />
+            <p className="text-xs text-muted-foreground">JPG, PNG ou WebP · máximo 5 MB</p>
+          </div>
+        </div>
         <Field label="Nome"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Especialidade"><Input value={f.specialty} onChange={(e) => setF({ ...f, specialty: e.target.value })} /></Field>
         <Field label="Telefone"><Input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>

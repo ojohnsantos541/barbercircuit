@@ -84,7 +84,7 @@ function PublicBarbershop() {
       const [cover, services, barbers] = await Promise.all([
         supabase.from("barbershops").select("cover_image_url").eq("slug", slug).maybeSingle(),
         supabase.from("services").select("id,name,description,price,duration_minutes").eq("barbershop_id", shop.id).eq("active", true).order("name"),
-        supabase.from("barbers").select("id,name,specialty").eq("barbershop_id", shop.id).eq("active", true).order("name"),
+        supabase.from("barbers").select("id,name,specialty,photo_url").eq("barbershop_id", shop.id).eq("active", true).order("name"),
       ]);
       if (cover.error || services.error || barbers.error) throw new Error("Não foi possível carregar os dados públicos desta barbearia.");
       return { shop, coverImageUrl: cover.data?.cover_image_url ?? null, services: services.data ?? [], barbers: barbers.data ?? [] };
@@ -408,6 +408,9 @@ function PublicBarbershop() {
               {barbers.map((barber) => (
                 <article key={barber.id} className="panel w-[min(82vw,290px)] min-w-[min(82vw,290px)] snap-start p-5 text-left">
                   <div className="flex min-h-24 flex-col">
+                    <div className="mb-4 grid h-40 place-items-center overflow-hidden rounded-lg bg-muted">
+                      {barber.photo_url ? <img src={barber.photo_url} alt={`Foto de ${barber.name}`} className="h-full w-full object-cover" loading="lazy" /> : <div className="grid h-20 w-20 place-items-center rounded-full bg-gold text-2xl font-bold text-primary-foreground">{barber.name.split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("")}</div>}
+                    </div>
                     <h3 className="font-semibold">{barber.name}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">{barber.specialty || "Profissional"}</p>
                   </div>

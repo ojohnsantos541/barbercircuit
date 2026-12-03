@@ -3,11 +3,14 @@ import { z } from "zod";
 /**
  * Stores Brazilian phone numbers in international format (55 + DDD + number).
  * Legacy records with or without the country code compare as the same number.
- * Non-Brazilian or incomplete values are kept as entered digits.
+ * Explicit international prefixes other than +55 are preserved without adding 55.
  */
 export function normalizeCustomerPhone(phone: string) {
-  const digits = phone.replace(/\D/g, "");
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(/\D/g, "");
   if (!digits) return null;
+
+  if (trimmed.startsWith("+") && !trimmed.startsWith("+55")) return digits;
   if ((digits.length === 10 || digits.length === 11)) return `55${digits}`;
   if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) return digits;
   return digits;

@@ -5,7 +5,9 @@ let lastCapturedError: { error: unknown; at: number } | undefined;
 const TTL_MS = 5_000;
 
 function record(error: unknown) {
-  lastCapturedError = { error, at: Date.now() };
+  const safeError =
+    error instanceof Error ? describeError(error) : redactSensitiveText(safeStringify(error));
+  lastCapturedError = { error: safeError, at: Date.now() };
 }
 
 // h3's HTTPError serializes to {"status":500,"unhandled":true,"message":"HTTPError"} —

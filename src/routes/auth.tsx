@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/barber/ui";
+import { GoogleSignInButton } from "@/components/customer/GoogleSignInButton";
+import { startOwnerGoogleSignIn } from "@/lib/owner-google-auth";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -41,6 +43,16 @@ export function AuthPage() {
   );
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+
+  async function continueWithGoogle() {
+    setLoading(true);
+    try {
+      await startOwnerGoogleSignIn();
+    } catch {
+      toast.error("Não foi possível entrar com o Google. Tente novamente ou use e-mail e senha.");
+      setLoading(false);
+    }
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -178,7 +190,17 @@ export function AuthPage() {
                   ? "Receba um link de recuperação no seu e-mail"
                   : "Comece a gerenciar sua barbearia"}
             </p>
-            <form onSubmit={submit} className="mt-6 space-y-4">
+            {mode !== "recuperar" && (
+              <div className="mt-6 space-y-4">
+                <GoogleSignInButton onClick={() => void continueWithGoogle()} disabled={loading} />
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="h-px flex-1 bg-border" />
+                  ou com e-mail
+                  <span className="h-px flex-1 bg-border" />
+                </div>
+              </div>
+            )}
+            <form onSubmit={submit} className={mode === "recuperar" ? "mt-6 space-y-4" : "mt-4 space-y-4"}>
               {mode === "cadastrar" && (
                 <div className="space-y-1.5">
                   <Label htmlFor="name">Nome completo</Label>

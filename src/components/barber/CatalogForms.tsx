@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -83,6 +83,38 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
   const [photoX, setPhotoX] = useState(50);
   const [photoY, setPhotoY] = useState(50);
   const [photoPreview, setPhotoPreview] = useState<string | null>(barber?.photo_url ?? null);
+  const gesturePointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
+  function handlePhotoPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const points = gesturePointers.current;
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (points.size === 2) {
+      const [first, second] = Array.from(points.values());
+      pinchStart.current = { distance: Math.hypot(second!.x - first!.x, second!.y - first!.y), zoom: photoZoom };
+    }
+  }
+  function handlePhotoPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    const points = gesturePointers.current;
+    const previous = points.get(event.pointerId);
+    if (!previous) return;
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (points.size >= 2 && pinchStart.current) {
+      const [first, second] = Array.from(points.values());
+      const distance = Math.hypot(second!.x - first!.x, second!.y - first!.y);
+      setPhotoZoom(Math.min(3, Math.max(1, pinchStart.current.zoom * distance / Math.max(1, pinchStart.current.distance))));
+      return;
+    }
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const dx = event.clientX - previous.x;
+    const dy = event.clientY - previous.y;
+    setPhotoX((value) => Math.min(100, Math.max(0, value - dx / bounds.width * 100)));
+    setPhotoY((value) => Math.min(100, Math.max(0, value - dy / bounds.height * 100)));
+  }
+  function handlePhotoPointerEnd(event: React.PointerEvent<HTMLDivElement>) {
+    gesturePointers.current.delete(event.pointerId);
+    pinchStart.current = null;
+  }
   const save = useServerFn(saveBarber); const invalidate = useInvalidate();
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -133,8 +165,19 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
         <DialogHeader><DialogTitle>{barber ? "Editar barbeiro" : "Novo barbeiro"}</DialogTitle><DialogDescription>Cadastre os dados e a foto que aparecerá na página pública.</DialogDescription></DialogHeader>
         <div className="space-y-3 rounded-xl border p-3">
           <div className="flex flex-col items-center gap-3 sm:flex-row">
-            <div className="grid h-28 w-28 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-primary/20 bg-muted text-muted-foreground">
-              {photoPreview ? <img src={photoPreview} alt="Prévia circular da foto do barbeiro" className="h-full w-full object-cover" style={{ objectPosition: `${photoX}% ${photoY}%`, transform: `scale(${photoZoom})` }} /> : <Camera className="h-8 w-8" />}
+            <div className="flex w-full flex-col items-center gap-2 sm:w-auto">
+              <div
+                className="relative h-48 w-48 touch-none select-none overflow-hidden rounded-full border-2 border-primary/20 bg-muted text-muted-foreground cursor-grab active:cursor-grabbing"
+                onPointerDown={handlePhotoPointerDown}
+                onPointerMove={handlePhotoPointerMove}
+                onPointerUp={handlePhotoPointerEnd}
+                onPointerCancel={handlePhotoPointerEnd}
+                onLostPointerCapture={handlePhotoPointerEnd}
+                aria-label="Ajuste a foto arrastando com um dedo ou usando dois dedos para zoom"
+              >
+                {photoPreview ? <img src={photoPreview} alt="Prévia circular da foto do barbeiro" draggable={false} className="h-full w-full object-cover pointer-events-none" style={{ objectPosition: `${photoX}% ${photoY}%`, transform: `scale(${photoZoom})` }} /> : <Camera className="absolute inset-0 m-auto h-8 w-8" />}
+              </div>
+              {photoFile && <p className="text-center text-xs text-muted-foreground">Arraste para posicionar · Abra ou feche dois dedos para ajustar o zoom</p>}
             </div>
             <div className="min-w-0 flex-1 space-y-2">
               <Label htmlFor="barber-photo">Foto do profissional</Label>
@@ -148,11 +191,8 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
               <p className="text-xs text-muted-foreground">JPG, PNG ou WebP · máximo 5 MB. A foto será salva em formato quadrado e exibida em círculo.</p>
             </div>
           </div>
-          {photoFile && <div className="space-y-3 rounded-lg bg-muted/40 p-3">
-            <p className="text-sm font-medium">Ajustar enquadramento</p>
-            <div className="space-y-1"><div className="flex justify-between text-xs"><Label htmlFor="photo-zoom">Zoom</Label><span>{photoZoom.toFixed(1)}×</span></div><input id="photo-zoom" type="range" min="1" max="3" step="0.1" value={photoZoom} onChange={(e) => setPhotoZoom(Number(e.target.value))} className="w-full accent-primary" /></div>
-            <div className="space-y-1"><div className="flex justify-between text-xs"><Label htmlFor="photo-horizontal">Posição horizontal</Label><span>{photoX}%</span></div><input id="photo-horizontal" type="range" min="0" max="100" value={photoX} onChange={(e) => setPhotoX(Number(e.target.value))} className="w-full accent-primary" /></div>
-            <div className="space-y-1"><div className="flex justify-between text-xs"><Label htmlFor="photo-vertical">Posição vertical</Label><span>{photoY}%</span></div><input id="photo-vertical" type="range" min="0" max="100" value={photoY} onChange={(e) => setPhotoY(Number(e.target.value))} className="w-full accent-primary" /></div>
+          {photoFile && <div className="flex flex-wrap items-center justify-center gap-3 rounded-lg bg-muted/40 p-3">
+            <span className="text-xs text-muted-foreground">Zoom: {photoZoom.toFixed(1)}×</span>
             <Button type="button" size="sm" variant="outline" onClick={() => { setPhotoZoom(1); setPhotoX(50); setPhotoY(50); }}>Restaurar enquadramento</Button>
           </div>}
         </div>

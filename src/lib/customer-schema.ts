@@ -5,6 +5,23 @@ export function normalizeCustomerPhone(phone: string) {
   return digits || null;
 }
 
+export function findCustomerByPhone<T extends { id: string; phone: string | null }>(
+  customers: T[],
+  phone: string | null,
+  excludeId?: string,
+):
+  | { kind: "none" }
+  | { kind: "match"; customer: T }
+  | { kind: "ambiguous" } {
+  if (!phone) return { kind: "none" };
+  const matches = customers.filter(
+    (customer) => customer.id !== excludeId && normalizeCustomerPhone(customer.phone ?? "") === phone,
+  );
+  if (matches.length > 1) return { kind: "ambiguous" };
+  if (matches.length === 1) return { kind: "match", customer: matches[0] };
+  return { kind: "none" };
+}
+
 export const customerSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(1, "Informe o nome."),

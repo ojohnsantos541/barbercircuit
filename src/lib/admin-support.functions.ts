@@ -30,7 +30,7 @@ const statusSchema = z.object({
   status: z.enum(["open", "in_progress", "waiting_user", "resolved", "closed"]),
 });
 
-export const getPlatformSupportTickets = createServerFn({ method: "GET" })
+export const getPlatformSupportTickets = createServerFn({ method: "POST" })
   .middleware([requirePlatformAdmin])
   .inputValidator((input: unknown) => listSchema.parse(input))
   .handler(async ({ data }) => {

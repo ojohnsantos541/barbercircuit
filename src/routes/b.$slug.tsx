@@ -383,9 +383,13 @@ function PublicBarbershop() {
           {services.length === 0 ? <div className="panel p-6 text-sm text-muted-foreground">Nenhum serviço ativo cadastrado.</div> : (
             <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-4 [scrollbar-width:thin] sm:-mx-6 sm:px-6" role="region" aria-label="Serviços disponíveis; deslize horizontalmente para navegar">
               {services.map((service) => (
-                <article key={service.id} className="panel w-[min(82vw,290px)] min-w-[min(82vw,290px)] snap-start overflow-hidden text-left">
-                  {service.photo_url && <img src={service.photo_url} alt={`Foto do serviço ${service.name}`} className="aspect-video w-full object-cover" loading="lazy" />}
-                  <div className="flex min-h-24 flex-col p-5">
+                <article key={service.id} className="panel w-[min(82vw,290px)] min-w-[min(82vw,290px)] snap-start p-5 text-left">
+                  <div className="flex min-h-24 flex-col">
+                    <div className="mb-4 flex justify-center">
+                      <div className="grid h-28 w-28 place-items-center overflow-hidden rounded-full border-2 border-border bg-muted shadow-sm">
+                        {service.photo_url ? <img src={service.photo_url} alt={`Foto do serviço ${service.name}`} className="h-full w-full rounded-full object-cover" loading="lazy" /> : <div className="grid h-full w-full place-items-center rounded-full bg-gold text-2xl font-bold text-primary-foreground"><Scissors className="h-8 w-8" /></div>}
+                      </div>
+                    </div>
                     <h3 className="font-semibold">{service.name}</h3>
                     {service.description && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{service.description}</p>}
                     <div className="mt-auto flex items-end justify-between gap-3 pt-4">

@@ -18,7 +18,8 @@ export function findCustomerByPhone<T extends { id: string; phone: string | null
     (customer) => customer.id !== excludeId && normalizeCustomerPhone(customer.phone ?? "") === phone,
   );
   if (matches.length > 1) return { kind: "ambiguous" };
-  if (matches.length === 1) return { kind: "match", customer: matches[0] };
+  const customer = matches[0];
+  if (customer) return { kind: "match", customer };
   return { kind: "none" };
 }
 

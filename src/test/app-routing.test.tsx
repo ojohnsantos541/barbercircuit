@@ -14,4 +14,14 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("keeps the dashboard as the index and support as a separate administrative child", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes("/admin").at(-1)?.routeId).toBe("/admin/");
+    expect(router.matchRoutes("/admin/suporte").map((match) => match.routeId)).toEqual([
+      rootRouteId,
+      "/admin",
+      "/admin/suporte",
+    ]);
+  });
 });

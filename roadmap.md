@@ -79,3 +79,8 @@
 - Dashboard e relatórios usam `appointments.price`, não o preço atual do catálogo.
 - O agendamento público já tem interface e RPC transacional no código e no Supabase. Para oferecer horários, o proprietário precisa configurar expediente em Disponibilidade; ainda é necessário publicar o commit no Lovable e testar no navegador.
 - O status de build/deploy precisa ser confirmado no ambiente Lovable; não foi executado neste ambiente.
+
+## Central de suporte administrativa
+
+- [x] Corrigir a estrutura de navegação sem remover a autorização administrativa.
+- [ ] Validar listagem e histórico com sessão administrativa real (Supabase externo não disponibiliza sessão para os testes automatizados).

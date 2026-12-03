@@ -44,3 +44,5 @@ use the editor.
 - Panel routes live under src/routes/_authenticated/ (Supabase email/password via /auth); public /b/$slug stays outside the gate; root redirects to /painel.
 - The signed-in owner's barbershop comes from myShopQuery (owner_user_id); panel shows onboarding until one exists. Services, Barbers and Customers read and write real rows through requireSupabaseAuth server functions; other panel lists still use demo data until migrated.
 - Password recovery uses the public /reset-password route and the root auth listener; bind recovery intent to the validated user in tab storage so ordinary sessions do not render the recovery form and SDK hash cleanup does not lose recovery state.
+
+- `/admin` is an Outlet layout with a shared administrative guard; its dashboard is `admin.index.tsx`, so child pages mount instead of being hidden by the dashboard.

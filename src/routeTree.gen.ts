@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as MinhaContaRouteImport } from './routes/minha-conta'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminSuporteRouteImport } from './routes/admin.suporte'
 import { Route as AgendaTokenRouteImport } from './routes/agenda.$token'
 import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
@@ -65,6 +66,11 @@ const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
   id: '/painel',
   path: '/painel',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminSuporteRoute = AdminSuporteRouteImport.update({
   id: '/suporte',
@@ -164,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/auth/google': typeof AuthGoogleRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
+  '/admin/': typeof AdminIndexRoute
   '/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
   '/painel/barbeiros': typeof AuthenticatedPainelBarbeirosRoute
   '/painel/clientes': typeof AuthenticatedPainelClientesRoute
@@ -177,7 +184,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/minha-conta': typeof MinhaContaRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -186,6 +192,7 @@ export interface FileRoutesByTo {
   '/auth/google': typeof AuthGoogleRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
+  '/admin': typeof AdminIndexRoute
   '/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
   '/painel/barbeiros': typeof AuthenticatedPainelBarbeirosRoute
   '/painel/clientes': typeof AuthenticatedPainelClientesRoute
@@ -211,6 +218,7 @@ export interface FileRoutesById {
   '/auth_/google': typeof AuthGoogleRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
+  '/admin/': typeof AdminIndexRoute
   '/_authenticated/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
   '/_authenticated/painel/barbeiros': typeof AuthenticatedPainelBarbeirosRoute
   '/_authenticated/painel/clientes': typeof AuthenticatedPainelClientesRoute
@@ -236,6 +244,7 @@ export interface FileRouteTypes {
     | '/auth/google'
     | '/b/$slug'
     | '/cliente/entrar'
+    | '/admin/'
     | '/painel/agendamentos'
     | '/painel/barbeiros'
     | '/painel/clientes'
@@ -249,7 +258,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin'
     | '/auth'
     | '/minha-conta'
     | '/reset-password'
@@ -258,6 +266,7 @@ export interface FileRouteTypes {
     | '/auth/google'
     | '/b/$slug'
     | '/cliente/entrar'
+    | '/admin'
     | '/painel/agendamentos'
     | '/painel/barbeiros'
     | '/painel/clientes'
@@ -282,6 +291,7 @@ export interface FileRouteTypes {
     | '/auth_/google'
     | '/b/$slug'
     | '/cliente/entrar'
+    | '/admin/'
     | '/_authenticated/painel/agendamentos'
     | '/_authenticated/painel/barbeiros'
     | '/_authenticated/painel/clientes'
@@ -357,6 +367,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/painel'
       preLoaderRoute: typeof AuthenticatedPainelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/suporte': {
       id: '/admin/suporte'
@@ -509,10 +526,12 @@ const AuthenticatedRouteRouteWithChildren =
 
 interface AdminRouteChildren {
   AdminSuporteRoute: typeof AdminSuporteRoute
+  AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminSuporteRoute: AdminSuporteRoute,
+  AdminIndexRoute: AdminIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

@@ -17,6 +17,7 @@ SET public = false,
 CREATE TABLE IF NOT EXISTS public.support_attachments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   ticket_id uuid NOT NULL REFERENCES public.support_tickets(id) ON DELETE CASCADE,
+  message_id uuid REFERENCES public.support_messages(id) ON DELETE CASCADE,
   uploaded_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   object_path text NOT NULL UNIQUE,
   file_name text NOT NULL CHECK (char_length(trim(file_name)) BETWEEN 1 AND 255),
@@ -63,6 +64,17 @@ CREATE POLICY "Requesters attach images to own open tickets"
       WHERE t.id = support_attachments.ticket_id
         AND t.requester_user_id = (SELECT auth.uid())
         AND t.status NOT IN ('resolved', 'closed')
+        AND (
+          support_attachments.message_id IS NULL
+          OR EXISTS (
+            SELECT 1
+            FROM public.support_messages AS m
+            WHERE m.id = support_attachments.message_id
+              AND m.ticket_id = support_attachments.ticket_id
+              AND m.sender_user_id = (SELECT auth.uid())
+              AND m.sender_type = 'requester'
+          )
+        )
     )
   );
 

@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Headset, MessageSquare, Send, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Headset, MessageSquare, Paperclip, Send, ShieldCheck } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import {
   getPlatformSupportTickets,
   getPlatformSupportMessages,
   getPlatformSupportAttachments,
   replyToPlatformSupportTicket,
+  createPlatformSupportAttachmentUpload,
+  registerPlatformSupportAttachment,
   setPlatformSupportTicketStatus,
 } from "@/lib/admin-support.functions";
 
@@ -73,6 +76,7 @@ function PlatformSupportInbox() {
   const [statusFilter, setStatusFilter] = useState<"all" | TicketStatus>("all");
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [reply, setReply] = useState("");
+  const [replyFiles, setReplyFiles] = useState<File[]>([]);
   const queryClient = useQueryClient();
 
   const ticketsQuery = useQuery({

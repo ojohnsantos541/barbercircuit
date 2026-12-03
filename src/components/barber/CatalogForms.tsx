@@ -46,25 +46,150 @@ async function createCircularCrop(file: File, zoom: number, horizontal: number, 
   }
 }
 
+
+async function createServiceCrop(file: File, zoom: number, horizontal: number, vertical: number): Promise<File> {
+  const image = new Image();
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Não foi possível abrir essa imagem."));
+      image.src = objectUrl;
+    });
+    const aspect = 16 / 9;
+    const sourceAspect = image.naturalWidth / image.naturalHeight;
+    let width = image.naturalWidth;
+    let height = image.naturalHeight;
+    if (sourceAspect > aspect) width = height * aspect;
+    else height = width / aspect;
+    width /= zoom;
+    height /= zoom;
+    const left = (image.naturalWidth - width) * (horizontal / 100);
+    const top = (image.naturalHeight - height) * (vertical / 100);
+    const canvas = document.createElement("canvas");
+    canvas.width = 1280;
+    canvas.height = 720;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Não foi possível ajustar a imagem.");
+    context.drawImage(image, left, top, width, height, 0, 0, 1280, 720);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Não foi possível preparar a imagem.")), "image/jpeg", 0.9);
+    });
+    return new File([blob], file.name.replace(/\\.[^.]+$/, "") + "-servico.jpg", { type: "image/jpeg" });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+
 export function ServiceDialog({ service, trigger }: { service?: Service; trigger: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: "", description: "", price: "", duration: "30", active: true });
+  const [f, setF] = useState({ name: "", description: "", price: "", duration: "30", active: true, photo_url: null as string | null });
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoZoom, setPhotoZoom] = useState(1);
+  const [photoX, setPhotoX] = useState(50);
+  const [photoY, setPhotoY] = useState(50);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(service?.photo_url ?? null);
+  const gesturePointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
+  function handlePhotoPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const points = gesturePointers.current;
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (points.size === 2) {
+      const [first, second] = Array.from(points.values());
+      pinchStart.current = { distance: Math.hypot(second!.x - first!.x, second!.y - first!.y), zoom: photoZoom };
+    }
+  }
+  function handlePhotoPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    const points = gesturePointers.current;
+    const previous = points.get(event.pointerId);
+    if (!previous) return;
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (points.size >= 2 && pinchStart.current) {
+      const [first, second] = Array.from(points.values());
+      const distance = Math.hypot(second!.x - first!.x, second!.y - first!.y);
+      setPhotoZoom(Math.min(3, Math.max(1, pinchStart.current.zoom * distance / Math.max(1, pinchStart.current.distance))));
+      return;
+    }
+    const bounds = event.currentTarget.getBoundingClientRect();
+    setPhotoX((value) => Math.min(100, Math.max(0, value - (event.clientX - previous.x) / bounds.width * 100)));
+    setPhotoY((value) => Math.min(100, Math.max(0, value - (event.clientY - previous.y) / bounds.height * 100)));
+  }
+  function handlePhotoPointerEnd(event: React.PointerEvent<HTMLDivElement>) {
+    gesturePointers.current.delete(event.pointerId);
+    pinchStart.current = null;
+  }
   const save = useServerFn(saveService); const invalidate = useInvalidate();
-  const m = useMutation({ mutationFn: save, onSuccess: async () => { await invalidate(); toast.success(service ? "Serviço atualizado." : "Serviço cadastrado."); setOpen(false); }, onError: (e) => toast.error(message(e)) });
-  function reset() { setF({ name: service?.name ?? "", description: service?.description ?? "", price: service ? String(service.price).replace(".", ",") : "", duration: String(service?.duration_minutes ?? 30), active: service?.active ?? true }); }
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!photoFile) { setPhotoPreview(f.photo_url); return; }
+    const url = URL.createObjectURL(photoFile);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile, f.photo_url]);
+  const m = useMutation({
+    mutationFn: async ({ data, file }: { data: typeof f & { id?: string }; file: File | null }) => {
+      const catalog = queryClient.getQueryData<Catalog>(catalogQuery.queryKey);
+      if (!catalog?.shopId) throw new Error("Não foi possível identificar sua barbearia.");
+      const saved = await save({ data });
+      if (!file) return saved;
+      const croppedFile = await createServiceCrop(file, photoZoom, photoX, photoY);
+      const path = catalog.shopId + "/" + saved.id + "/" + crypto.randomUUID() + ".jpg";
+      const { error: uploadError } = await supabase.storage.from("service-photos").upload(path, croppedFile, { contentType: croppedFile.type, upsert: false });
+      if (uploadError) throw new Error("Não foi possível enviar a imagem. Tente novamente.");
+      const { data: publicData } = supabase.storage.from("service-photos").getPublicUrl(path);
+      const updated = await save({ data: { ...data, id: saved.id, photo_url: publicData.publicUrl } });
+      const oldPath = service?.photo_url?.split("/service-photos/")[1];
+      if (oldPath) await supabase.storage.from("service-photos").remove([decodeURIComponent(oldPath)]);
+      return updated;
+    },
+    onSuccess: async () => { await invalidate(); toast.success(service ? "Serviço atualizado." : "Serviço cadastrado."); setOpen(false); setPhotoFile(null); },
+    onError: (e) => toast.error(message(e)),
+  });
+  function reset() {
+    setF({ name: service?.name ?? "", description: service?.description ?? "", price: service ? String(service.price).replace(".", ",") : "", duration: String(service?.duration_minutes ?? 30), active: service?.active ?? true, photo_url: service?.photo_url ?? null });
+    setPhotoFile(null); setPhotoZoom(1); setPhotoX(50); setPhotoY(50);
+  }
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const price = Number(f.price.replace(/\./g, "").replace(",", ".")); const duration = Number(f.duration);
+    const price = Number(f.price.replace(/\\./g, "").replace(",", ".")); const duration = Number(f.duration);
     if (!f.name.trim()) { toast.error("Informe o nome do serviço."); return; }
     if (!Number.isFinite(price) || price < 0) { toast.error("Informe um preço válido."); return; }
-    if (!Number.isInteger(duration) || duration <= 0) { toast.error("Informe a duração em minutos."); return; }
-    m.mutate({ data: { ...(service ? { id: service.id } : {}), name: f.name, description: f.description, price, duration_minutes: duration, active: f.active } });
+    if (!Number.isInteger(duration) || duration <= 0) { toast.error("Informe uma duração válida."); return; }
+    if (photoFile && (!["image/jpeg", "image/png", "image/webp"].includes(photoFile.type) || photoFile.size > 5 * 1024 * 1024)) { toast.error("Escolha JPG, PNG ou WebP de até 5 MB."); return; }
+    m.mutate({ data: { ...(service ? { id: service.id } : {}), ...f, price, duration_minutes: duration }, file: photoFile });
   }
   return (
     <Dialog open={open} onOpenChange={(o) => { if (o) reset(); setOpen(o); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent><form onSubmit={submit} className="space-y-4">
-        <DialogHeader><DialogTitle>{service ? "Editar serviço" : "Novo serviço"}</DialogTitle><DialogDescription>Informações exibidas aos seus clientes.</DialogDescription></DialogHeader>
+      <DialogContent className="max-h-[90vh] overflow-y-auto"><form onSubmit={submit} className="space-y-4">
+        <DialogHeader><DialogTitle>{service ? "Editar serviço" : "Novo serviço"}</DialogTitle><DialogDescription>Informações e imagem exibidas aos seus clientes.</DialogDescription></DialogHeader>
+        <div className="space-y-3 rounded-xl border p-3">
+          <div className="flex flex-col items-center gap-3 sm:flex-row">
+            <div className="flex w-full flex-col items-center gap-2 sm:w-auto">
+              <div className="relative aspect-video w-full max-w-xs touch-none select-none overflow-hidden rounded-lg border bg-muted cursor-grab active:cursor-grabbing"
+                onPointerDown={handlePhotoPointerDown} onPointerMove={handlePhotoPointerMove} onPointerUp={handlePhotoPointerEnd} onPointerCancel={handlePhotoPointerEnd} onLostPointerCapture={handlePhotoPointerEnd}
+                aria-label="Ajuste a imagem arrastando com um dedo ou usando dois dedos para zoom">
+                {photoPreview ? <img src={photoPreview} alt="Prévia da imagem do serviço" draggable={false} className="pointer-events-none h-full w-full object-cover" style={{ objectPosition: photoX + "% " + photoY + "%", transform: "scale(" + photoZoom + ")" }} /> : <Camera className="absolute inset-0 m-auto h-8 w-8 text-muted-foreground" />}
+              </div>
+              {photoFile && <p className="text-center text-xs text-muted-foreground">Arraste para posicionar · Abra ou feche dois dedos para ajustar o zoom</p>}
+            </div>
+            <div className="min-w-0 flex-1 space-y-2">
+              <Label htmlFor="service-photo">Foto do serviço</Label>
+              <Input id="service-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) { toast.error("Escolha JPG, PNG ou WebP de até 5 MB."); e.target.value = ""; return; }
+                setPhotoFile(file); setPhotoZoom(1); setPhotoX(50); setPhotoY(50);
+              }} />
+              <p className="text-xs text-muted-foreground">JPG, PNG ou WebP · máximo 5 MB · imagem horizontal 16:9.</p>
+            </div>
+          </div>
+          {photoFile && <div className="flex flex-wrap items-center justify-center gap-3 rounded-lg bg-muted/40 p-3">
+            <span className="text-xs text-muted-foreground">Zoom: {photoZoom.toFixed(1)}×</span>
+            <Button type="button" size="sm" variant="outline" onClick={() => { setPhotoZoom(1); setPhotoX(50); setPhotoY(50); }}>Restaurar enquadramento</Button>
+          </div>}
+        </div>
         <Field label="Nome"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Descrição"><Textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3"><Field label="Preço (R$)"><Input inputMode="decimal" placeholder="50,00" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field><Field label="Duração (min)"><Input type="number" min={1} value={f.duration} onChange={(e) => setF({ ...f, duration: e.target.value })} /></Field></div>

@@ -9,11 +9,13 @@ import {
   LifeBuoy,
   LoaderCircle,
   MessageCircle,
+  Paperclip,
   Send,
   ShieldCheck,
   Wrench,
 } from "lucide-react";
 import { PageHeader, Panel } from "@/components/barber/ui";
+import { supabase } from "@/integrations/supabase/client";
 type SupportTicket = {
   id: string;
   subject: string;
@@ -39,6 +41,8 @@ import {
   getMySupportMessages,
   getMySupportTickets,
   replyToMySupportTicket,
+  registerMySupportAttachments,
+  getMySupportAttachments,
 } from "@/lib/support.functions";
 
 export const Route = createFileRoute("/_authenticated/painel/suporte")({
@@ -81,6 +85,31 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", {
   timeStyle: "short",
 });
 
+
+async function uploadSupportImages(ticketId: string, files: File[], messageId?: string) {
+  if (!files.length) return;
+  const uploaded: Array<{ objectPath: string; fileName: string; mimeType: "image/jpeg" | "image/png" | "image/webp"; sizeBytes: number }> = [];
+  try {
+    for (const file of files) {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        throw new Error("Use imagens JPG, PNG ou WebP de até 5 MB.");
+      }
+      const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+      const objectPath = `${ticketId}/${crypto.randomUUID()}.${extension}`;
+      const { error } = await supabase.storage.from("support-attachments").upload(objectPath, file, {
+        contentType: file.type,
+        upsert: false,
+      });
+      if (error) throw new Error("Não foi possível enviar uma das imagens. Tente novamente.");
+      uploaded.push({ objectPath, fileName: file.name, mimeType: file.type as "image/jpeg" | "image/png" | "image/webp", sizeBytes: file.size });
+    }
+    await registerMySupportAttachments({ data: { ticketId, messageId, attachments: uploaded } });
+  } catch (error) {
+    if (uploaded.length) await supabase.storage.from("support-attachments").remove(uploaded.map((item) => item.objectPath));
+    throw error;
+  }
+}
+
 function SupportPage() {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
@@ -89,6 +118,8 @@ function SupportPage() {
   const [category, setCategory] = useState<(typeof categories)[number]["value"]>("appointments");
   const [description, setDescription] = useState("");
   const [reply, setReply] = useState("");
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [replyFiles, setReplyFiles] = useState<File[]>([]);
 
   const ticketsQuery = useQuery({
     queryKey: ["my-support-tickets"],
@@ -99,6 +130,13 @@ function SupportPage() {
   const tickets = ticketsQuery.data ?? [];
   const activeTicketId = selectedTicketId ?? tickets[0]?.id ?? null;
   const activeTicket = tickets.find((ticket: SupportTicket) => ticket.id === activeTicketId);
+  const attachmentsQuery = useQuery({
+    queryKey: ["my-support-attachments", activeTicketId],
+    queryFn: () => getMySupportAttachments({ data: { ticketId: activeTicketId! } }),
+    enabled: Boolean(activeTicketId),
+    retry: false,
+  });
+
   const messagesQuery = useQuery({
     queryKey: ["my-support-messages", activeTicketId],
     queryFn: () => getMySupportMessages({ data: { ticketId: activeTicketId! } }),
@@ -107,13 +145,17 @@ function SupportPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      createMySupportTicket({
+    mutationFn: async () => {
+      const ticket = await createMySupportTicket({
         data: { subject, category, description },
-      }),
+      });
+      await uploadSupportImages(ticket.id, selectedFiles);
+      return ticket;
+    },
     onSuccess: async (ticket) => {
       setSubject("");
       setDescription("");
+      setSelectedFiles([]);
       setCategory("appointments");
       setShowForm(false);
       setSelectedTicketId(ticket.id);
@@ -122,12 +164,16 @@ function SupportPage() {
   });
 
   const replyMutation = useMutation({
-    mutationFn: () =>
-      replyToMySupportTicket({
-        data: { ticketId: activeTicketId!, body: reply },
-      }),
+    mutationFn: async () => {
+      const message = await replyToMySupportTicket({
+        data: { ticketId: activeTicketId!, body: reply.trim() || "Imagem anexada" },
+      });
+      await uploadSupportImages(activeTicketId!, replyFiles, message.id);
+      return message;
+    },
     onSuccess: async () => {
       setReply("");
+      setReplyFiles([]);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["my-support-messages", activeTicketId] }),
         queryClient.invalidateQueries({ queryKey: ["my-support-tickets"] }),
@@ -137,13 +183,13 @@ function SupportPage() {
 
   function submitTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!subject.trim() || !description.trim()) return;
+    if (!subject.trim() || !description.trim() || selectedFiles.length > 5) return;
     createMutation.mutate();
   }
 
   function submitReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!reply.trim() || !activeTicketId) return;
+    if ((!reply.trim() && !replyFiles.length) || !activeTicketId || replyFiles.length > 5) return;
     replyMutation.mutate();
   }
 
@@ -250,6 +296,19 @@ function SupportPage() {
               </select>
             </div>
             <div>
+              <label htmlFor="support-attachments" className="mb-1.5 flex items-center gap-2 text-sm font-medium"><Paperclip className="size-4" /> Fotos ou prints (opcional)</label>
+              <input
+                id="support-attachments"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                onChange={(event) => setSelectedFiles(Array.from(event.target.files ?? []).slice(0, 5))}
+                className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-sm file:font-medium"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">Até 5 imagens, JPG, PNG ou WebP, máximo de 5 MB cada.</p>
+              {selectedFiles.length > 0 && <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{selectedFiles.map((file) => <li key={file.name + file.lastModified}>{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</li>)}</ul>}
+            </div>
+            <div>
               <label htmlFor="support-description" className="mb-1.5 block text-sm font-medium">Como podemos ajudar?</label>
               <textarea
                 id="support-description"
@@ -267,7 +326,7 @@ function SupportPage() {
             <div className="flex justify-end">
               <button
                 type="submit"
-                disabled={createMutation.isPending || subject.trim().length < 4 || description.trim().length < 10}
+                disabled={createMutation.isPending || subject.trim().length < 4 || description.trim().length < 10 || selectedFiles.length > 5 || selectedFiles.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50"
               >
                 {createMutation.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
@@ -326,6 +385,16 @@ function SupportPage() {
                       <p className="whitespace-pre-wrap leading-6">{activeTicket.description}</p>
                       <p className="mt-2 text-right text-[10px] text-muted-foreground">{dateTime.format(new Date(activeTicket.created_at))}</p>
                     </article>
+                    {attachmentsQuery.data?.filter((attachment) => !attachment.message_id).length ? (
+                      <div className="mr-auto grid max-w-full grid-cols-2 gap-2 sm:grid-cols-3">
+                        {attachmentsQuery.data.filter((attachment) => !attachment.message_id).map((attachment) => (
+                          <a key={attachment.id} href={attachment.signed_url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-border bg-muted/30">
+                            <img src={attachment.signed_url} alt={attachment.file_name} className="aspect-square w-full object-cover" loading="lazy" />
+                            <span className="block truncate px-2 py-1 text-xs text-muted-foreground">{attachment.file_name}</span>
+                          </a>
+                        ))}
+                      </div>
+                    ) : null}
                     {messagesQuery.isPending ? (
                       <p className="text-sm text-muted-foreground">Carregando conversa...</p>
                     ) : messagesQuery.error ? (
@@ -336,12 +405,27 @@ function SupportPage() {
                       <article key={message.id} className={`max-w-[92%] rounded-xl p-3 text-sm ${message.sender_type === "support" ? "mr-auto bg-muted" : "ml-auto bg-primary/10"}`}>
                         <p className="mb-1 text-[11px] font-semibold text-muted-foreground">{message.sender_type === "support" ? "Equipe BarberCircuit" : "Você"}</p>
                         <p className="whitespace-pre-wrap leading-6">{message.body}</p>
+                        {attachmentsQuery.data?.filter((attachment) => attachment.message_id === message.id).map((attachment) => (
+                          <a key={attachment.id} href={attachment.signed_url} target="_blank" rel="noreferrer" className="mt-2 block overflow-hidden rounded-lg border border-border">
+                            <img src={attachment.signed_url} alt={attachment.file_name} className="max-h-56 w-auto object-contain" loading="lazy" />
+                            <span className="block truncate px-2 py-1 text-xs text-muted-foreground">{attachment.file_name}</span>
+                          </a>
+                        ))}
                         <p className="mt-2 text-right text-[10px] text-muted-foreground">{dateTime.format(new Date(message.created_at))}</p>
                       </article>
                     ))}
                   </div>
                   {activeTicket.status !== "resolved" && activeTicket.status !== "closed" ? (
-                    <form onSubmit={submitReply} className="flex gap-2 border-t border-border p-3">
+                    <form onSubmit={submitReply} className="space-y-2 border-t border-border p-3">
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        aria-label="Anexar fotos à resposta"
+                        onChange={(event) => setReplyFiles(Array.from(event.target.files ?? []).slice(0, 5))}
+                        className="block w-full text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-xs file:font-medium"
+                      />
+                      <div className="flex gap-2">
                       <input
                         value={reply}
                         onChange={(event) => setReply(event.target.value)}
@@ -350,9 +434,11 @@ function SupportPage() {
                         placeholder="Escreva uma resposta..."
                         className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
-                      <button type="submit" aria-label="Enviar resposta" disabled={replyMutation.isPending || !reply.trim()} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50">
+                      <button type="submit" aria-label="Enviar resposta" disabled={replyMutation.isPending || (!reply.trim() && !replyFiles.length) || replyFiles.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50">
                         {replyMutation.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
                       </button>
+                      </div>
+                      {replyFiles.length > 0 && <p className="text-xs text-muted-foreground">{replyFiles.length} imagem(ns) selecionada(s), até 5 MB cada.</p>}
                     </form>
                   ) : (
                     <p className="border-t border-border p-3 text-xs text-muted-foreground">Este chamado foi encerrado e não aceita novas respostas.</p>

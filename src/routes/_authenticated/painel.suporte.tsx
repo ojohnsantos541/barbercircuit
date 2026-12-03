@@ -80,6 +80,24 @@ const statusLabels: Record<string, string> = {
   closed: "Encerrado",
 };
 
+const statusStyles: Record<string, string> = {
+  open: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  in_progress: "bg-primary/10 text-primary",
+  waiting_user: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  resolved: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  closed: "bg-muted text-muted-foreground",
+};
+
+const categoryLabels: Record<string, string> = {
+  appointments: "Agendamentos",
+  account_access: "Conta e acesso",
+  barbershop_profile: "Perfil da barbearia",
+  team_and_services: "Equipe e serviços",
+  billing_questions: "Dúvidas administrativas",
+  technical_issue: "Problema técnico",
+  other: "Outro assunto",
+};
+
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
@@ -306,7 +324,15 @@ function SupportPage() {
                 className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-sm file:font-medium"
               />
               <p className="mt-1 text-xs text-muted-foreground">Até 5 imagens, JPG, PNG ou WebP, máximo de 5 MB cada.</p>
-              {selectedFiles.length > 0 && <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{selectedFiles.map((file) => <li key={file.name + file.lastModified}>{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</li>)}</ul>}
+              {selectedFiles.length > 0 && (
+                <div className="mt-2 rounded-lg border border-border bg-background p-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium">{selectedFiles.length} imagem(ns) selecionada(s)</span>
+                    <button type="button" onClick={() => setSelectedFiles([])} className="text-xs font-medium text-destructive hover:underline">Remover todas</button>
+                  </div>
+                  <ul className="space-y-1 text-xs text-muted-foreground">{selectedFiles.map((file) => <li key={file.name + file.lastModified} className="truncate">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</li>)}</ul>
+                </div>
+              )}
             </div>
             <div>
               <label htmlFor="support-description" className="mb-1.5 block text-sm font-medium">Como podemos ajudar?</label>
@@ -358,13 +384,14 @@ function SupportPage() {
                   key={ticket.id}
                   type="button"
                   onClick={() => setSelectedTicketId(ticket.id)}
-                  className={`w-full rounded-xl border p-3 text-left transition-colors ${activeTicketId === ticket.id ? "border-primary/50 bg-primary/5" : "border-border hover:bg-muted/40"}`}
+                  className={`w-full rounded-xl border p-3 text-left transition-all ${activeTicketId === ticket.id ? "border-primary/50 bg-primary/5 shadow-sm" : "border-border hover:border-primary/30 hover:bg-muted/40"}`}
                 >
                   <span className="flex items-start justify-between gap-2">
                     <span className="line-clamp-2 text-sm font-semibold">{ticket.subject}</span>
-                    <span className="shrink-0 rounded-full bg-secondary px-2 py-1 text-[10px] font-medium">{statusLabels[ticket.status] ?? ticket.status}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${statusStyles[ticket.status] ?? "bg-secondary text-secondary-foreground"}`}>{statusLabels[ticket.status] ?? ticket.status}</span>
                   </span>
-                  <span className="mt-2 block text-xs text-muted-foreground">{dateTime.format(new Date(ticket.created_at))}</span>
+                  <span className="mt-2 block text-xs text-muted-foreground">{categoryLabels[ticket.category] ?? ticket.category} · {dateTime.format(new Date(ticket.created_at))}</span>
+                  {activeTicketId === ticket.id && <span className="mt-2 inline-flex items-center rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">Em visualização</span>}
                 </button>
               ))}
             </div>

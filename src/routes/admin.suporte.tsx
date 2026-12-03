@@ -348,6 +348,25 @@ function PlatformSupportInbox() {
                   }}
                 >
                   <label htmlFor="support-admin-reply" className="block text-sm font-medium">Responder ao solicitante</label>
+                  <div>
+                    <label htmlFor="support-admin-reply-attachments" className="mb-2 flex items-center gap-2 text-sm font-medium">
+                      <Paperclip className="size-4" /> Anexar fotos (opcional)
+                    </label>
+                    <input
+                      id="support-admin-reply-attachments"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={(event) => setReplyFiles(Array.from(event.target.files ?? []).slice(0, 5))}
+                      className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-sm file:font-medium"
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">Até 5 imagens, JPG, PNG ou WebP, máximo de 5 MB cada.</p>
+                    {replyFiles.length > 0 && (
+                      <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                        {replyFiles.map((file) => <li key={file.name + file.lastModified}>{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</li>)}
+                      </ul>
+                    )}
+                  </div>
                   <textarea
                     id="support-admin-reply"
                     value={reply}
@@ -366,7 +385,7 @@ function PlatformSupportInbox() {
                     <p className="text-xs text-muted-foreground">{reply.length}/5000 caracteres</p>
                     <button
                       type="submit"
-                      disabled={!reply.trim() || replyMutation.isPending || selectedTicket.status === "closed" || selectedTicket.status === "resolved"}
+                      disabled={(!reply.trim() && !replyFiles.length) || replyFiles.length > 5 || replyFiles.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) || replyMutation.isPending || selectedTicket.status === "closed" || selectedTicket.status === "resolved"}
                       className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Send className="size-4" />

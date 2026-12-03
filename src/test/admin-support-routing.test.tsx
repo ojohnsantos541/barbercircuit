@@ -1,12 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRootRouteWithContext,
-  createRoute,
-  createRouter,
-  Outlet,
-  RouterProvider,
-} from "@tanstack/react-router";
+import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,8 +18,7 @@ vi.mock("@/lib/admin-support.functions", () => ({
   setPlatformSupportTicketStatus: api.status,
 }));
 
-import { Route as AdminRoute } from "@/routes/admin";
-import { Route as SupportRoute } from "@/routes/admin.suporte";
+import { routeTree } from "@/routeTree.gen";
 
 const ticketId = "50000000-0000-4000-8000-000000000001";
 const ticket = {
@@ -41,30 +33,8 @@ const ticket = {
 
 async function openSupport() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-    component: () => {
-      const { queryClient: routeQueryClient } = root.useRouteContext();
-      return (
-        <QueryClientProvider client={routeQueryClient}>
-          <Outlet />
-        </QueryClientProvider>
-      );
-    },
-  });
-
-  // Reuse the real file-route options so path and guard behavior match the app.
-  const admin = createRoute({
-    ...AdminRoute.options,
-    ssr: false,
-    getParentRoute: () => root,
-  });
-  const support = createRoute({
-    ...SupportRoute.options,
-    ssr: false,
-    getParentRoute: () => admin,
-  });
   const router = createRouter({
-    routeTree: root.addChildren([admin.addChildren([support])]),
+    routeTree,
     context: { queryClient },
     history: createMemoryHistory({ initialEntries: ["/admin/suporte"] }),
   });

@@ -85,7 +85,7 @@ function PlatformSupportInbox() {
 
   const attachmentsQuery = useQuery({
     queryKey: ["platform-support-attachments", selectedTicketId],
-    queryFn: async () => (await getPlatformSupportAttachments({ data: { ticketId: selectedTicketId! } })) as Array<{ id: string; file_name: string; signed_url: string }>,
+    queryFn: async () => (await getPlatformSupportAttachments({ data: { ticketId: selectedTicketId! } })) as Array<{ id: string; message_id: string | null; file_name: string; signed_url: string }>,
     enabled: Boolean(selectedTicketId),
   });
 

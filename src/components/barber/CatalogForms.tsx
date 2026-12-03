@@ -48,37 +48,7 @@ async function createCircularCrop(file: File, zoom: number, horizontal: number, 
 
 
 async function createServiceCrop(file: File, zoom: number, horizontal: number, vertical: number): Promise<File> {
-  const image = new Image();
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error("Não foi possível abrir essa imagem."));
-      image.src = objectUrl;
-    });
-    const aspect = 16 / 9;
-    const sourceAspect = image.naturalWidth / image.naturalHeight;
-    let width = image.naturalWidth;
-    let height = image.naturalHeight;
-    if (sourceAspect > aspect) width = height * aspect;
-    else height = width / aspect;
-    width /= zoom;
-    height /= zoom;
-    const left = (image.naturalWidth - width) * (horizontal / 100);
-    const top = (image.naturalHeight - height) * (vertical / 100);
-    const canvas = document.createElement("canvas");
-    canvas.width = 1280;
-    canvas.height = 720;
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Não foi possível ajustar a imagem.");
-    context.drawImage(image, left, top, width, height, 0, 0, 1280, 720);
-    const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Não foi possível preparar a imagem.")), "image/jpeg", 0.9);
-    });
-    return new File([blob], file.name.replace(/\\.[^.]+$/, "") + "-servico.jpg", { type: "image/jpeg" });
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
+  return createCircularCrop(file, zoom, horizontal, vertical);
 }
 
 
@@ -134,7 +104,7 @@ export function ServiceDialog({ service, trigger }: { service?: Service; trigger
       if (!catalog?.shopId) throw new Error("Não foi possível identificar sua barbearia.");
       const saved = await save({ data });
       if (!file) return saved;
-      const croppedFile = await createServiceCrop(file, photoZoom, photoX, photoY);
+      const croppedFile = await createCircularCrop(file, photoZoom, photoX, photoY);
       const path = catalog.shopId + "/" + saved.id + "/" + crypto.randomUUID() + ".jpg";
       const { error: uploadError } = await supabase.storage.from("service-photos").upload(path, croppedFile, { contentType: croppedFile.type, upsert: false });
       if (uploadError) throw new Error("Não foi possível enviar a imagem. Tente novamente.");
@@ -168,10 +138,10 @@ export function ServiceDialog({ service, trigger }: { service?: Service; trigger
         <div className="space-y-3 rounded-xl border p-3">
           <div className="flex flex-col items-center gap-3 sm:flex-row">
             <div className="flex w-full flex-col items-center gap-2 sm:w-auto">
-              <div className="relative aspect-video w-full max-w-xs touch-none select-none overflow-hidden rounded-lg border bg-muted cursor-grab active:cursor-grabbing"
+              <div className="relative h-48 w-48 touch-none select-none overflow-hidden rounded-full border-2 border-primary/20 bg-muted cursor-grab active:cursor-grabbing"
                 onPointerDown={handlePhotoPointerDown} onPointerMove={handlePhotoPointerMove} onPointerUp={handlePhotoPointerEnd} onPointerCancel={handlePhotoPointerEnd} onLostPointerCapture={handlePhotoPointerEnd}
                 aria-label="Ajuste a imagem arrastando com um dedo ou usando dois dedos para zoom">
-                {photoPreview ? <img src={photoPreview} alt="Prévia da imagem do serviço" draggable={false} className="pointer-events-none h-full w-full object-cover" style={{ objectPosition: photoX + "% " + photoY + "%", transform: "scale(" + photoZoom + ")" }} /> : <Camera className="absolute inset-0 m-auto h-8 w-8 text-muted-foreground" />}
+                {photoPreview ? <img src={photoPreview} alt="Prévia circular da imagem do serviço" draggable={false} className="pointer-events-none h-full w-full rounded-full object-cover" style={{ objectPosition: photoX + "% " + photoY + "%", transform: "scale(" + photoZoom + ")" }} /> : <Camera className="absolute inset-0 m-auto h-8 w-8 text-muted-foreground" />}
               </div>
               {photoFile && <p className="text-center text-xs text-muted-foreground">Arraste para posicionar · Abra ou feche dois dedos para ajustar o zoom</p>}
             </div>
@@ -182,7 +152,7 @@ export function ServiceDialog({ service, trigger }: { service?: Service; trigger
                 if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) { toast.error("Escolha JPG, PNG ou WebP de até 5 MB."); e.target.value = ""; return; }
                 setPhotoFile(file); setPhotoZoom(1); setPhotoX(50); setPhotoY(50);
               }} />
-              <p className="text-xs text-muted-foreground">JPG, PNG ou WebP · máximo 5 MB · imagem horizontal 16:9.</p>
+              <p className="text-xs text-muted-foreground">JPG, PNG ou WebP · máximo 5 MB · foto circular.</p>
             </div>
           </div>
           {photoFile && <div className="flex flex-wrap items-center justify-center gap-3 rounded-lg bg-muted/40 p-3">

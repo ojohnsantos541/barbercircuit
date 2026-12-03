@@ -19,6 +19,33 @@ function useInvalidate() { const qc = useQueryClient(); return () => qc.invalida
 
 function Field({ label, children }: { label: string; children: ReactNode }) { return <div className="space-y-1.5"><Label>{label}</Label>{children}</div>; }
 
+async function createCircularCrop(file: File, zoom: number, horizontal: number, vertical: number): Promise<File> {
+  const image = new Image();
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Não foi possível abrir essa imagem."));
+      image.src = objectUrl;
+    });
+    const size = Math.min(image.naturalWidth, image.naturalHeight) / zoom;
+    const left = (image.naturalWidth - size) * (horizontal / 100);
+    const top = (image.naturalHeight - size) * (vertical / 100);
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 640;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Não foi possível ajustar a imagem.");
+    context.drawImage(image, left, top, size, size, 0, 0, 640, 640);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Não foi possível preparar a foto.")), "image/jpeg", 0.9);
+    });
+    return new File([blob], file.name.replace(/\\.[^.]+$/, "") + "-perfil.jpg", { type: "image/jpeg" });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export function ServiceDialog({ service, trigger }: { service?: Service; trigger: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ name: "", description: "", price: "", duration: "30", active: true });
@@ -52,6 +79,9 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ name: "", specialty: "", phone: "", active: true, photo_url: null as string | null });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoZoom, setPhotoZoom] = useState(1);
+  const [photoX, setPhotoX] = useState(50);
+  const [photoY, setPhotoY] = useState(50);
   const [photoPreview, setPhotoPreview] = useState<string | null>(barber?.photo_url ?? null);
   const save = useServerFn(saveBarber); const invalidate = useInvalidate();
   const queryClient = useQueryClient();
@@ -67,9 +97,10 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
       if (!catalog?.shopId) throw new Error("Não foi possível identificar sua barbearia.");
       const saved = await save({ data });
       if (!file) return saved;
-      const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      const croppedFile = await createCircularCrop(file, photoZoom, photoX, photoY);
+      const extension = "jpg";
       const path = `${catalog.shopId}/${saved.id}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from("barber-photos").upload(path, file, { contentType: file.type, upsert: false });
+      const { error: uploadError } = await supabase.storage.from("barber-photos").upload(path, croppedFile, { contentType: croppedFile.type, upsert: false });
       if (uploadError) throw new Error("Não foi possível enviar a foto. Tente novamente.");
       const { data: publicData } = supabase.storage.from("barber-photos").getPublicUrl(path);
       const updated = await save({ data: { ...data, id: saved.id, photo_url: publicData.publicUrl } });
@@ -85,6 +116,7 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
   function reset() {
     setF({ name: barber?.name ?? "", specialty: barber?.specialty ?? "", phone: barber?.phone ?? "", active: barber?.active ?? true, photo_url: barber?.photo_url ?? null });
     setPhotoFile(null);
+    setPhotoZoom(1); setPhotoX(50); setPhotoY(50);
   }
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -97,23 +129,32 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
   return (
     <Dialog open={open} onOpenChange={(o) => { if (o) reset(); setOpen(o); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent><form onSubmit={submit} className="space-y-4">
+      <DialogContent className="max-h-[90vh] overflow-y-auto"><form onSubmit={submit} className="space-y-4">
         <DialogHeader><DialogTitle>{barber ? "Editar barbeiro" : "Novo barbeiro"}</DialogTitle><DialogDescription>Cadastre os dados e a foto que aparecerá na página pública.</DialogDescription></DialogHeader>
-        <div className="flex items-center gap-4 rounded-xl border p-3">
-          <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-muted-foreground">
-            {photoPreview ? <img src={photoPreview} alt="Prévia da foto do barbeiro" className="h-full w-full object-cover" /> : <Camera className="h-8 w-8" />}
+        <div className="space-y-3 rounded-xl border p-3">
+          <div className="flex flex-col items-center gap-3 sm:flex-row">
+            <div className="grid h-28 w-28 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-primary/20 bg-muted text-muted-foreground">
+              {photoPreview ? <img src={photoPreview} alt="Prévia circular da foto do barbeiro" className="h-full w-full object-cover" style={{ objectPosition: `${photoX}% ${photoY}%`, transform: `scale(${photoZoom})` }} /> : <Camera className="h-8 w-8" />}
+            </div>
+            <div className="min-w-0 flex-1 space-y-2">
+              <Label htmlFor="barber-photo">Foto do profissional</Label>
+              <Input id="barber-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+                  toast.error("Escolha JPG, PNG ou WebP de até 5 MB."); e.target.value = ""; return;
+                }
+                setPhotoFile(file); setPhotoZoom(1); setPhotoX(50); setPhotoY(50);
+              }} />
+              <p className="text-xs text-muted-foreground">JPG, PNG ou WebP · máximo 5 MB. A foto será salva em formato quadrado e exibida em círculo.</p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1 space-y-2">
-            <Label htmlFor="barber-photo">Foto do profissional</Label>
-            <Input id="barber-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => {
-              const file = e.target.files?.[0] ?? null;
-              if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
-                toast.error("Escolha JPG, PNG ou WebP de até 5 MB."); e.target.value = ""; return;
-              }
-              setPhotoFile(file);
-            }} />
-            <p className="text-xs text-muted-foreground">JPG, PNG ou WebP · máximo 5 MB</p>
-          </div>
+          {photoFile && <div className="space-y-3 rounded-lg bg-muted/40 p-3">
+            <p className="text-sm font-medium">Ajustar enquadramento</p>
+            <div className="space-y-1"><div className="flex justify-between text-xs"><Label htmlFor="photo-zoom">Zoom</Label><span>{photoZoom.toFixed(1)}×</span></div><input id="photo-zoom" type="range" min="1" max="3" step="0.1" value={photoZoom} onChange={(e) => setPhotoZoom(Number(e.target.value))} className="w-full accent-primary" /></div>
+            <div className="space-y-1"><div className="flex justify-between text-xs"><Label htmlFor="photo-horizontal">Posição horizontal</Label><span>{photoX}%</span></div><input id="photo-horizontal" type="range" min="0" max="100" value={photoX} onChange={(e) => setPhotoX(Number(e.target.value))} className="w-full accent-primary" /></div>
+            <div className="space-y-1"><div className="flex justify-between text-xs"><Label htmlFor="photo-vertical">Posição vertical</Label><span>{photoY}%</span></div><input id="photo-vertical" type="range" min="0" max="100" value={photoY} onChange={(e) => setPhotoY(Number(e.target.value))} className="w-full accent-primary" /></div>
+            <Button type="button" size="sm" variant="outline" onClick={() => { setPhotoZoom(1); setPhotoX(50); setPhotoY(50); }}>Restaurar enquadramento</Button>
+          </div>}
         </div>
         <Field label="Nome"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Especialidade"><Input value={f.specialty} onChange={(e) => setF({ ...f, specialty: e.target.value })} /></Field>

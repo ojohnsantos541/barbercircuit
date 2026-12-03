@@ -408,8 +408,10 @@ function PublicBarbershop() {
               {barbers.map((barber) => (
                 <article key={barber.id} className="panel w-[min(82vw,290px)] min-w-[min(82vw,290px)] snap-start p-5 text-left">
                   <div className="flex min-h-24 flex-col">
-                    <div className="mb-4 grid h-40 place-items-center overflow-hidden rounded-lg bg-muted">
-                      {barber.photo_url ? <img src={barber.photo_url} alt={`Foto de ${barber.name}`} className="h-full w-full object-cover" loading="lazy" /> : <div className="grid h-20 w-20 place-items-center rounded-full bg-gold text-2xl font-bold text-primary-foreground">{barber.name.split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("")}</div>}
+                    <div className="mb-4 flex justify-center">
+                      <div className="grid h-28 w-28 place-items-center overflow-hidden rounded-full border-2 border-border bg-muted shadow-sm">
+                        {barber.photo_url ? <img src={barber.photo_url} alt={`Foto de ${barber.name}`} className="h-full w-full rounded-full object-cover" loading="lazy" /> : <div className="grid h-full w-full place-items-center rounded-full bg-gold text-2xl font-bold text-primary-foreground">{barber.name.split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("")}</div>}
+                      </div>
                     </div>
                     <h3 className="font-semibold">{barber.name}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">{barber.specialty || "Profissional"}</p>

@@ -190,7 +190,7 @@ export const getMySupportAttachments = createServerFn({ method: "POST" })
     const supportDb = context.supabase as any;
     const { data: attachments, error } = await supportDb
       .from("support_attachments")
-      .select("id, ticket_id, object_path, file_name, mime_type, size_bytes, created_at")
+      .select("id, ticket_id, message_id, object_path, file_name, mime_type, size_bytes, created_at")
       .eq("ticket_id", data.ticketId)
       .order("created_at", { ascending: true });
     if (error) handleSupportDatabaseError(error);

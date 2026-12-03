@@ -8,7 +8,9 @@ const TTL_MS = 5_000;
 
 function record(error: unknown) {
   const safeError =
-    error instanceof Error ? describeError(error) : redactSensitiveText(safeStringify(error));
+    error instanceof Error
+      ? describeError(error)
+      : redactSensitiveText(safeStringify(error));
   lastCapturedError = { error: safeError, at: Date.now() };
 }
 

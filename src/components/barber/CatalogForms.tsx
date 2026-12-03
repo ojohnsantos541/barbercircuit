@@ -129,7 +129,7 @@ export function ServiceDialog({ service, trigger }: { service?: Service; trigger
     return () => URL.revokeObjectURL(url);
   }, [photoFile, f.photo_url]);
   const m = useMutation({
-    mutationFn: async ({ data, file }: { data: typeof f & { id?: string }; file: File | null }) => {
+    mutationFn: async ({ data, file }: { data: Omit<typeof f, "price" | "duration"> & { id?: string; price: number; duration_minutes: number }; file: File | null }) => {
       const catalog = queryClient.getQueryData<Catalog>(catalogQuery.queryKey);
       if (!catalog?.shopId) throw new Error("Não foi possível identificar sua barbearia.");
       const saved = await save({ data });

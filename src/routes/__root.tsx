@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { RECOVERY_EVENT, RECOVERY_STORAGE_KEY } from "@/lib/password-recovery";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { redactSensitiveText } from "@/lib/redact-sensitive-data";
 
 function NotFoundComponent() {
   return (
@@ -41,7 +42,7 @@ function NotFoundComponent() {
 function safeErrorDetails(error: unknown): string {
   const raw =
     error instanceof Error
-      ? [error.name + ": " + error.message, error.stack].filter(Boolean).join("\\n")
+      ? [error.name + ": " + error.message, error.stack].filter(Boolean).join("\n")
       : typeof error === "string"
         ? error
         : (() => {
@@ -52,12 +53,7 @@ function safeErrorDetails(error: unknown): string {
             }
           })();
 
-  // Keep diagnostics useful without exposing auth credentials or bearer tokens.
-  return raw
-    .replace(/\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\b/g, "[JWT REDACTED]")
-    .replace(/\\bsb_(?:publishable|secret)_[A-Za-z0-9_-]+\\b/g, "[SUPABASE KEY REDACTED]")
-    .replace(/(authorization\\s*[:=]\\s*bearer\\s+)\\S+/gi, "$1[REDACTED]")
-    .slice(0, 5000);
+  return redactSensitiveText(raw).slice(0, 5000);
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {

@@ -18,6 +18,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AdminSuporteRouteImport } from './routes/admin.suporte'
 import { Route as AgendaTokenRouteImport } from './routes/agenda.$token'
+import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as ClienteEntrarRouteImport } from './routes/cliente.entrar'
 import { Route as AuthenticatedPainelIndexRouteImport } from './routes/_authenticated/painel.index'
@@ -73,6 +74,11 @@ const AdminSuporteRoute = AdminSuporteRouteImport.update({
 const AgendaTokenRoute = AgendaTokenRouteImport.update({
   id: '/agenda/$token',
   path: '/agenda/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthGoogleRoute = AuthGoogleRouteImport.update({
+  id: '/auth_/google',
+  path: '/auth/google',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BSlugRoute = BSlugRouteImport.update({
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/painel': typeof AuthenticatedPainelRouteWithChildren
   '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
+  '/auth/google': typeof AuthGoogleRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
   '/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
@@ -176,6 +183,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
+  '/auth/google': typeof AuthGoogleRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
   '/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
@@ -200,6 +208,7 @@ export interface FileRoutesById {
   '/_authenticated/painel': typeof AuthenticatedPainelRouteWithChildren
   '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
+  '/auth_/google': typeof AuthGoogleRoute
   '/b/$slug': typeof BSlugRoute
   '/cliente/entrar': typeof ClienteEntrarRoute
   '/_authenticated/painel/agendamentos': typeof AuthenticatedPainelAgendamentosRoute
@@ -224,6 +233,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/admin/suporte'
     | '/agenda/$token'
+    | '/auth/google'
     | '/b/$slug'
     | '/cliente/entrar'
     | '/painel/agendamentos'
@@ -245,6 +255,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/admin/suporte'
     | '/agenda/$token'
+    | '/auth/google'
     | '/b/$slug'
     | '/cliente/entrar'
     | '/painel/agendamentos'
@@ -268,6 +279,7 @@ export interface FileRouteTypes {
     | '/_authenticated/painel'
     | '/admin/suporte'
     | '/agenda/$token'
+    | '/auth_/google'
     | '/b/$slug'
     | '/cliente/entrar'
     | '/_authenticated/painel/agendamentos'
@@ -290,6 +302,7 @@ export interface RootRouteChildren {
   MinhaContaRoute: typeof MinhaContaRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   AgendaTokenRoute: typeof AgendaTokenRoute
+  AuthGoogleRoute: typeof AuthGoogleRoute
   BSlugRoute: typeof BSlugRoute
   ClienteEntrarRoute: typeof ClienteEntrarRoute
 }
@@ -357,6 +370,13 @@ declare module '@tanstack/react-router' {
       path: '/agenda/$token'
       fullPath: '/agenda/$token'
       preLoaderRoute: typeof AgendaTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth_/google': {
+      id: '/auth_/google'
+      path: '/auth/google'
+      fullPath: '/auth/google'
+      preLoaderRoute: typeof AuthGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/b/$slug': {
@@ -505,6 +525,7 @@ const rootRouteChildren: RootRouteChildren = {
   MinhaContaRoute: MinhaContaRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   AgendaTokenRoute: AgendaTokenRoute,
+  AuthGoogleRoute: AuthGoogleRoute,
   BSlugRoute: BSlugRoute,
   ClienteEntrarRoute: ClienteEntrarRoute,
 }

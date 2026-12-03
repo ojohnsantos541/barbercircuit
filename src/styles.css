@@ -50,6 +50,9 @@
 }
 
 :root {
+  --google-background: #131314;
+  --google-border: #8e918f;
+  --google-foreground: #e3e3e3;
   --radius: 0.5rem;
   --background: oklch(0.13 0.004 80);
   --foreground: oklch(0.95 0.01 85);
@@ -134,6 +137,27 @@
 
 .booking-cover {
   background: linear-gradient(180deg, transparent, var(--background));
+}
+
+.google-sign-in {
+  background: var(--google-background);
+  border: 1px solid var(--google-border);
+  color: var(--google-foreground);
+  height: 44px;
+  padding: 0 12px;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.google-sign-in:hover {
+  background: var(--google-background);
+  color: var(--google-foreground);
+  filter: brightness(1.15);
+}
+.google-sign-in svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* Public marketing page */

@@ -4,6 +4,12 @@
 
 - [x] Landing page pública na rota `/`, responsiva e conectada ao cadastro de proprietários.
 
+## Acesso com Google
+
+- [x] Adicionar Google opcional ao acesso dos clientes, mantendo e-mail/senha, retorno à barbearia e conclusão do WhatsApp.
+- [ ] Ativar provedor Google e autorizar URLs de retorno no Supabase externo (depende das credenciais e configuração pelo usuário).
+- [ ] Validar entrada real com Google após a configuração do provedor (depende de autorização e conta Google do usuário).
+
 ## Correções de segurança selecionadas
 
 - [x] Bloquear envio, alteração e exclusão de capas e logotipos por proprietários suspensos.

@@ -55,10 +55,12 @@ async function openSupport() {
   // Reuse the real file-route options so path and guard behavior match the app.
   const admin = createRoute({
     ...AdminRoute.options,
+    ssr: false,
     getParentRoute: () => root,
   });
   const support = createRoute({
     ...SupportRoute.options,
+    ssr: false,
     getParentRoute: () => admin,
   });
   const router = createRouter({

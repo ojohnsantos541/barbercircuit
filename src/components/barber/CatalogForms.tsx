@@ -124,7 +124,7 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
   return (
     <Dialog open={open} onOpenChange={(o) => { if (o) reset(); setOpen(o); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent><form onSubmit={submit} className="space-y-4">
+      <DialogContent className="max-h-[90vh] overflow-y-auto"><form onSubmit={submit} className="space-y-4">
         <DialogHeader><DialogTitle>{barber ? "Editar barbeiro" : "Novo barbeiro"}</DialogTitle><DialogDescription>Cadastre os dados e a foto que aparecerá na página pública.</DialogDescription></DialogHeader>
         <div className="space-y-3 rounded-xl border p-3">
           <div className="flex flex-col items-center gap-3 sm:flex-row">

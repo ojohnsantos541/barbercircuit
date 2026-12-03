@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   Outlet,
@@ -41,22 +41,29 @@ const ticket = {
 
 async function openSupport() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const root = createRootRoute({
-    component: () => (
-      <QueryClientProvider client={queryClient}>
-        <Outlet />
-      </QueryClientProvider>
-    ),
+  const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+    component: () => {
+      const { queryClient: routeQueryClient } = root.useRouteContext();
+      return (
+        <QueryClientProvider client={routeQueryClient}>
+          <Outlet />
+        </QueryClientProvider>
+      );
+    },
   });
-  // Exercise the actual layout and inbox options, not a replacement UI.
-  const admin = createRoute({ ...AdminRoute.options, getParentRoute: () => root, path: "admin" });
+
+  // Reuse the real file-route options so path and guard behavior match the app.
+  const admin = createRoute({
+    ...AdminRoute.options,
+    getParentRoute: () => root,
+  });
   const support = createRoute({
     ...SupportRoute.options,
     getParentRoute: () => admin,
-    path: "suporte",
   });
   const router = createRouter({
     routeTree: root.addChildren([admin.addChildren([support])]),
+    context: { queryClient },
     history: createMemoryHistory({ initialEntries: ["/admin/suporte"] }),
   });
   await router.load();

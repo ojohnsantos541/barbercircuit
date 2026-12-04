@@ -1008,6 +1008,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      preview_my_barbershop_deletion: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       reschedule_my_customer_appointment: {
         Args: { _appointment_id: string; _date: string; _time: string }
         Returns: {

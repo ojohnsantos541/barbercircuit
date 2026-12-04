@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { customerIdSchema, customerSchema, normalizeCustomerPhone } from "./customer-schema";
+import { fetchAllPages } from "./fetch-all-pages";
 
 type Ctx = { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string };
 async function shopOf({ supabase, userId }: Ctx) {
@@ -12,32 +13,31 @@ async function shopOf({ supabase, userId }: Ctx) {
 
 export const getCustomers = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const shopId = await shopOf(context);
-  const [customersResult, appointmentsResult] = await Promise.all([
-    context.supabase.from("customers")
+  const [customers, appointments] = await Promise.all([
+    fetchAllPages(async (from, to) => await context.supabase.from("customers")
       .select("*")
       .eq("barbershop_id", shopId)
       .order("name")
-      .limit(1000),
-    context.supabase.from("appointments")
+      .order("id")
+      .range(from, to)),
+    fetchAllPages(async (from, to) => await context.supabase.from("appointments")
       .select("id, customer_id, starts_at, status, price, services!appointments_service_id_fkey(name), barbers!appointments_barber_id_fkey(name)")
       .eq("barbershop_id", shopId)
       .not("customer_id", "is", null)
       .order("starts_at", { ascending: false })
-      .limit(2000),
+      .order("id", { ascending: false })
+      .range(from, to)),
   ]);
-  if (customersResult.error || appointmentsResult.error) {
-    throw new Error("Não foi possível carregar os clientes.");
-  }
 
-  const appointmentsByCustomer = new Map<string, NonNullable<typeof appointmentsResult.data>>();
-  for (const appointment of appointmentsResult.data ?? []) {
+  const appointmentsByCustomer = new Map<string, typeof appointments>();
+  for (const appointment of appointments) {
     if (!appointment.customer_id) continue;
     const history = appointmentsByCustomer.get(appointment.customer_id) ?? [];
     history.push(appointment);
     appointmentsByCustomer.set(appointment.customer_id, history);
   }
 
-  return (customersResult.data ?? []).map((customer) => ({
+  return customers.map((customer) => ({
     ...customer,
     appointments: appointmentsByCustomer.get(customer.id) ?? [],
   }));
@@ -50,13 +50,14 @@ export const saveCustomer = createServerFn({ method: "POST" }).middleware([requi
   const normalizedEmail = v.email.trim().toLowerCase();
 
   if (normalizedEmail) {
-    const { data: existing, error: lookupError } = await context.supabase
+    const existing = await fetchAllPages(async (from, to) => await context.supabase
       .from("customers")
       .select("id,name,email")
-      .eq("barbershop_id", shopId);
-    if (lookupError) throw new Error("Não foi possível verificar se o e-mail já está cadastrado.");
+      .eq("barbershop_id", shopId)
+      .order("id")
+      .range(from, to));
 
-    const emailOwner = (existing ?? []).find(
+    const emailOwner = existing.find(
       (customer) => customer.id !== id && customer.email?.trim().toLowerCase() === normalizedEmail,
     );
     if (emailOwner) {

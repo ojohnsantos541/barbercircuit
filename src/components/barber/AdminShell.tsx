@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { myShopQuery } from "@/lib/my-shop";
 import { ShopOnboarding } from "./ShopOnboarding";
 import { useState } from "react";
-import { BarChart3, Calendar, CalendarClock, LayoutDashboard, LifeBuoy, Menu, Scissors, Settings, Users, UserSquare2, Wallet, X, LogOut } from "lucide-react";
+import { BarChart3, Calendar, CalendarClock, LayoutDashboard, LifeBuoy, Menu, Scissors, Settings, Users, UserSquare2, Wallet, X, LogOut, Clock3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "./ui";
 import { NotificationCenter } from "./NotificationCenter";
@@ -59,6 +59,25 @@ export function AdminShell() {
   }
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  if (!isLoading && !error && mine && !mine.is_active) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-background px-4 py-10">
+        <section className="panel w-full max-w-lg p-8 text-center">
+          <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-full bg-secondary">
+            <Clock3 className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-semibold">Cadastro em análise</h1>
+          <p className="mt-3 text-muted-foreground">
+            Recebemos o cadastro de <strong>{mine.name}</strong>. Sua barbearia está aguardando aprovação da equipe BarberCircuit.
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Enquanto a aprovação não for concluída, a página pública e os agendamentos permanecerão indisponíveis.
+          </p>
+          <Button className="mt-6" variant="outline" onClick={signOut}>Sair da conta</Button>
+        </section>
+      </main>
+    );
+  }
   return (
     <div className="flex min-h-dvh w-full">
       {!collapsed && <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-sidebar-border bg-sidebar lg:block"><Nav /></aside>}

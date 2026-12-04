@@ -102,8 +102,11 @@ export const saveCustomer = createServerFn({ method: "POST" }).middleware([requi
     : context.supabase.from("customers").insert({ ...values, barbershop_id: shopId });
   const result = await query.select("id").single();
 
-  if (result.error?.code === "23505") {
-    throw new Error("Este e-mail já está vinculado a outro cadastro. Confira os dados e tente novamente.");
+  if (
+    result.error?.code === "23505" &&
+    result.error.message.includes("customers_shop_email_normalized_unique")
+  ) {
+    throw new Error("Este e-mail já está cadastrado nesta barbearia. Confira os dados e tente novamente.");
   }
   if (result.error) throw new Error("Não foi possível salvar o cliente.");
   return result.data;

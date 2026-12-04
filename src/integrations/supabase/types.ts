@@ -305,7 +305,6 @@ export type Database = {
       barbers: {
         Row: {
           active: boolean
-          agenda_token: string
           barbershop_id: string
           created_at: string
           id: string
@@ -318,7 +317,6 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
-          agenda_token?: string
           barbershop_id: string
           created_at?: string
           id?: string

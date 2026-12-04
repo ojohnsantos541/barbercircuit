@@ -14,6 +14,20 @@ import { updateMyShop } from "@/lib/shop-settings.functions";
 import { createMyShop } from "@/lib/barbershop-onboarding.functions";
 import { supabase } from "@/integrations/supabase/client";
 
+type DeletionPreview = {
+  shop: { name: string; slug: string };
+  records: {
+    barbers: number; services: number; customers: number; appointments: number;
+    appointment_history: number; status_history: number; expenses: number; notifications: number;
+    weekly_shop_hours: number; weekly_barber_hours: number; daily_barber_availability: number;
+    barber_time_blocks: number; support_tickets: number; support_messages: number; support_attachments: number;
+  };
+  files: { barber_photos: number; service_photos: number; shop_brand_images: number; support_attachments: number };
+  blockers: Array<{ code: string; title: string; description: string; count: number }>;
+  warnings: Array<{ code: string; title: string; description: string; count: number }>;
+  is_read_only: true;
+};
+
 export const Route = createFileRoute("/_authenticated/painel/configuracoes")({
   head: () => ({ meta: [{ title: "Configurações — BarberCircuit" }, { name: "description", content: "Dados oficiais, identidade visual e funcionamento da barbearia." }, { property: "og:title", content: "Configurações — BarberCircuit" }, { property: "og:description", content: "Dados oficiais, identidade visual e funcionamento da barbearia." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Config,
@@ -44,6 +58,15 @@ function Config() {
   }, [shop]);
 
   const publicUrl = useMemo(() => typeof window !== "undefined" ? `${window.location.origin}/b/${form.slug}` : `/b/${form.slug}`, [form.slug]);
+  const previewDeletionMutation = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc("preview_my_barbershop_deletion");
+      if (error) throw error;
+      return data as unknown as DeletionPreview;
+    },
+    onError: (cause) => toast.error(cause instanceof Error ? cause.message : "Não foi possível gerar a prévia."),
+  });
+
   const deletionRequestMutation = useMutation({
     mutationFn: async () => {
       const { data, error } = await supabase.rpc("request_my_barbershop_deletion");
@@ -234,10 +257,70 @@ function Config() {
       </Panel>
       <div className="mt-4 lg:col-span-2">
         <Panel title="Zona de perigo">
-          <div className="space-y-3">
+          <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Solicite a exclusão da sua conta e da barbearia. A solicitação será registrada para análise e confirmação da sua identidade. Nenhum dado será apagado automaticamente ao clicar.
+              Antes de solicitar a exclusão, consulte o inventário de dados e arquivos vinculados à barbearia. A prévia é somente leitura e não altera nenhum registro.
             </p>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={previewDeletionMutation.isPending}
+              onClick={() => previewDeletionMutation.mutate()}
+            >
+              {previewDeletionMutation.isPending ? "Consultando dados..." : "Gerar prévia de exclusão"}
+            </Button>
+            {previewDeletionMutation.data && (
+              <div className="space-y-4 rounded-xl border border-border bg-background p-4">
+                <div>
+                  <h3 className="font-semibold">Inventário de {previewDeletionMutation.data.shop.name}</h3>
+                  <p className="text-xs text-muted-foreground">Consulta somente leitura. Nenhum dado foi apagado ou alterado.</p>
+                </div>
+                <div>
+                  <h4 className="mb-2 text-sm font-medium">Registros encontrados</h4>
+                  <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                    <div>Barbeiros: <strong>{previewDeletionMutation.data.records.barbers}</strong></div>
+                    <div>Serviços: <strong>{previewDeletionMutation.data.records.services}</strong></div>
+                    <div>Clientes: <strong>{previewDeletionMutation.data.records.customers}</strong></div>
+                    <div>Agendamentos: <strong>{previewDeletionMutation.data.records.appointments}</strong></div>
+                    <div>Histórico de agendamentos: <strong>{previewDeletionMutation.data.records.appointment_history}</strong></div>
+                    <div>Despesas: <strong>{previewDeletionMutation.data.records.expenses}</strong></div>
+                    <div>Notificações: <strong>{previewDeletionMutation.data.records.notifications}</strong></div>
+                    <div>Horários e bloqueios: <strong>{previewDeletionMutation.data.records.weekly_shop_hours + previewDeletionMutation.data.records.weekly_barber_hours + previewDeletionMutation.data.records.daily_barber_availability + previewDeletionMutation.data.records.barber_time_blocks}</strong></div>
+                    <div>Chamados de suporte: <strong>{previewDeletionMutation.data.records.support_tickets}</strong></div>
+                    <div>Mensagens de suporte: <strong>{previewDeletionMutation.data.records.support_messages}</strong></div>
+                  </div>
+                </div>
+                <div>
+                  <h4 className="mb-2 text-sm font-medium">Arquivos armazenados</h4>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>Fotos de barbeiros: <strong>{previewDeletionMutation.data.files.barber_photos}</strong></div>
+                    <div>Fotos de serviços: <strong>{previewDeletionMutation.data.files.service_photos}</strong></div>
+                    <div>Logotipo e capa: <strong>{previewDeletionMutation.data.files.shop_brand_images}</strong></div>
+                    <div>Anexos de suporte: <strong>{previewDeletionMutation.data.files.support_attachments}</strong></div>
+                  </div>
+                </div>
+                <div>
+                  <h4 className="mb-2 text-sm font-medium">Bloqueios técnicos</h4>
+                  {previewDeletionMutation.data.blockers.length ? (
+                    <ul className="space-y-2 text-sm text-destructive">
+                      {previewDeletionMutation.data.blockers.map((item) => <li key={item.code}><strong>{item.title} ({item.count})</strong><p className="text-muted-foreground">{item.description}</p></li>)}
+                    </ul>
+                  ) : <p className="text-sm text-muted-foreground">Nenhum dos bloqueios técnicos mapeados foi encontrado nesta consulta.</p>}
+                </div>
+                {previewDeletionMutation.data.warnings.length > 0 && (
+                  <div>
+                    <h4 className="mb-2 text-sm font-medium">Revisões necessárias antes de excluir</h4>
+                    <ul className="space-y-2 text-sm text-muted-foreground">
+                      {previewDeletionMutation.data.warnings.map((item) => <li key={item.code}><strong>{item.title} ({item.count})</strong><p>{item.description}</p></li>)}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="border-t border-border pt-4">
+              <p className="mb-3 text-sm text-muted-foreground">
+                A solicitação será registrada para análise e confirmação da sua identidade. Nenhum dado será apagado automaticamente ao clicar.
+              </p>
             <Button
               type="button"
               variant="destructive"
@@ -250,6 +333,7 @@ function Config() {
             >
               {deletionRequestMutation.isPending ? "Registrando solicitação..." : "Solicitar exclusão da conta e barbearia"}
             </Button>
+            </div>
           </div>
         </Panel>
       </div>

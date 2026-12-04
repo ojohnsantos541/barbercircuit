@@ -23,7 +23,7 @@ export const getCatalog = createServerFn({ method: "POST" }).middleware([require
   const admin = supabaseAdmin as any;
   const barberIds = (barbers.data ?? []).map((barber) => barber.id);
   const links = barberIds.length
-    ? await admin.schema("private").from("barber_agenda_links").select("barber_id,token").in("barber_id", barberIds)
+    ? await admin.rpc("admin_get_barber_agenda_links", { _barber_ids: barberIds })
     : { data: [], error: null };
   if (links.error) throw new Error("Não foi possível carregar os links privados da agenda.");
   const tokenByBarber = new Map((links.data ?? []).map((link: { barber_id: string; token: string }) => [link.barber_id, link.token]));
@@ -58,7 +58,7 @@ export const saveBarber = createServerFn({ method: "POST" }).middleware([require
 
   if (!id) {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error: linkError } = await (supabaseAdmin as any).schema("private").from("barber_agenda_links").insert({ barber_id: result.data.id });
+    const { error: linkError } = await (supabaseAdmin as any).rpc("admin_create_barber_agenda_link", { _barber_id: result.data.id });
     if (linkError) {
       await context.supabase.from("barbers").delete().eq("id", result.data.id).eq("barbershop_id", shopId);
       throw new Error("Não foi possível criar o link privado da agenda. O cadastro não foi concluído.");
@@ -73,13 +73,9 @@ export const rotateBarberAgendaToken = createServerFn({ method: "POST" }).middle
  const { data: barber, error: barberError } = await context.supabase.from("barbers").select("id").eq("id", data.id).eq("barbershop_id", shopId).maybeSingle();
  if (barberError || !barber) throw new Error("Barbeiro não encontrado.");
  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
- const privateLinks = (supabaseAdmin as any).schema("private").from("barber_agenda_links");
- const { data: row, error } = await privateLinks.update({ token: crypto.randomUUID() }).eq("barber_id", data.id).select("token").maybeSingle();
- if (error) throw new Error("Não foi possível renovar o link.");
- if (row?.token) return row.token;
- const { data: created, error: createError } = await privateLinks.insert({ barber_id: data.id }).select("token").single();
- if (createError || !created) throw new Error("Não foi possível renovar o link.");
- return created.token;
+ const { data: token, error } = await (supabaseAdmin as any).rpc("admin_rotate_barber_agenda_link", { _barber_id: data.id });
+ if (error || !token) throw new Error("Não foi possível renovar o link.");
+ return token;
 });
 
 function localMidnightUtc(date: string, timezone: string) {
@@ -97,9 +93,9 @@ function localMidnightUtc(date: string, timezone: string) {
 export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputValidator((i: unknown) => z.object({ token: z.string().uuid(), month: z.string().regex(/^[0-9]{4}-[0-9]{2}$/) }).parse(i)).handler(async ({ data }) => {
  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
  const admin = supabaseAdmin as any;
- const { data: link, error: linkError } = await admin.schema("private").from("barber_agenda_links").select("barber_id").eq("token", data.token).maybeSingle();
- if (linkError || !link) throw new Error("Link indisponível. Solicite um novo link ao proprietário.");
- const { data: barber, error: be } = await supabaseAdmin.from("barbers").select("id,name,barbershop_id,barbershops!inner(timezone,is_active)").eq("id", link.barber_id).eq("active", true).eq("barbershops.is_active", true).maybeSingle();
+ const { data: barberId, error: linkError } = await admin.rpc("admin_find_barber_by_agenda_token", { _token: data.token });
+ if (linkError || !barberId) throw new Error("Link indisponível. Solicite um novo link ao proprietário.");
+ const { data: barber, error: be } = await supabaseAdmin.from("barbers").select("id,name,barbershop_id,barbershops!inner(timezone,is_active)").eq("id", barberId).eq("active", true).eq("barbershops.is_active", true).maybeSingle();
  if (be || !barber) throw new Error("Link indisponível. Solicite um novo link ao proprietário.");
  const timezone = (barber.barbershops as { timezone?: string; is_active?: boolean } | null)?.timezone || "America/Sao_Paulo";
  const [yearValue, monthValue] = data.month.split("-").map(Number);

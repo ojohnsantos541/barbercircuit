@@ -22,7 +22,7 @@ const sections = [
     title: "1. Quem somos e a quem esta política se aplica",
     paragraphs: [
       "O BarberCircuit é uma plataforma online de gestão para barbearias, com recursos de cadastro, organização de equipes e serviços, agenda e agendamento online. Esta política explica como os dados pessoais são tratados quando proprietários de barbearias, profissionais e clientes utilizam a plataforma.",
-      "O responsável pela operação do BarberCircuit, neste momento como pessoa física, é Johnny Firmino de Souza Santos. Para dúvidas, solicitações ou exercício de direitos relacionados a dados pessoais, entre em contato pelo e-mail barbercircuit@gmail.com. Não é divulgado CPF ou endereço residencial nesta política.",
+      "O responsável pela operação do BarberCircuit, neste momento como pessoa física, é Johnny Firmino de Souza Santos. No tratamento de dados necessário à administração da própria plataforma, como cadastro de contas, autenticação, segurança e suporte geral, o BarberCircuit define as finalidades e atua como controlador. Já nas informações de clientes e agendamentos usados pela barbearia para organizar e prestar seus próprios atendimentos, a barbearia é, em regra, quem define a finalidade do tratamento; o BarberCircuit trata essas informações para fornecer a plataforma, conforme a configuração e as instruções aplicáveis. Os papéis podem variar conforme a operação concreta.",
     ],
   },
   {
@@ -45,7 +45,7 @@ const sections = [
   {
     title: "4. Compartilhamento de dados",
     paragraphs: [
-      "Quando um cliente realiza um agendamento, os dados necessários para organizar e prestar aquele atendimento ficam disponíveis à barbearia escolhida e aos usuários autorizados por ela, para que possam administrar a reserva e atender o cliente.",
+      "Quando um cliente realiza um agendamento, os dados necessários para organizar e prestar aquele atendimento ficam disponíveis à barbearia escolhida e aos usuários autorizados por ela, para que possam administrar a reserva e atender o cliente. A barbearia é responsável por definir como utilizará esses dados no contexto do atendimento, inclusive por orientar sua equipe e atender solicitações relacionadas às atividades que realiza. O BarberCircuit fornece a infraestrutura tecnológica e não deve ser entendido como substituto das responsabilidades próprias da barbearia.",
       "Podemos utilizar fornecedores de tecnologia para operar a plataforma, incluindo Supabase, para autenticação, banco de dados e armazenamento; Resend, para envio de e-mails transacionais; Google, quando o usuário escolhe autenticar-se com Google; e provedores de hospedagem e infraestrutura. Esses fornecedores tratam dados conforme as funções contratadas e suas próprias condições e compromissos de proteção de dados.",
       "Não vendemos dados pessoais. Também poderemos compartilhar informações quando isso for necessário para cumprir a lei, atender uma ordem válida, proteger direitos ou investigar fraude e incidentes de segurança.",
     ],
@@ -68,7 +68,7 @@ const sections = [
     title: "7. Direitos dos titulares",
     paragraphs: [
       "Nos termos da Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018 — LGPD), você pode solicitar confirmação da existência de tratamento, acesso, correção, informação sobre compartilhamento, anonimização, bloqueio ou eliminação de dados desnecessários ou tratados em desconformidade, portabilidade quando aplicável, informações sobre consentimento e revisão de decisões automatizadas, nos limites previstos em lei.",
-      "Para fazer uma solicitação, escreva para barbercircuit@gmail.com e informe o que deseja. Poderemos solicitar informações razoáveis para confirmar sua identidade e proteger sua conta e seus dados. Algumas informações poderão ser mantidas quando houver obrigação legal ou outra base legítima para conservação.",
+      "Para solicitações relacionadas à conta BarberCircuit, à segurança ou ao funcionamento da plataforma, escreva para barbercircuit@gmail.com. Para informações utilizadas pela barbearia na gestão do atendimento, você também poderá contatar diretamente a barbearia responsável. Se a solicitação chegar ao BarberCircuit e envolver dados tratados em nome da barbearia, ela poderá ser encaminhada ou depender da atuação da barbearia, conforme o caso. Poderemos solicitar informações razoáveis para confirmar sua identidade e proteger sua conta e seus dados. Algumas informações poderão ser mantidas quando houver obrigação legal ou outra base legítima para conservação.",
     ],
   },
   {

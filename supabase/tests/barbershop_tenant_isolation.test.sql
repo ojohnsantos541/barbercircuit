@@ -98,7 +98,7 @@ SELECT throws_ok(
 
 -- Cross-tenant UPDATE and DELETE should affect zero rows (RLS USING filters them).
 -- Execute mutations in PL/pgSQL and assert the affected-row count with pgTAP.
-DO $
+DO $$
 DECLARE
   affected integer;
 BEGIN
@@ -126,7 +126,7 @@ BEGIN
   GET DIAGNOSTICS affected = ROW_COUNT;
   PERFORM is(affected, 0, 'owner A cannot delete expense B');
 END
-$;
+$$;
 
 -- Changing an owned row so it belongs to another tenant must fail WITH CHECK.
 SELECT throws_ok(

@@ -1,0 +1,172 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
+import { Logo } from "@/components/barber/ui";
+
+export const Route = createFileRoute("/privacidade")({
+  head: () => ({
+    meta: [
+      { title: "Política de Privacidade — BarberCircuit" },
+      {
+        name: "description",
+        content:
+          "Saiba como o BarberCircuit coleta, utiliza, armazena e protege dados pessoais.",
+      },
+      { name: "robots", content: "index, follow" },
+    ],
+  }),
+  component: PrivacyPolicyPage,
+});
+
+const sections = [
+  {
+    title: "1. Quem somos e a quem esta política se aplica",
+    paragraphs: [
+      "O BarberCircuit é uma plataforma online de gestão para barbearias, com recursos de cadastro, organização de equipes e serviços, agenda e agendamento online. Esta política explica como os dados pessoais são tratados quando proprietários de barbearias, profissionais e clientes utilizam a plataforma.",
+      "Para dúvidas, solicitações ou exercício de direitos relacionados a dados pessoais, entre em contato pelo e-mail barbercircuit@gmail.com. O BarberCircuit deverá manter atualizados e disponibilizar, quando aplicável, os dados de identificação do responsável legal pela operação da plataforma.",
+    ],
+  },
+  {
+    title: "2. Quais dados podemos tratar",
+    paragraphs: [
+      "Dados de cadastro e conta: nome, endereço de e-mail, telefone informado pelo usuário e informações básicas de perfil fornecidas durante o cadastro ou recebidas do provedor de autenticação escolhido.",
+      "Dados da barbearia: nome, endereço, telefone, link público, logotipo e outras informações comerciais que o responsável pela barbearia decidir cadastrar.",
+      "Dados de agendamento: barbearia escolhida, serviço, profissional, data, horário, status da reserva e informações necessárias para identificar e administrar o atendimento.",
+      "Dados de suporte e comunicação: conteúdo das mensagens enviadas ao suporte e arquivos que o usuário decidir anexar a um chamado.",
+      "Dados técnicos essenciais: informações de sessão e autenticação, registros técnicos e dados necessários para proteger, manter e diagnosticar o funcionamento da plataforma.",
+    ],
+  },
+  {
+    title: "3. Como utilizamos os dados",
+    paragraphs: [
+      "Utilizamos os dados para criar e administrar contas; autenticar usuários; permitir que barbearias configurem seus serviços, profissionais e horários; realizar e administrar agendamentos; apresentar ao cliente seu histórico; enviar mensagens operacionais, como confirmação de cadastro e recuperação de senha; atender solicitações de suporte; prevenir fraudes e acessos indevidos; e cumprir obrigações legais.",
+      "Não utilizamos os dados de autenticação do Google para acessar Gmail, contatos, arquivos ou outros conteúdos da conta Google. O login com Google serve para autenticar o usuário e receber os dados básicos de perfil autorizados na tela de consentimento.",
+    ],
+  },
+  {
+    title: "4. Compartilhamento de dados",
+    paragraphs: [
+      "Quando um cliente realiza um agendamento, os dados necessários para organizar e prestar aquele atendimento ficam disponíveis à barbearia escolhida e aos usuários autorizados por ela, para que possam administrar a reserva e atender o cliente.",
+      "Podemos utilizar fornecedores de tecnologia para operar a plataforma, incluindo Supabase, para autenticação, banco de dados e armazenamento; Resend, para envio de e-mails transacionais; Google, quando o usuário escolhe autenticar-se com Google; e provedores de hospedagem e infraestrutura. Esses fornecedores tratam dados conforme as funções contratadas e suas próprias condições e compromissos de proteção de dados.",
+      "Não vendemos dados pessoais. Também poderemos compartilhar informações quando isso for necessário para cumprir a lei, atender uma ordem válida, proteger direitos ou investigar fraude e incidentes de segurança.",
+    ],
+  },
+  {
+    title: "5. Login com Google",
+    paragraphs: [
+      "Se você escolher entrar ou criar uma conta usando o Google, o Google poderá compartilhar conosco informações básicas do perfil autorizadas por você, como nome, endereço de e-mail e, quando disponibilizada, foto do perfil. Utilizamos essas informações para autenticar sua conta e preencher dados básicos de cadastro.",
+      "O BarberCircuit não solicita acesso ao conteúdo do Gmail, aos contatos ou aos arquivos do Google. O uso da autenticação também está sujeito às políticas e configurações da sua conta Google.",
+    ],
+  },
+  {
+    title: "6. Armazenamento, segurança e prazo de conservação",
+    paragraphs: [
+      "Os dados são armazenados em serviços de infraestrutura e banco de dados utilizados pelo BarberCircuit. Adotamos medidas técnicas e organizacionais destinadas a proteger as informações contra acessos não autorizados, perda, alteração ou divulgação indevida. Nenhum sistema é totalmente livre de riscos, por isso não é possível garantir segurança absoluta.",
+      "Conservamos os dados enquanto forem necessários para fornecer os recursos da plataforma, manter o histórico operacional, cumprir obrigações legais ou regulatórias e exercer direitos em processos. Quando não forem mais necessários, os dados serão eliminados ou anonimizados, observadas as hipóteses legais de conservação e limitações técnicas de cópias de segurança.",
+    ],
+  },
+  {
+    title: "7. Direitos dos titulares",
+    paragraphs: [
+      "Nos termos da Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018 — LGPD), você pode solicitar confirmação da existência de tratamento, acesso, correção, informação sobre compartilhamento, anonimização, bloqueio ou eliminação de dados desnecessários ou tratados em desconformidade, portabilidade quando aplicável, informações sobre consentimento e revisão de decisões automatizadas, nos limites previstos em lei.",
+      "Para fazer uma solicitação, escreva para barbercircuit@gmail.com e informe o que deseja. Poderemos solicitar informações razoáveis para confirmar sua identidade e proteger sua conta e seus dados. Algumas informações poderão ser mantidas quando houver obrigação legal ou outra base legítima para conservação.",
+    ],
+  },
+  {
+    title: "8. Cookies e tecnologias de sessão",
+    paragraphs: [
+      "A plataforma utiliza cookies, armazenamento local ou tecnologias semelhantes estritamente necessários para manter sessões autenticadas, lembrar informações técnicas essenciais e garantir o funcionamento e a segurança dos recursos. Se forem implementadas tecnologias não essenciais, esta política será atualizada para explicar sua finalidade e, quando necessário, solicitar sua autorização.",
+    ],
+  },
+  {
+    title: "9. Dados de crianças e adolescentes",
+    paragraphs: [
+      "A plataforma é destinada à gestão de atividades comerciais de barbearias e não foi desenvolvida para criar contas de crianças. Caso identifique que dados de uma criança foram fornecidos de forma inadequada, entre em contato pelo canal de privacidade para que a situação seja avaliada e as medidas cabíveis sejam tomadas, observando a legislação aplicável.",
+    ],
+  },
+  {
+    title: "10. Alterações nesta política",
+    paragraphs: [
+      "Esta política poderá ser atualizada para refletir mudanças na plataforma, nos serviços utilizados ou na legislação. A versão vigente ficará disponível nesta página, com a data da última atualização indicada abaixo.",
+    ],
+  },
+];
+
+function PrivacyPolicyPage() {
+  return (
+    <main className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border/70">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
+          <Link to="/" aria-label="Voltar à página inicial">
+            <Logo />
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Voltar ao início
+          </Link>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-4xl px-5 py-12 sm:px-8 sm:py-16">
+        <div className="mb-10 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="mt-1 size-6 shrink-0 text-primary" aria-hidden="true" />
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
+                Transparência e proteção de dados
+              </p>
+              <h1 className="mt-2 text-4xl font-semibold sm:text-5xl">
+                Política de Privacidade
+              </h1>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                Esta política explica como o BarberCircuit trata informações pessoais ao oferecer
+                seus serviços para barbearias, profissionais e clientes.
+              </p>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Última atualização: 4 de dezembro de 2026
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-9">
+          {sections.map((section) => (
+            <section key={section.title} aria-labelledby={section.title}>
+              <h2 className="text-2xl font-semibold">{section.title}</h2>
+              <div className="mt-3 space-y-3">
+                {section.paragraphs.map((paragraph) => (
+                  <p key={paragraph} className="text-sm leading-7 text-muted-foreground sm:text-base">
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+
+        <section className="mt-12 rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <div className="flex items-center gap-2 text-primary">
+            <Mail className="size-5" aria-hidden="true" />
+            <h2 className="text-lg font-semibold">Fale conosco sobre privacidade</h2>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Para dúvidas, solicitações ou exercício dos seus direitos relacionados a dados
+            pessoais, entre em contato:
+          </p>
+          <a
+            href="mailto:barbercircuit@gmail.com"
+            className="mt-3 inline-flex font-medium text-primary underline-offset-4 hover:underline"
+          >
+            barbercircuit@gmail.com
+          </a>
+        </section>
+      </div>
+
+      <footer className="border-t border-border/70 px-5 py-7 text-center text-xs text-muted-foreground">
+        © {new Date().getFullYear()} BarberCircuit. Todos os direitos reservados.
+      </footer>
+    </main>
+  );
+}

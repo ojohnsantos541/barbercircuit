@@ -664,8 +664,8 @@ export type Database = {
           duration_minutes: number
           id: string
           name: string
-          price: number
           photo_url: string | null
+          price: number
           updated_at: string
         }
         ComputedFields: never
@@ -677,8 +677,8 @@ export type Database = {
           duration_minutes?: number
           id?: string
           name: string
-          price?: number
           photo_url?: string | null
+          price?: number
           updated_at?: string
         }
         Update: {
@@ -689,8 +689,8 @@ export type Database = {
           duration_minutes?: number
           id?: string
           name?: string
-          price?: number
           photo_url?: string | null
+          price?: number
           updated_at?: string
         }
         Relationships: [
@@ -699,6 +699,58 @@ export type Database = {
             columns: ["barbershop_id"]
             isOneToOne: false
             referencedRelation: "barbershops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_attachments: {
+        Row: {
+          created_at: string
+          file_name: string
+          id: string
+          message_id: string | null
+          mime_type: string
+          object_path: string
+          size_bytes: number
+          ticket_id: string
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_name: string
+          id?: string
+          message_id?: string | null
+          mime_type: string
+          object_path: string
+          size_bytes: number
+          ticket_id: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          id?: string
+          message_id?: string | null
+          mime_type?: string
+          object_path?: string
+          size_bytes?: number
+          ticket_id?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_attachments_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "support_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "support_attachments_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
             referencedColumns: ["id"]
           },
         ]

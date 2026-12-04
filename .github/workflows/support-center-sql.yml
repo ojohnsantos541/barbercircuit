@@ -16,6 +16,8 @@ on:
       - "supabase/config.toml"
       - ".github/workflows/support-center-sql.yml"
 
+  workflow_dispatch:
+
 permissions:
   contents: read
 

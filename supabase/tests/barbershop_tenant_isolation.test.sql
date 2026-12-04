@@ -99,19 +99,28 @@ SELECT throws_ok(
 -- Cross-tenant UPDATE and DELETE attempts must leave the other tenant's
 -- records unchanged. Each assertion runs as a top-level pgTAP statement.
 UPDATE public.customers SET name = 'Hacked by A' WHERE id = '85000000-0000-4000-8000-000000000002';
-SELECT is((SELECT name FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002'), 'Customer B', 'owner A cannot update customer B');
 DELETE FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002';
-SELECT is((SELECT count(*)::int FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete customer B');
 
 UPDATE public.appointments SET price = price + 1 WHERE id = '86000000-0000-4000-8000-000000000002';
-SELECT is((SELECT price FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002'), 50::numeric, 'owner A cannot update appointment B');
 DELETE FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002';
-SELECT is((SELECT count(*)::int FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete appointment B');
 
 UPDATE public.expenses SET amount = 999 WHERE id = '87000000-0000-4000-8000-000000000002';
-SELECT is((SELECT amount FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002'), 20::numeric, 'owner A cannot update expense B');
 DELETE FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002';
+
+-- The owner A session correctly cannot see shop B rows, so verify their
+-- unchanged state after resetting to the migration/test role.
+RESET ROLE;
+SELECT is((SELECT name FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002'), 'Customer B', 'owner A cannot update customer B');
+SELECT is((SELECT count(*)::int FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete customer B');
+SELECT is((SELECT price FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002'), 50::numeric, 'owner A cannot update appointment B');
+SELECT is((SELECT count(*)::int FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete appointment B');
+SELECT is((SELECT amount FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002'), 20::numeric, 'owner A cannot update expense B');
 SELECT is((SELECT count(*)::int FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete expense B');
+
+SET LOCAL ROLE authenticated;
+DO $ BEGIN
+  PERFORM set_config('request.jwt.claim.sub', '81000000-0000-4000-8000-000000000001', true);
+END $;
 
 -- Changing an owned row so it belongs to another tenant must fail WITH CHECK.
 SELECT throws_ok(

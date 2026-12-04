@@ -44,6 +44,16 @@ function Config() {
   }, [shop]);
 
   const publicUrl = useMemo(() => typeof window !== "undefined" ? `${window.location.origin}/b/${form.slug}` : `/b/${form.slug}`, [form.slug]);
+  const deletionRequestMutation = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc("request_my_barbershop_deletion");
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => toast.success("Solicitação registrada. Nossa equipe fará a verificação antes de qualquer exclusão."),
+    onError: (cause) => toast.error(cause instanceof Error ? cause.message : "Não foi possível registrar a solicitação."),
+  });
+
   const saveMutation = useMutation({
     mutationFn: save,
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["my-shop"] }); toast.success("Dados da barbearia atualizados."); },
@@ -222,6 +232,27 @@ function Config() {
           <Button type="submit" disabled={saveMutation.isPending}>{saveMutation.isPending ? "Salvando..." : "Salvar horário de funcionamento"}</Button>
         </form>
       </Panel>
+      <div className="mt-4 lg:col-span-2">
+        <Panel title="Zona de perigo">
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Solicite a exclusão da sua conta e da barbearia. A solicitação será registrada para análise e confirmação da sua identidade. Nenhum dado será apagado automaticamente ao clicar.
+            </p>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deletionRequestMutation.isPending}
+              onClick={() => {
+                if (window.confirm("Deseja registrar uma solicitação de exclusão da sua conta e barbearia? Isso não apagará seus dados agora.")) {
+                  deletionRequestMutation.mutate();
+                }
+              }}
+            >
+              {deletionRequestMutation.isPending ? "Registrando solicitação..." : "Solicitar exclusão da conta e barbearia"}
+            </Button>
+          </div>
+        </Panel>
+      </div>
     </div>
   </>;
 }

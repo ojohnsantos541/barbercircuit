@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { customerIdSchema, customerSchema, findCustomerByPhone, normalizeCustomerPhone } from "./customer-schema";
+import { customerIdSchema, customerSchema, normalizeCustomerPhone } from "./customer-schema";
 
 type Ctx = { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string };
 async function shopOf({ supabase, userId }: Ctx) {
@@ -49,51 +49,32 @@ export const saveCustomer = createServerFn({ method: "POST" }).middleware([requi
   const phone = normalizeCustomerPhone(v.phone);
   const normalizedEmail = v.email.trim().toLowerCase();
 
-  let existingCustomer: { id: string; name: string; phone: string | null; email: string | null; notes: string | null } | null = null;
-
-  if (phone || normalizedEmail) {
+  if (normalizedEmail) {
     const { data: existing, error: lookupError } = await context.supabase
       .from("customers")
-      .select("id,name,phone,email,notes")
+      .select("id,name,email")
       .eq("barbershop_id", shopId);
-    if (lookupError) throw new Error("Não foi possível verificar se o cliente já está cadastrado.");
+    if (lookupError) throw new Error("Não foi possível verificar se o e-mail já está cadastrado.");
 
-    const phoneMatch = findCustomerByPhone(existing ?? [], phone, id);
-    if (phoneMatch.kind === "ambiguous") {
-      throw new Error("Encontramos mais de um cadastro com esse telefone. Verifique a lista de clientes antes de continuar.");
-    }
-    if (phoneMatch.kind === "match") {
-      if (id) {
-        throw new Error(`Este telefone já pertence a ${phoneMatch.customer.name}. Abra o cadastro existente para atualizar os dados sem duplicar o cliente.`);
-      }
-      existingCustomer = phoneMatch.customer;
-    }
-
-    const emailOwner = normalizedEmail
-      ? (existing ?? []).find((customer) => customer.id !== id && customer.id !== existingCustomer?.id && customer.email?.trim().toLowerCase() === normalizedEmail)
-      : undefined;
+    const emailOwner = (existing ?? []).find(
+      (customer) => customer.id !== id && customer.email?.trim().toLowerCase() === normalizedEmail,
+    );
     if (emailOwner) {
       throw new Error(`Este e-mail já está cadastrado para ${emailOwner.name}. Confira os dados antes de continuar.`);
     }
   }
 
-  const values = {
-    name: v.name,
-    phone,
-    email: v.email || (existingCustomer?.email ?? null),
-    notes: v.notes || (existingCustomer?.notes ?? null),
-  };
-  const q = id
-    ? context.supabase.from("customers").update({ ...values, email: v.email || null, notes: v.notes || null }).eq("id", id).eq("barbershop_id", shopId)
-    : existingCustomer
-      ? context.supabase.from("customers").update(values).eq("id", existingCustomer.id).eq("barbershop_id", shopId)
-      : context.supabase.from("customers").insert({ ...values, barbershop_id: shopId });
-  const r = await q.select("id").single();
-  if (r.error?.code === "23505") {
-    throw new Error("Este telefone ou e-mail já está vinculado a outro cadastro. Confira os dados e tente novamente.");
+  const values = { name: v.name, phone, email: v.email || null, notes: v.notes || null };
+  const query = id
+    ? context.supabase.from("customers").update(values).eq("id", id).eq("barbershop_id", shopId)
+    : context.supabase.from("customers").insert({ ...values, barbershop_id: shopId });
+  const result = await query.select("id").single();
+
+  if (result.error?.code === "23505") {
+    throw new Error("Este e-mail já está vinculado a outro cadastro. Confira os dados e tente novamente.");
   }
-  if (r.error) throw new Error("Não foi possível salvar o cliente.");
-  return { id: r.data.id, reused: Boolean(existingCustomer) };
+  if (result.error) throw new Error("Não foi possível salvar o cliente.");
+  return result.data;
 });
 
 export const deleteCustomer = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => customerIdSchema.parse(i)).handler(async ({ data, context }) => {

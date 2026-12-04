@@ -157,3 +157,88 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.admin_set_barbershop_status(uuid, boolean, uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_set_barbershop_status(uuid, boolean, uuid, text) TO service_role;
+
+
+-- Expose only narrow, service-role-only RPCs to trusted server functions.
+-- The private table itself remains outside the Data API exposed schemas.
+CREATE OR REPLACE FUNCTION public.admin_get_barber_agenda_links(_barber_ids uuid[])
+RETURNS TABLE(barber_id uuid, token uuid)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT l.barber_id, l.token
+  FROM private.barber_agenda_links AS l
+  WHERE l.barber_id = ANY(_barber_ids);
+$function$;
+
+CREATE OR REPLACE FUNCTION public.admin_create_barber_agenda_link(_barber_id uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_token uuid;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.barbers WHERE id = _barber_id) THEN
+    RAISE EXCEPTION 'Barbeiro não encontrado.' USING ERRCODE = 'P0002';
+  END IF;
+
+  INSERT INTO private.barber_agenda_links (barber_id)
+  VALUES (_barber_id)
+  ON CONFLICT (barber_id) DO NOTHING;
+
+  SELECT l.token INTO v_token
+  FROM private.barber_agenda_links AS l
+  WHERE l.barber_id = _barber_id;
+
+  RETURN v_token;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.admin_rotate_barber_agenda_link(_barber_id uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_token uuid;
+BEGIN
+  UPDATE private.barber_agenda_links
+  SET token = gen_random_uuid(),
+      created_at = now()
+  WHERE barber_id = _barber_id
+  RETURNING token INTO v_token;
+
+  IF v_token IS NULL THEN
+    RAISE EXCEPTION 'Link privado não encontrado.' USING ERRCODE = 'P0002';
+  END IF;
+
+  RETURN v_token;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.admin_find_barber_by_agenda_token(_token uuid)
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT l.barber_id
+  FROM private.barber_agenda_links AS l
+  WHERE l.token = _token
+  LIMIT 1;
+$function$;
+
+REVOKE ALL ON FUNCTION public.admin_get_barber_agenda_links(uuid[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.admin_create_barber_agenda_link(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.admin_rotate_barber_agenda_link(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.admin_find_barber_by_agenda_token(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_get_barber_agenda_links(uuid[]) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_create_barber_agenda_link(uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_rotate_barber_agenda_link(uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_find_barber_by_agenda_token(uuid) TO service_role;

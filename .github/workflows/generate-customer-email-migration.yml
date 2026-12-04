@@ -1,0 +1,58 @@
+name: Generate customer email uniqueness migration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: customer-email-migration-generator
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the customer pagination branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/customer-pagination-and-email-check
+          fetch-depth: 0
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Generates the timestamped filename using the official CLI.
+      # No Supabase project is linked and no production credentials are used.
+      - name: Create migration file
+        shell: bash
+        run: |
+          supabase migration new add_customers_shop_email_unique
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_add_customers_shop_email_unique.sql' -print -quit)"
+          if [ -z "$migration_file" ]; then
+            echo "Supabase CLI did not create the expected migration file."
+            exit 1
+          fi
+          cat > "$migration_file" <<'SQL'
+          CREATE UNIQUE INDEX customers_shop_email_normalized_unique
+          ON public.customers (barbershop_id, lower(btrim(email)))
+          WHERE email IS NOT NULL AND btrim(email) <> '';
+          SQL
+          echo "Created $migration_file"
+
+      - name: Commit migration to the existing pull request branch
+        shell: bash
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes were generated."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add supabase/migrations/
+          git commit -m "Add normalized per-shop customer email uniqueness"
+          git push origin HEAD:fix/customer-pagination-and-email-check

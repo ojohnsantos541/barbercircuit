@@ -194,15 +194,5 @@ export const getMySupportAttachments = createServerFn({ method: "POST" })
       .eq("ticket_id", data.ticketId)
       .order("created_at", { ascending: true });
     if (error) handleSupportDatabaseError(error);
-    return Promise.all((attachments ?? []).map(async (attachment: {
-      id: string; object_path: string;
-    }) => {
-      const { data: signed, error: signedError } = await context.supabase.storage
-        .from("support-attachments")
-        .createSignedUrl(attachment.object_path, 300);
-      if (signedError || !signed) {
-        throw new Error("Não foi possível carregar as imagens do chamado.");
-      }
-      return { ...attachment, signed_url: signed.signedUrl };
-    }));
+    return attachments ?? [];
   });

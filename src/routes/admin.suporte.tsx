@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Headset, MessageSquare, Paperclip, Send, ShieldCheck } from "lucide-react";
+import { SupportAttachmentImage } from "@/components/barber/SupportAttachmentImage";
 import { supabase } from "@/integrations/supabase/client";
 import {
   getPlatformSupportTickets,
@@ -105,7 +106,7 @@ function PlatformSupportInbox() {
 
   const attachmentsQuery = useQuery({
     queryKey: ["platform-support-attachments", selectedTicketId],
-    queryFn: async () => (await getPlatformSupportAttachments({ data: { ticketId: selectedTicketId! } })) as Array<{ id: string; message_id: string | null; file_name: string; signed_url: string }>,
+    queryFn: async () => (await getPlatformSupportAttachments({ data: { ticketId: selectedTicketId! } })) as Array<{ id: string; message_id: string | null; file_name: string }>,
     enabled: Boolean(selectedTicketId),
   });
 
@@ -299,10 +300,13 @@ function PlatformSupportInbox() {
                   ) : attachmentsQuery.data?.filter((attachment) => !attachment.message_id).length ? (
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                       {attachmentsQuery.data.filter((attachment) => !attachment.message_id).map((attachment) => (
-                        <a key={attachment.id} href={attachment.signed_url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-border bg-muted/30">
-                          <img src={attachment.signed_url} alt={attachment.file_name} className="aspect-square w-full object-cover" loading="lazy" />
-                          <span className="block truncate px-2 py-1 text-xs text-muted-foreground">{attachment.file_name}</span>
-                        </a>
+                        <SupportAttachmentImage
+                          key={attachment.id}
+                          attachmentId={attachment.id}
+                          fileName={attachment.file_name}
+                          className="overflow-hidden rounded-xl border border-border bg-muted/30"
+                          imageClassName="aspect-square w-full object-cover"
+                        />
                       ))}
                     </div>
                   ) : null}
@@ -331,10 +335,13 @@ function PlatformSupportInbox() {
                         </p>
                         <p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>
                         {attachmentsQuery.data?.filter((attachment) => attachment.message_id === message.id).map((attachment) => (
-                          <a key={attachment.id} href={attachment.signed_url} target="_blank" rel="noreferrer" className="mt-2 block overflow-hidden rounded-lg border border-border">
-                            <img src={attachment.signed_url} alt={attachment.file_name} className="max-h-56 w-auto object-contain" loading="lazy" />
-                            <span className="block truncate px-2 py-1 text-xs text-muted-foreground">{attachment.file_name}</span>
-                          </a>
+                          <SupportAttachmentImage
+                            key={attachment.id}
+                            attachmentId={attachment.id}
+                            fileName={attachment.file_name}
+                            className="mt-2 block overflow-hidden rounded-lg border border-border"
+                            imageClassName="max-h-56 w-auto object-contain"
+                          />
                         ))}
                         <time className="mt-2 block text-right text-[10px] text-muted-foreground">
                           {dateTimeFormatter.format(new Date(message.created_at))}

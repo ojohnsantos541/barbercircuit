@@ -63,10 +63,10 @@ function AuthenticatedLayout() {
             <span className="text-2xl font-semibold" aria-hidden="true">!</span>
           </div>
           <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight">
-            Barbearia temporariamente desativada
+            Barbearia aguardando ativação
           </h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            O acesso ao painel e às ferramentas da barbearia está suspenso no momento.
+            O acesso ao painel e à página pública será liberado após a ativação pelo administrador.
             Seus clientes, agendamentos e históricos continuam preservados.
             Entre em contato com o suporte do BarberCircuit para mais informações.
           </p>

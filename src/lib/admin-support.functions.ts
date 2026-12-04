@@ -149,17 +149,7 @@ export const getPlatformSupportAttachments = createServerFn({ method: "POST" })
       console.error("[Platform support] Failed to load attachments:", error.code ?? "UNKNOWN");
       throw new Error("Não foi possível carregar as imagens do chamado.");
     }
-    return Promise.all((attachments ?? []).map(async (attachment: {
-      id: string; object_path: string;
-    }) => {
-      const { data: signed, error: signedError } = await adminDb.storage
-        .from("support-attachments")
-        .createSignedUrl(attachment.object_path, 300);
-      if (signedError || !signed) {
-        throw new Error("Não foi possível gerar acesso às imagens do chamado.");
-      }
-      return { ...attachment, signed_url: signed.signedUrl };
-    }));
+    return attachments ?? [];
   });
 
 export const createPlatformSupportAttachmentUpload = createServerFn({ method: "POST" })

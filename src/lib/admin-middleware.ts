@@ -1,10 +1,10 @@
 import { createMiddleware, createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isPlatformAdminEmail } from "@/lib/platform-admin-access";
 
 // This allowlist is evaluated only on the server. It is not an authorization
 // check in the browser and must also protect every future admin data function.
-const PLATFORM_ADMIN_EMAIL = "barbercircuit@gmail.com";
 
 function denyPlatformAdminAccess(reason: string): never {
   // Log only a fixed reason code. Never log tokens, cookies, email addresses,
@@ -64,8 +64,7 @@ export const requirePlatformAdmin = createMiddleware({ type: "function" })
       return denyPlatformAdminAccess("EMAIL_NOT_CONFIRMED");
     }
 
-    const email = data.user.email?.trim().toLowerCase();
-    if (email !== PLATFORM_ADMIN_EMAIL) {
+    if (!isPlatformAdminEmail(data.user.email)) {
       return denyPlatformAdminAccess("EMAIL_NOT_ALLOWLISTED");
     }
 

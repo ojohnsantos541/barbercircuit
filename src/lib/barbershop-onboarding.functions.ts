@@ -30,6 +30,7 @@ export const createMyShop = createServerFn({ method: "POST" })
         address: data.address || null,
         phone: data.phone || null,
         owner_user_id: context.userId,
+        is_active: false,
       })
       .select("*")
       .single();

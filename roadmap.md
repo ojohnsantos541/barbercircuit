@@ -12,6 +12,9 @@
 
 ## Correções de segurança selecionadas
 
+- [ ] Exigir autenticação e autorização atuais a cada abertura de anexos do suporte, sem links temporários compartilháveis.
+- [ ] Bloquear leitura de logotipos quando a barbearia estiver desativada.
+- [ ] Criar novas barbearias como pendentes até ativação pelo administrador, sem alterar os cadastros existentes.
 - [x] Bloquear envio, alteração e exclusão de capas e logotipos por proprietários suspensos.
 - [x] Impedir atribuição direta de contas a clientes pelo proprietário, preservando os vínculos verificados.
 - [ ] Ativar proteção contra senhas vazadas no painel do Supabase externo (exige acesso do usuário às configurações de autenticação).

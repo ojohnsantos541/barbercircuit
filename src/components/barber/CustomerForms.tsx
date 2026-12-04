@@ -22,7 +22,7 @@ export function CustomerDialog({ customer, trigger, onSaved }: { customer?: Cust
     mutationFn: save,
     onSuccess: async (r) => {
       await qc.invalidateQueries({ queryKey: customersQuery.queryKey });
-      toast.success(r.reused ? "Cliente existente atualizado. Histórico preservado." : customer ? "Cliente atualizado." : "Cliente cadastrado.");
+      toast.success(customer ? "Cliente atualizado." : "Cliente cadastrado.");
       onSaved?.(r.id);
       setOpen(false);
     },
@@ -39,7 +39,7 @@ export function CustomerDialog({ customer, trigger, onSaved }: { customer?: Cust
     <Dialog open={open} onOpenChange={(o) => { if (o) setF({ name: customer?.name ?? "", phone: customer?.phone ?? "", email: customer?.email ?? "", notes: customer?.notes ?? "" }); setOpen(o); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent><form onSubmit={submit} className="space-y-4">
-        <DialogHeader><DialogTitle>{customer ? "Editar cliente" : "Novo cliente"}</DialogTitle><DialogDescription>{customer ? "Dados de contato do cliente." : "Se o telefone já estiver cadastrado, atualizaremos o cadastro existente e manteremos o histórico."}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{customer ? "Editar cliente" : "Novo cliente"}</DialogTitle><DialogDescription>Telefone e e-mail são dados de contato; o telefone não identifica nem bloqueia outro cadastro.</DialogDescription></DialogHeader>
         <div className="space-y-1.5"><Label>Nome</Label><Input value={f.name} onChange={set("name")} /></div>
         <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1.5"><Label>Telefone</Label><Input type="tel" value={f.phone} onChange={set("phone")} /></div><div className="space-y-1.5"><Label>E-mail</Label><Input type="email" value={f.email} onChange={set("email")} /></div></div>
         <div className="space-y-1.5"><Label>Observações</Label><Textarea value={f.notes} onChange={set("notes")} /></div>

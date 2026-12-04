@@ -22,7 +22,7 @@ const sections = [
     title: "1. Quem somos e a quem esta política se aplica",
     paragraphs: [
       "O BarberCircuit é uma plataforma online de gestão para barbearias, com recursos de cadastro, organização de equipes e serviços, agenda e agendamento online. Esta política explica como os dados pessoais são tratados quando proprietários de barbearias, profissionais e clientes utilizam a plataforma.",
-      "Para dúvidas, solicitações ou exercício de direitos relacionados a dados pessoais, entre em contato pelo e-mail barbercircuit@gmail.com. O BarberCircuit deverá manter atualizados e disponibilizar, quando aplicável, os dados de identificação do responsável legal pela operação da plataforma.",
+      "O responsável pela operação do BarberCircuit, neste momento como pessoa física, é Johnny Firmino de Souza Santos. Para dúvidas, solicitações ou exercício de direitos relacionados a dados pessoais, entre em contato pelo e-mail barbercircuit@gmail.com. Não é divulgado CPF ou endereço residencial nesta política.",
     ],
   },
   {

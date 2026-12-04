@@ -153,8 +153,8 @@ function PublicBarbershop() {
       const registration = registrationRows?.[0];
       setCustomerProfileBlocked(
         Boolean(registrationError) ||
-          registration?.status === "ambiguous" ||
-          registration?.status === "incomplete",
+          !registration ||
+          !["created", "linked", "already_linked"].includes(registration.status),
       );
       setCustomerIsShopOwner(false);
       setCustomerUser(nextUser);

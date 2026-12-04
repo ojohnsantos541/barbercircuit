@@ -96,37 +96,22 @@ SELECT throws_ok(
   '42501', NULL, 'owner A cannot create an expense in shop B'
 );
 
--- Cross-tenant UPDATE and DELETE should affect zero rows (RLS USING filters them).
--- Execute mutations in PL/pgSQL and assert the affected-row count with pgTAP.
-DO $$
-DECLARE
-  affected integer;
-BEGIN
-  UPDATE public.customers SET name = 'Hacked by A' WHERE id = '85000000-0000-4000-8000-000000000002';
-  GET DIAGNOSTICS affected = ROW_COUNT;
-  PERFORM is(affected, 0, 'owner A cannot update customer B');
+-- Cross-tenant UPDATE and DELETE attempts must leave the other tenant's
+-- records unchanged. Each assertion runs as a top-level pgTAP statement.
+UPDATE public.customers SET name = 'Hacked by A' WHERE id = '85000000-0000-4000-8000-000000000002';
+SELECT is((SELECT name FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002'), 'Customer B', 'owner A cannot update customer B');
+DELETE FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002';
+SELECT is((SELECT count(*)::int FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete customer B');
 
-  DELETE FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002';
-  GET DIAGNOSTICS affected = ROW_COUNT;
-  PERFORM is(affected, 0, 'owner A cannot delete customer B');
+UPDATE public.appointments SET price = price + 1 WHERE id = '86000000-0000-4000-8000-000000000002';
+SELECT is((SELECT price FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002'), 50::numeric, 'owner A cannot update appointment B');
+DELETE FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002';
+SELECT is((SELECT count(*)::int FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete appointment B');
 
-  UPDATE public.appointments SET price = price WHERE id = '86000000-0000-4000-8000-000000000002';
-  GET DIAGNOSTICS affected = ROW_COUNT;
-  PERFORM is(affected, 0, 'owner A cannot update appointment B');
-
-  DELETE FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002';
-  GET DIAGNOSTICS affected = ROW_COUNT;
-  PERFORM is(affected, 0, 'owner A cannot delete appointment B');
-
-  UPDATE public.expenses SET amount = 999 WHERE id = '87000000-0000-4000-8000-000000000002';
-  GET DIAGNOSTICS affected = ROW_COUNT;
-  PERFORM is(affected, 0, 'owner A cannot update expense B');
-
-  DELETE FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002';
-  GET DIAGNOSTICS affected = ROW_COUNT;
-  PERFORM is(affected, 0, 'owner A cannot delete expense B');
-END
-$$;
+UPDATE public.expenses SET amount = 999 WHERE id = '87000000-0000-4000-8000-000000000002';
+SELECT is((SELECT amount FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002'), 20::numeric, 'owner A cannot update expense B');
+DELETE FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002';
+SELECT is((SELECT count(*)::int FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete expense B');
 
 -- Changing an owned row so it belongs to another tenant must fail WITH CHECK.
 SELECT throws_ok(

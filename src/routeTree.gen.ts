@@ -416,13 +416,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthOwnerGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth_/owner-google': {
-      id: '/auth_/owner-google'
-      path: '/auth/owner-google'
-      fullPath: '/auth/owner-google'
-      preLoaderRoute: typeof AuthOwnerGoogleRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/b/$slug': {
       id: '/b/$slug'
       path: '/b/$slug'

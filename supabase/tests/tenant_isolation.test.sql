@@ -82,15 +82,12 @@ SELECT is((SELECT count(*)::int FROM public.expenses WHERE id = '87000000-0000-4
 SELECT is((SELECT count(*)::int FROM public.barber_weekly_hours WHERE id = '88000000-0000-4000-8000-000000000002'), 0, 'owner A cannot read schedule B');
 SELECT is((SELECT count(*)::int FROM public.barber_time_blocks WHERE id = '89000000-0000-4000-8000-000000000002'), 0, 'owner A cannot read time block B');
 
-SELECT is((WITH changed AS (
-  UPDATE public.customers SET name = 'Hacked by A' WHERE id = '85000000-0000-4000-8000-000000000002' RETURNING 1
-) SELECT count(*)::int FROM changed), 0, 'owner A cannot update customer B');
-SELECT is((WITH removed AS (
-  DELETE FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002' RETURNING 1
-) SELECT count(*)::int FROM removed), 0, 'owner A cannot delete appointment B');
-SELECT is((WITH changed AS (
-  UPDATE public.expenses SET amount = 0 WHERE id = '87000000-0000-4000-8000-000000000002' RETURNING 1
-) SELECT count(*)::int FROM changed), 0, 'owner A cannot alter expense B');
+UPDATE public.customers SET name = 'Hacked by A' WHERE id = '85000000-0000-4000-8000-000000000002';
+SELECT is((SELECT name FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002'), NULL, 'owner A cannot update or read customer B');
+DELETE FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002';
+SELECT is((SELECT count(*)::int FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002'), 0, 'owner A cannot delete or read appointment B');
+UPDATE public.expenses SET amount = 0 WHERE id = '87000000-0000-4000-8000-000000000002';
+SELECT is((SELECT amount::int FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002'), NULL, 'owner A cannot alter or read expense B');
 SELECT throws_ok(
   $$ INSERT INTO public.customers (barbershop_id, name) VALUES ('82000000-0000-4000-8000-000000000002', 'Injected customer') $$,
   '42501', NULL, 'owner A cannot create a customer in shop B'

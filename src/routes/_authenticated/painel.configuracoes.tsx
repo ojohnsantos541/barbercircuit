@@ -77,6 +77,24 @@ function Config() {
     onError: (cause) => toast.error(cause instanceof Error ? cause.message : "Não foi possível registrar a solicitação."),
   });
 
+  const executeDeletionMutation = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke("execute-account-deletion", { body: {} });
+      if (error) {
+        const details = error instanceof Error ? error.message : "Falha ao chamar a exclusão.";
+        throw new Error(details);
+      }
+      if (data?.error) throw new Error(String(data.error));
+      return data;
+    },
+    onSuccess: async () => {
+      toast.success("Exclusão concluída. Sua conta e sua barbearia foram removidas.");
+      await supabase.auth.signOut();
+      window.location.assign("/");
+    },
+    onError: (cause) => toast.error(cause instanceof Error ? cause.message : "Não foi possível concluir a exclusão."),
+  });
+
   const saveMutation = useMutation({
     mutationFn: save,
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["my-shop"] }); toast.success("Dados da barbearia atualizados."); },
@@ -319,20 +337,40 @@ function Config() {
             )}
             <div className="border-t border-border pt-4">
               <p className="mb-3 text-sm text-muted-foreground">
-                A solicitação será registrada para análise e confirmação da sua identidade. Nenhum dado será apagado automaticamente ao clicar.
+                Primeiro registre a solicitação. Depois, saia da conta e entre novamente para confirmar sua identidade. A confirmação final exige uma sessão recente e remove a conta e os dados da barbearia.
               </p>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deletionRequestMutation.isPending}
-              onClick={() => {
-                if (window.confirm("Deseja registrar uma solicitação de exclusão da sua conta e barbearia? Isso não apagará seus dados agora.")) {
-                  deletionRequestMutation.mutate();
-                }
-              }}
-            >
-              {deletionRequestMutation.isPending ? "Registrando solicitação..." : "Solicitar exclusão da conta e barbearia"}
-            </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={deletionRequestMutation.isPending}
+                  onClick={() => {
+                    if (window.confirm("Deseja registrar uma solicitação de exclusão da sua conta e barbearia? Nenhum dado será apagado nesta etapa.")) {
+                      deletionRequestMutation.mutate();
+                    }
+                  }}
+                >
+                  {deletionRequestMutation.isPending ? "Registrando solicitação..." : "1. Registrar solicitação"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={executeDeletionMutation.isPending}
+                  onClick={() => {
+                    const confirmation = window.prompt(`Esta ação é definitiva. Digite exatamente "${shop.name}" para excluir a conta e a barbearia.`);
+                    if (confirmation === null) return;
+                    if (confirmation.trim() !== shop.name) {
+                      toast.error("O nome digitado não corresponde ao nome da barbearia.");
+                      return;
+                    }
+                    if (window.confirm("CONFIRMAÇÃO FINAL: todos os dados operacionais e arquivos da barbearia serão removidos, a conta será encerrada e alguns registros de auditoria poderão permanecer anonimizados. Deseja continuar?")) {
+                      executeDeletionMutation.mutate();
+                    }
+                  }}
+                >
+                  {executeDeletionMutation.isPending ? "Excluindo dados..." : "2. Confirmar exclusão definitiva"}
+                </Button>
+              </div>
             </div>
           </div>
         </Panel>

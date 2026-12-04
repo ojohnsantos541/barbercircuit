@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { customerSchema, findCustomerByPhone, normalizeCustomerPhone } from "@/lib/customer-schema";
+import { customerSchema, normalizeCustomerPhone } from "@/lib/customer-schema";
 
 const base = { name: "João", phone: "", email: "", notes: "" };
-const customers = [
-  { id: "a", phone: "(11) 99999-9999" },
-  { id: "b", phone: "5521988887777" },
-];
 
 describe("regras de clientes", () => {
   it("exige nome", () => expect(customerSchema.safeParse({ ...base, name: " " }).success).toBe(false));
@@ -21,19 +17,10 @@ describe("regras de clientes", () => {
     expect(normalizeCustomerPhone("+1 202 555 0100")).toBe("12025550100");
   });
   it("considera telefone vazio como ausente", () => expect(normalizeCustomerPhone("")).toBeNull());
-  it("encontra cadastro antigo sem 55 quando a busca inclui 55", () => {
-    expect(findCustomerByPhone(customers, "5511999999999")).toEqual({ kind: "match", customer: customers[0] });
-  });
-  it("encontra cadastro antigo com 55 quando a busca não inclui 55", () => {
-    expect(findCustomerByPhone([{ id: "a", phone: "5511999999999" }], "11999999999")).toEqual({
-      kind: "match",
-      customer: { id: "a", phone: "5511999999999" },
-    });
-  });
-  it("ignora o próprio cadastro durante a edição", () => {
-    expect(findCustomerByPhone(customers, "11999999999", "a")).toEqual({ kind: "none" });
-  });
-  it("sinaliza mais de um cadastro correspondente sem escolher arbitrariamente", () => {
-    expect(findCustomerByPhone([...customers, { id: "c", phone: "5511999999999" }], "11999999999")).toEqual({ kind: "ambiguous" });
+  it("aceita telefones repetidos como dados de contato independentes", () => {
+    const first = customerSchema.safeParse({ ...base, phone: "(11) 99999-9999", email: "first@example.com" });
+    const second = customerSchema.safeParse({ ...base, phone: "(11) 99999-9999", email: "second@example.com" });
+    expect(first.success).toBe(true);
+    expect(second.success).toBe(true);
   });
 });

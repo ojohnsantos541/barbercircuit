@@ -87,7 +87,16 @@ SELECT is((SELECT name FROM public.customers WHERE id = '85000000-0000-4000-8000
 DELETE FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002';
 SELECT is((SELECT count(*)::int FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002'), 0, 'owner A cannot delete or read appointment B');
 UPDATE public.expenses SET amount = 0 WHERE id = '87000000-0000-4000-8000-000000000002';
-SELECT is((SELECT amount::int FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002'), NULL, 'owner A cannot alter or read expense B');
+
+-- Check the actual stored values as the migration-test database owner, after
+-- attempting writes under owner A's authenticated role.
+RESET ROLE;
+SELECT is((SELECT name FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002'), 'Customer B', 'owner A cannot update customer B');
+SELECT is((SELECT count(*)::int FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete appointment B');
+SELECT is((SELECT amount::int FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002'), 20, 'owner A cannot alter expense B');
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '81000000-0000-4000-8000-000000000001', true);
 SELECT throws_ok(
   $$ INSERT INTO public.customers (barbershop_id, name) VALUES ('82000000-0000-4000-8000-000000000002', 'Injected customer') $$,
   '42501', NULL, 'owner A cannot create a customer in shop B'

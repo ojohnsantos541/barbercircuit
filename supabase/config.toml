@@ -1,1 +1,4 @@
 project_id = "vtnqgrtqgwnujscrljko"
+
+[functions.execute-account-deletion]
+verify_jwt = true

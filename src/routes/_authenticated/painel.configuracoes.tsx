@@ -223,5 +223,28 @@ function Config() {
         </form>
       </Panel>
     </div>
+    <div className="mt-4">
+      <Panel title="Zona de perigo">
+        <div className="space-y-3">
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+            <h3 className="font-medium text-destructive">Solicitar exclusão da conta e da barbearia</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Se deseja encerrar sua conta, envie uma solicitação ao suporte pelo e-mail oficial.
+              A equipe verificará sua identidade, os dados vinculados e eventuais obrigações legais de retenção
+              antes de realizar qualquer exclusão. O envio do e-mail não apaga sua conta automaticamente.
+            </p>
+          </div>
+          <a
+            href="mailto:barbercircuit@gmail.com?subject=Solicita%C3%A7%C3%A3o%20de%20exclus%C3%A3o%20da%20conta%20e%20barbearia"
+            className="inline-flex min-h-10 items-center justify-center rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground shadow-sm transition-colors hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            Solicitar exclusão por e-mail
+          </a>
+          <p className="text-xs text-muted-foreground">
+            Nenhum dado é removido ao clicar. A exclusão só poderá ocorrer após análise e confirmação segura da solicitação.
+          </p>
+        </div>
+      </Panel>
+    </div>
   </>;
 }

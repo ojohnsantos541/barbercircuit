@@ -1004,6 +1004,10 @@ export type Database = {
         }[]
       }
       is_shop_owner: { Args: { _shop: string }; Returns: boolean }
+      request_my_barbershop_deletion: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       reschedule_my_customer_appointment: {
         Args: { _appointment_id: string; _date: string; _time: string }
         Returns: {

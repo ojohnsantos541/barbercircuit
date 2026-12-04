@@ -41,18 +41,18 @@ export function ShopOnboarding() {
     let error = null;
     for (let i = 0; i < 4; i++) {
       const slug = i === 0 ? base : `${base}-${Math.random().toString(36).slice(2, 6)}`;
-      ({ error } = await supabase.from("barbershops").insert({ name, slug, phone: String(f.get("phone")) || null, address: String(f.get("address")) || null, owner_user_id: u.user.id, is_active: false }));
+      ({ error } = await supabase.from("barbershops").insert({ name, slug, phone: String(f.get("phone")) || null, address: String(f.get("address")) || null, owner_user_id: u.user.id, is_active: true }));
       if (!error || error.code !== "23505") break;
     }
     setLoading(false);
     if (error) { toast.error("Não foi possível cadastrar a barbearia."); return; }
-    toast.success("Cadastro recebido! Sua barbearia aguarda aprovação.");
+    toast.success("Barbearia cadastrada com sucesso!");
     qc.invalidateQueries({ queryKey: myShopQuery.queryKey });
   }
   return (
     <div className="mx-auto max-w-lg panel p-8">
       <h1 className="text-3xl font-semibold">Cadastre sua barbearia</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Após o cadastro, sua barbearia ficará aguardando aprovação antes de aparecer para os clientes.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Cadastre sua barbearia para começar a configurar seus serviços e sua agenda.</p>
       <form onSubmit={submit} className="mt-6 space-y-4">
         <div className="space-y-1.5"><Label htmlFor="shop-name">Nome da barbearia</Label><Input id="shop-name" name="name" required /></div>
         <div className="space-y-1.5"><Label htmlFor="shop-phone">Telefone / WhatsApp</Label><Input id="shop-phone" name="phone" /></div>

@@ -899,18 +899,6 @@ export type Database = {
           status: string
         }[]
       }
-      ensure_my_customer_registration: {
-        Args: {
-          _customer_name: string
-          _customer_phone: string
-          _slug: string
-        }
-        Returns: {
-          customer_name: string
-          customer_phone: string
-          status: string
-        }[]
-      }
       create_customer_booking: {
         Args: {
           _barber_id: string
@@ -947,6 +935,18 @@ export type Database = {
           price: number
           service_name: string
           starts_at: string
+        }[]
+      }
+      ensure_my_customer_registration: {
+        Args: {
+          _customer_name: string
+          _customer_phone?: string
+          _slug: string
+        }
+        Returns: {
+          customer_name: string
+          customer_phone: string
+          status: string
         }[]
       }
       get_my_customer_appointments: {

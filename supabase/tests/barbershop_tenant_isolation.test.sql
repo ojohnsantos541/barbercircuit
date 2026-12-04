@@ -118,9 +118,7 @@ SELECT is((SELECT amount FROM public.expenses WHERE id = '87000000-0000-4000-800
 SELECT is((SELECT count(*)::int FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete expense B');
 
 SET LOCAL ROLE authenticated;
-DO $ BEGIN
-  PERFORM set_config('request.jwt.claim.sub', '81000000-0000-4000-8000-000000000001', true);
-END $;
+SELECT set_config('request.jwt.claim.sub', '81000000-0000-4000-8000-000000000001', true);
 
 -- Changing an owned row so it belongs to another tenant must fail WITH CHECK.
 SELECT throws_ok(

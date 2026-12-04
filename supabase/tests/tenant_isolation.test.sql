@@ -34,10 +34,10 @@ INSERT INTO public.appointments (
 ) VALUES
   ('86000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000001',
    '85000000-0000-4000-8000-000000000001', '84000000-0000-4000-8000-000000000001',
-   '83000000-0000-4000-8000-000000000001', now() + interval '2 days', now() + interval '2 days 30 minutes', 'confirmado', 40),
+   '83000000-0000-4000-8000-000000000001', date_trunc('week', now()) + interval '7 days 9 hours', date_trunc('week', now()) + interval '7 days 9 hours 30 minutes', 'confirmado', 40),
   ('86000000-0000-4000-8000-000000000002', '82000000-0000-4000-8000-000000000002',
    '85000000-0000-4000-8000-000000000002', '84000000-0000-4000-8000-000000000002',
-   '83000000-0000-4000-8000-000000000002', now() + interval '3 days', now() + interval '3 days 30 minutes', 'confirmado', 50);
+   '83000000-0000-4000-8000-000000000002', date_trunc('week', now()) + interval '7 days 9 hours', date_trunc('week', now()) + interval '7 days 9 hours 30 minutes', 'confirmado', 50);
 INSERT INTO public.expenses (id, barbershop_id, description, category, amount, expense_date) VALUES
   ('87000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000001', 'Expense A', 'supplies', 10, current_date),
   ('87000000-0000-4000-8000-000000000002', '82000000-0000-4000-8000-000000000002', 'Expense B', 'supplies', 20, current_date);

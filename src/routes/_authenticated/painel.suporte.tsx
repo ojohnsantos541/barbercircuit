@@ -37,6 +37,17 @@ type SupportMessage = {
   created_at: string;
 };
 
+type SupportAttachment = {
+  id: string;
+  ticket_id: string;
+  message_id: string | null;
+  object_path: string;
+  file_name: string;
+  mime_type: "image/jpeg" | "image/png" | "image/webp";
+  size_bytes: number;
+  created_at: string;
+};
+
 import {
   createMySupportTicket,
   getMySupportMessages,

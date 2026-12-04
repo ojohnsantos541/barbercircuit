@@ -133,18 +133,33 @@ function PublicBarbershop() {
         }
       }
 
-      const { data: linkedProfiles, error: linkError } = await supabase.rpc("claim_my_customer_profile", {
-        _slug: slug,
-      });
+      const savedName = nextUser.user_metadata?.["full_name"];
+      const savedWhatsApp = nextUser.user_metadata?.["whatsapp"];
+      const registrationName =
+        typeof savedName === "string" && savedName.trim()
+          ? savedName.trim()
+          : nextUser.email?.split("@")[0] ?? "";
+      const registrationPhone = typeof savedWhatsApp === "string" ? savedWhatsApp : "";
+
+      const { data: registrationRows, error: registrationError } = await supabase.rpc(
+        "ensure_my_customer_registration",
+        {
+          _slug: slug,
+          _customer_name: registrationName,
+          _customer_phone: registrationPhone,
+        },
+      );
       if (!active) return;
-      const linkedProfile = linkedProfiles?.[0];
-      setCustomerProfileBlocked(Boolean(linkError) || linkedProfile?.status === "ambiguous");
+      const registration = registrationRows?.[0];
+      setCustomerProfileBlocked(
+        Boolean(registrationError) ||
+          registration?.status === "ambiguous" ||
+          registration?.status === "incomplete",
+      );
       setCustomerIsShopOwner(false);
       setCustomerUser(nextUser);
-      const savedName = nextUser.user_metadata?.["full_name"];
-      setCustomerName(linkedProfile?.customer_name || (typeof savedName === "string" ? savedName : ""));
-      const savedWhatsApp = nextUser.user_metadata?.["whatsapp"];
-      setCustomerPhone(linkedProfile?.customer_phone || (typeof savedWhatsApp === "string" ? savedWhatsApp : ""));
+      setCustomerName(registration?.customer_name || registrationName);
+      setCustomerPhone(registration?.customer_phone || registrationPhone);
     }
 
     void supabase.auth.getUser().then(({ data: authData }) => syncCustomerSession(authData.user));
@@ -196,6 +211,9 @@ function PublicBarbershop() {
     setSubmitting(true);
     try {
       if (!customerUser) throw new Error("Entre na sua conta BarberCircuit para confirmar o agendamento.");
+      if (customerProfileBlocked) {
+        throw new Error("Não foi possível confirmar seu cadastro nesta barbearia. Fale com a equipe antes de continuar.");
+      }
       const { data: result, error: createError } = await supabase.rpc("create_customer_booking", {
         _slug: slug,
         _barber_id: barberId,

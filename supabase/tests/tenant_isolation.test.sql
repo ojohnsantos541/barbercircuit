@@ -28,6 +28,15 @@ INSERT INTO public.barbers (id, barbershop_id, name, active) VALUES
 INSERT INTO public.customers (id, barbershop_id, name, phone, email) VALUES
   ('85000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000001', 'Customer A', '11911110001', 'customer-a@example.test'),
   ('85000000-0000-4000-8000-000000000002', '82000000-0000-4000-8000-000000000002', 'Customer B', '11911110002', 'customer-b@example.test');
+
+-- The appointment trigger validates against the weekly shift, so shifts must
+-- exist before the appointment fixtures are inserted.
+INSERT INTO public.barber_weekly_hours (
+  id, barbershop_id, barber_id, day_of_week, start_time, end_time
+) VALUES
+  ('88000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000001', '84000000-0000-4000-8000-000000000001', 1, '09:00', '12:00'),
+  ('88000000-0000-4000-8000-000000000002', '82000000-0000-4000-8000-000000000002', '84000000-0000-4000-8000-000000000002', 1, '09:00', '12:00');
+
 INSERT INTO public.appointments (
   id, barbershop_id, customer_id, barber_id, service_id,
   starts_at, ends_at, status, price
@@ -38,17 +47,13 @@ INSERT INTO public.appointments (
   ('86000000-0000-4000-8000-000000000002', '82000000-0000-4000-8000-000000000002',
    '85000000-0000-4000-8000-000000000002', '84000000-0000-4000-8000-000000000002',
    '83000000-0000-4000-8000-000000000002', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') + interval '7 days 9 hours') AT TIME ZONE 'America/Sao_Paulo'), ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') + interval '7 days 9 hours 30 minutes') AT TIME ZONE 'America/Sao_Paulo'), 'confirmado', 50);
+
 INSERT INTO public.expenses (id, barbershop_id, description, category, amount, expense_date) VALUES
   ('87000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000001', 'Expense A', 'supplies', 10, current_date),
   ('87000000-0000-4000-8000-000000000002', '82000000-0000-4000-8000-000000000002', 'Expense B', 'supplies', 20, current_date);
 
 -- Schedule tables may be absent in older migration histories; these tests
 -- intentionally fail the CI schema setup rather than silently skip coverage.
-INSERT INTO public.barber_weekly_hours (
-  id, barbershop_id, barber_id, day_of_week, start_time, end_time
-) VALUES
-  ('88000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000001', '84000000-0000-4000-8000-000000000001', 1, '09:00', '12:00'),
-  ('88000000-0000-4000-8000-000000000002', '82000000-0000-4000-8000-000000000002', '84000000-0000-4000-8000-000000000002', 1, '09:00', '12:00');
 INSERT INTO public.barber_time_blocks (
   id, barbershop_id, barber_id, starts_at, ends_at, reason
 ) VALUES

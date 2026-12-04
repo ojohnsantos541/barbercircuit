@@ -58,8 +58,8 @@ SELECT is(
 
 DO $$ BEGIN PERFORM set_config('request.jwt.claim.sub', '71000000-0000-4000-8000-000000000001', true); END $$;
 SELECT throws_ok(
-  $ INSERT INTO public.customers (barbershop_id, name, email)
-     VALUES ('72000000-0000-4000-8000-000000000001', 'Duplicate normalized email', ' REGISTRATION-MANUAL@EXAMPLE.TEST ') $,
+  $$ INSERT INTO public.customers (barbershop_id, name, email)
+     VALUES ('72000000-0000-4000-8000-000000000001', 'Duplicate normalized email', ' REGISTRATION-MANUAL@EXAMPLE.TEST ') $$,
   '23505',
   NULL,
   'normalized email uniqueness prevents ambiguous duplicate customer profiles'

@@ -1,136 +1,128 @@
-# Análise: cadastro automático de clientes por barbearia
+# BarberCircuit — solicitação de exclusão da conta e da barbearia
 
-## Escopo desta entrega
+## Escopo e limites desta etapa
 
-Somente análise e proposta. Nenhuma implementação, alteração de banco, migration, dados ou deploy foi realizada para este pedido. Este documento não autoriza executar mudanças. A validação da correção anterior da Central de Suporte fica fora desta análise.
+Somente plano técnico. Nenhum código, commit, SQL, migration, dado, arquivo do Storage ou publicação foi alterado. Este documento é o único arquivo de planejamento atualizado; sua aprovação não autoriza aplicar mudanças no Supabase conectado nem executar exclusões.
 
-## 1. Diagnóstico confirmado
+## 1. Estado inspecionado
 
-Inspecionei o código atual e consultei, somente para leitura, as funções, índices, gatilhos, RLS e privilégios no Supabase conectado.
+- Configurações está em `src/routes/_authenticated/painel.configuracoes.tsx`: dados da barbearia, capa, logo e funcionamento; não possui solicitação de exclusão. A busca `myShopQuery` identifica a barbearia por `owner_user_id`.
+- `/auth` oferece senha e Google; o retorno do proprietário está em `/auth/owner-google`. Não encontrei `deleteUser`, reautenticação ou encerramento de conta no código. A proteção de funções valida bearer com `getClaims`; administração acrescenta `getUser`, confirmação de e-mail e allowlist no servidor. A nova operação precisa verificar identidade atual, não apenas uma sessão previamente emitida.
+- `src/start.ts` mantém envio de bearer e proteção CSRF. A lógica interna usa funções TanStack; não há diretório de Edge Functions no repositório. Não foi verificado se existem funções implantadas fora dele.
+- Metadados conectados confirmam 17 tabelas públicas, RLS e 42 relacionamentos. Existe política de DELETE do proprietário em `barbershops`: esconder um botão não impede tentativa direta pela API. Privilégios efetivos e ações referenciais remotas completas precisam de validação posterior, pois não executei SQL.
+- Migrations locais mostram `Auth → profiles → barbershops` com CASCADE, e dependentes da barbearia com CASCADE. Confirmam RESTRICT em `barbershop_status_history.barbershop_id` e `actor_user_id`, e também em `customers.user_id → auth.users`. Esses últimos vínculos podem impedir apagar Auth, inclusive quando o proprietário é cliente de outra barbearia.
+- Suporte usa SET NULL nos vínculos de usuário/barbearia/cliente/barbeiro; mensagens e anexos dependem do chamado com CASCADE. SET NULL preserva registros, mas não remove dados pessoais de textos, nomes de arquivos ou imagens.
+- `appointment_history` contém nome do ator e snapshots JSON com nomes/IDs; seu gatilho captura alterações/exclusões. As migrations mostram rotinas de conclusão automática de atendimentos e limpeza de notificações; execução/configuração atuais dessas rotinas não foram consultadas.
+- `is_active=false` fecha caminhos públicos e gestão normal por RLS. O layout autenticado substitui todo o painel por aviso de inatividade: será necessário acesso restrito ao acompanhamento da solicitação, sem liberar a operação normal.
 
-- `CustomerAccountAccess.tsx` cria a conta em `auth.users` com `signUp`, grava nome/WhatsApp em metadados e aguarda confirmação quando não recebe sessão. Não cria `customers`.
-- `handle_new_user` e o gatilho `on_auth_user_created` criam apenas `profiles`. Esse perfil é global, não o cadastro de cliente de uma barbearia.
-- `/b/$slug` chama `claim_my_customer_profile` ao sincronizar a sessão. A função reutiliza um cadastro já ligado ao mesmo usuário ou tenta vincular um cadastro sem conta por e-mail confirmado. Quando não encontra registro, retorna `not_found`, sem criar cliente.
-- `create_customer_booking` atualmente cria `customers` somente depois de validar a reserva; exige e-mail confirmado e identifica o cliente pelo par **barbearia + UUID do usuário**. A definição consultada no banco não procura clientes por telefone.
-- O índice parcial único `customers_shop_user_unique` já impede dois registros vinculados ao mesmo usuário na mesma barbearia. Não há índice único de telefone em `customers` no banco consultado.
-- `customers` tem RLS: proprietário gerencia sua barbearia e cliente lê somente o registro ligado ao próprio UUID. `anon` não pode ler a tabela. O papel `authenticated` não pode inserir/alterar `user_id` diretamente, mas pode inserir nome pelas permissões atuais de proprietário.
-- O retorno do Google valida o usuário, completa nome/WhatsApp e navega ao destino permitido; não realiza a inscrição na barbearia.
-- A listagem do painel usa `getCustomers`, filtrado pela barbearia do proprietário. Ela não depende de existir agendamento para mostrar um cliente. A tela não possui assinatura Realtime própria de clientes.
+### Storage inspecionado, somente leitura
 
-**Conclusão:** falta uma operação de inscrição do cliente na barbearia independente da reserva. Apenas atualizar metadados ou invalidar o cache não cria esse registro. Não foi verificado qual versão histórica originou a regressão; o estado atual explica o comportamento informado.
+Inventário paginado via API Storage: `barbershop-logos` público, 2 arquivos; `barber-photos` público, 2; `service-photos` público, 2; `support-attachments` privado, 1. São totais do projeto, não de uma barbearia escolhida. Não baixei conteúdos nem estabeleci obrigação de retenção de cada arquivo.
 
-## 2. Regra de identidade proposta
+Padrões do código: logos/capas em `<shopId>/logo` e `<shopId>/cover`; fotos em `<shopId>/<entityId>/<uuid>.jpg`; anexos em `<ticketId>/<arquivo>`, relacionados por `support_attachments.object_path`. Arquivos órfãos e variantes antigas devem entrar no inventário futuro. URL pública pode continuar acessível e em cache após desativação: RLS não revoga leitura de bucket público.
 
-- A identidade é `auth.users.id`; a inscrição local é `(barbershop_id, user_id)`.
-- Nome e telefone são informações de contato, nunca prova de identidade.
-- E-mail e confirmação devem ser obtidos do registro autenticado no servidor, nunca aceitos como declaração do navegador ou dos metadados.
-- Dois usuários podem compartilhar telefone e continuam separados, inclusive seus históricos.
-- Uma conta pode ter um cadastro em cada barbearia, sem cruzar registros ou agendamentos.
-- Criar conta não significa confirmar e-mail. Antes da confirmação, não criar um cliente ativo/visível no painel.
-- Inscrever alguém exige uma ação de cadastro/acesso com contexto explícito da barbearia. Uma simples visita ao link por usuário conectado não deve gerar inscrições silenciosas.
+## 2. Experiência proposta
 
-## 3. Implementação mínima recomendada
+No final de Configurações, seção **Zona de perigo**, com botão **Solicitar exclusão da conta e da barbearia**, apenas para o proprietário verificado. Preservar componentes, identidade visual, acessibilidade e apresentação mobile.
 
-### Nova operação autenticada
+Diálogo deve informar:
+- é uma solicitação sujeita a análise, não exclusão imediata nem automática;
+- confirmar suspende novos agendamentos e o uso operacional da barbearia;
+- agendamentos existentes, dados financeiros, suporte e obrigações legais serão analisados;
+- a conta é global: encerrá-la pode afetar o acesso como cliente em outras barbearias;
+- alguns registros poderão ser retidos com acesso restrito e minimização de dados.
 
-Propor uma RPC `ensure_my_customer_registration(_slug, _name, _phone)` com retorno estruturado, por exemplo `created`, `already_registered`, `profile_required` ou erro de acesso.
+Exigir confirmação textual específica, checkbox de ciência e comprovação recente de identidade. Exibir protocolo e estado, nunca “tudo foi apagado” antes da verificação final. Motivo opcional; não exigir justificativa para exercer direitos. Prazo e possibilidade de desistência dependem de política aprovada, sem prazo inventado.
 
-A operação deve:
+## 3. Fluxo seguro
 
-1. Exigir `auth.uid()` válido e consultar `auth.users` para confirmar e-mail e identidade.
-2. Resolver e validar a barbearia ativa pelo slug. O slug informa intenção de inscrição, não concede acesso administrativo.
-3. Preservar a restrição atual de não tratar o proprietário da própria barbearia como cliente dessa página; verificar isso no servidor, não apenas na interface.
-4. Validar nome e contato como dados, com limites de tamanho; nunca consultar registro por telefone.
-5. Sob o mesmo bloqueio transacional por barbearia/usuário utilizado pela reserva, procurar apenas o par `(barbershop_id, auth.uid())`.
-6. Se já existir, devolver o mesmo ID, sem sobrescrever notas do proprietário, histórico ou dados de outros registros. Atualização de contato deve ser uma ação explícita e limitada ao próprio cadastro.
-7. Se não existir, inserir registro com UUID autenticado e e-mail confirmado obtido do servidor. Tratar concorrência pelo índice único existente, com conflito dirigido ao índice parcial, nunca por telefone/e-mail.
-8. Retornar somente os campos do próprio cliente necessários à interface.
+### A. Comprovação de identidade
 
-**Segurança:** `SECURITY DEFINER`, `search_path` vazio, referências qualificadas e validações internas obrigatórias. Revogar execução de `PUBLIC`/`anon` e conceder somente a `authenticated`. Nenhuma chave privilegiada no navegador; chamada pela sessão do usuário. Não ampliar INSERT/UPDATE direto de `customers.user_id` nem afrouxar RLS.
+Revalidar usuário no Auth no servidor, e-mail confirmado e propriedade pelo UUID. Não aceitar `user_id`, e-mail ou privilégios enviados pelo navegador como prova.
 
-### Onde chamar
+Proposta uniforme para senha e Google: desafio de código enviado ao e-mail já confirmado, usando recursos nativos do Supabase Auth, sem criar nova conta. Validar o código e a identidade retornada, exigir o mesmo UUID do solicitante e emitir autorização curta, de uso único, vinculada à sessão, barbearia e finalidade. Validar comportamento real do SDK em ambiente isolado antes de escolher o mecanismo definitivo. Alternativa de senha: verificar credencial com cliente Auth separado e comparar UUID, sem registrar senha nem trocar silenciosamente a sessão existente.
 
-- Cadastro por e-mail em `/b/:slug`: conservar o contexto da barbearia no retorno de confirmação. Se não houver sessão confirmada, mostrar confirmação pendente; não tentar escrever `customers`.
-- Após confirmar e retornar: validar a sessão e executar a RPC antes de informar cadastro local concluído, mesmo que o cliente não reserve horário.
-- Login de conta já existente iniciado nessa barbearia: após autenticação confirmada e conclusão dos dados, executar a mesma RPC.
-- Google: transportar somente destino local permitido, validar a sessão no retorno, solicitar nome/WhatsApp faltantes e executar a mesma RPC para o slug escolhido. Não pressupor confirmação pelo nome do provedor: verificar no servidor.
-- Cadastro/login global com destino `/minha-conta`: não escolher barbearia artificialmente. A inscrição local ocorre quando o usuário escolhe explicitamente uma barbearia.
-- Falha de inscrição após sucesso de autenticação: manter a conta conectada, mostrar que falta concluir o cadastro na barbearia e permitir tentar novamente. Não reenviar `signUp` nem criar outra conta.
-- `create_customer_booking` permanece como proteção de fallback, usando a mesma identidade e serialização. Se a inscrição já existir, a reserva usa seu ID.
+Não considerar renovação do token, `iat`, checkbox ou retorno Google com sessão reutilizada como reautenticação. Limitar tentativas/envios; expirar desafios, não guardar códigos, senhas ou tokens em logs. Se OAuth não provar autenticação recente, usar o desafio de e-mail. Bloquear troca de usuário/e-mail entre desafio e confirmação. Conta administrativa exige análise separada, sem exclusão pelo botão de proprietário.
 
-**Limitação importante:** esta versão cria o cliente quando a confirmação retorna ao aplicativo. Não garante inscrição se a confirmação ocorrer sem executar a página de retorno, se a rede falhar ou se o navegador fechar nesse instante. `localStorage`/`sessionStorage` não resolvem garantia entre dispositivos.
+### B. Registrar e suspender de forma atômica
 
-## 4. Se “no momento da confirmação” exigir garantia independente do navegador
+Após comprovação e confirmação, transação no banco deve consumir a autorização, revalidar propriedade, criar/reutilizar uma única solicitação aberta e colocar a barbearia em encerramento com `is_active=false`. Registrar auditoria mínima, sem copiar todo o cadastro.
 
-Nesse caso a proposta precisa de **intenção persistente e processamento no servidor**, além da RPC acima; não basta inserir código no callback.
+RPC SECURITY DEFINER com `search_path` vazio, referências qualificadas e validações internas. Escrita restrita ao serviço verificador; autorização de uso único persistida e impossível de fabricar pela API do cliente. Proprietário somente lê seu protocolo via função autenticada/RLS; não pode aprovar, alterar estado ou executar limpeza. Não ampliar acesso direto a dados dependentes.
 
-### Tabela proposta: `customer_registration_intents`
+Usar estado de encerramento próprio, distinto de suspensão administrativa. Impedir reativação pelo administrador enquanto houver processamento destrutivo; não confiar só no booleano. Revisar DELETE direto de barbearia e impedir bypass da retenção; limitar essa alteração ao recurso de encerramento.
 
-Campos mínimos: UUID, UUID do usuário, UUID da barbearia, estado (`pending`, `completed`, `expired`), data de criação, expiração e conclusão, origem do fluxo. Nome/contato, quando armazenados, são dados validados da inscrição, não credenciais. Unicidade por usuário/barbearia, sem unicidade por telefone.
+### C. Fechar todas as entradas de agendamento
 
-- RLS habilitada; nenhuma leitura/escrita anônima.
-- Usuário pode consultar somente suas intenções. Escritas passam pelas funções restritas; não permitir alterar livremente usuário, barbearia ou conclusão.
-- Proprietário não precisa acessar intenções pendentes; consulta apenas clientes efetivados de sua barbearia.
-- Expiração e limpeza limitada para evitar acúmulo de cadastros não confirmados.
+Revalidar encerramento no banco em criação/reserva pública e autenticada, escrita do proprietário, Data API, remarcação e eventual reabertura de cancelados. Consultas de horários, inscrição de novos clientes e links privados de barbeiros devem respeitar o estado. Cancelamento/consulta de reservas existentes terá regra própria aprovada, sem bloqueio indiscriminado.
 
-### Captura e conclusão
+Compartilhar bloqueio transacional da barbearia entre solicitação e gravações para eliminar corrida entre reserva e suspensão; padronizar ordem de locks com os locks de barbeiro já existentes e testar deadlocks. Após confirmação da suspensão, nenhuma nova reserva pode ser gravada. Invalidação e eventos Realtime melhoram a interface, mas não são a barreira de segurança.
 
-- No cadastro por e-mail, enviar contexto validado de origem da barbearia. Um gatilho dedicado de criação de usuário pode capturar essa intenção em registro imutável, sem criar cliente visível ainda.
-- Metadados são editáveis pelo usuário: capturar a intenção inicial não os torna confiáveis para identidade ou privilégios. Validar destino e dados; derivar UUID do registro do Auth. Nunca reprocessar mudanças arbitrárias posteriores dos metadados como autorização para vincular históricos.
-- Um gatilho dedicado na transição de `email_confirmed_at` de nulo para preenchido conclui intenções válidas, revalida barbearia ativa e aplica a mesma lógica idempotente. Para conta já confirmada na criação, tratar esse caso também.
-- Conta já existente não gera um novo evento de criação/confirmação: registrar/concluir a intenção por operação autenticada quando entrar pela barbearia.
-- No Google, o contexto normalmente chega ao aplicativo no callback, não como metadado inicial controlado pelo app no Auth. Registrar/concluir a intenção após validar a sessão. Se for exigida garantia mesmo sem callback, será necessário um desenho adicional de intenção pré-OAuth correlacionada e assinada no servidor; não fingir que o gatilho conhece o slug automaticamente.
-- Não alterar configurações de confirmação, não conceder acesso por metadados e não quebrar o gatilho existente de `profiles`.
-- Falhas em gatilhos de Auth podem impedir criação/confirmação de conta: a proposta exige testes isolados, tratamento explícito de intenção inválida sem impedir login e reconciliação idempotente para falhas transitórias. Não ocultar erros inesperados sem possibilidade de recuperação.
+### D. Análise humana e política de retenção
 
-Essa alternativa é mais complexa e exigiria migrations futuras revisadas; **nenhuma foi criada ou aplicada nesta análise**.
+Administrador autorizado analisa reservas futuras/em andamento, disputas, suporte aberto e vínculos globais. Não cancelar silenciosamente, nem transformar serviços não prestados em concluídos. Definir comunicação aos clientes e eventual exportação segura antes da limpeza; exportação não pode ampliar acesso do proprietário a dados alheios.
 
-## 5. Cadastro antigo e vínculo de histórico
+Aprovação humana registra versão da política, categorias a apagar/reter, fundamentos, prazo de retenção e eventuais impedimentos. Sem política validada, manter solicitação pendente e barbearia indisponível, sem apagar dados.
 
-Há uma diferença importante entre **conta Auth já existente** e **cadastro manual antigo sem `user_id`**.
+### E. Processamento retomável, seguido do Auth
 
-- Conta já existente: reutilizar o UUID autenticado e o cadastro local já ligado a ele; se não existir, criar uma inscrição separada.
-- Registro ligado a outro UUID: jamais assumir ou reassociar, mesmo com telefone/e-mail iguais.
-- Registro manual sem conta: não incorporar automaticamente histórico por telefone.
-- A RPC atual `claim_my_customer_profile` também vincula por e-mail confirmado. Embora prove controle atual do e-mail, o campo `customers.email` pode ser preenchido/editado pelo proprietário; isso não prova que o histórico pertence à pessoa.
-- Para a versão estrita recomendada, substituir essa chamada automática por inscrição baseada em UUID e restringir/reformular a RPC antiga para não manter um caminho direto de apropriação de histórico. Não basta deixar de chamar uma RPC insegura na interface enquanto ela permanece executável.
-- Preservar o registro manual e seu histórico. Se houver necessidade futura de reuni-los, usar convite/vínculo explícito, com prova e autorização próprias; não implementar merge automático nesta correção.
-- Duplicidade visual entre um registro manual e uma nova conta é preferível a entregar histórico a outra pessoa. O cadastro existente não deve bloquear inscrição apenas porque seu e-mail/telefone coincide.
+Executor privilegiado, acionado pelo administrador, processa lotes idempotentes com checkpoints persistidos, lease contra execução dupla e erros sanitizados. Nenhum trabalho depende de uma aba aberta, de memória global ou de execução após terminar uma requisição.
 
-## 6. Idempotência, atualização do painel e concorrência
+1. Manifesto por barbearia, dependentes, vínculos Auth e objetos Storage; revalidar antes de cada fase.
+2. Tratar reservas e preservar os registros autorizados para retenção.
+3. Remover/minimizar identificadores em tabelas, JSON, textos, nomes de arquivos e anexos conforme política. Ajustar o gatilho de histórico para não recriar PII durante a limpeza, sem desligar auditoria globalmente.
+4. Apagar objetos dispensáveis pela API Storage, em lotes; verificar prefixos e vínculos, nunca apagar buckets compartilhados ou executar DELETE em `storage.objects` para simular remoção física. Reter anexos legalmente necessários de modo privado e restrito. Não apagar automaticamente todos os arquivos enviados pelo UUID: podem pertencer a outros contextos.
+5. Resolver FKs e comprovar ausência de bloqueadores; só então solicitar `auth.admin.deleteUser` no servidor. Não usar DELETE SQL em `auth.users` nem tratar soft delete como eliminação definitiva.
+6. Confirmar resultado Auth, limpar cache/sessão do aplicativo e emitir confirmação final com categorias retidas. Em falha, manter encerramento bloqueado e permitir retomar, sem anunciar conclusão.
 
-- Callback repetido, recarga, duas abas e login repetido devem devolver o mesmo ID local.
-- Inscrição e reserva concorrentes devem compartilhar o bloqueio `(barbearia, usuário)` e o índice único existente; uma inscrição e uma reserva, sem dois clientes.
-- Evitar RPCs assíncronas executadas diretamente dentro do callback interno de `onAuthStateChange`: agendar a sincronização fora dele, com deduplicação por usuário/barbearia e cancelamento lógico de resultados antigos.
-- Invalidar cache no navegador do cliente não atualiza o navegador do proprietário. Para exibir enquanto o painel já está aberto, prever refetch ao foco/atualização ou assinatura Realtime de INSERT filtrada pela barbearia, com RLS e limpeza da assinatura. Realtime exige verificar a publicação antes de qualquer alteração; não foi proposto como já disponível para clientes.
-- A listagem atual tem limite de 1.000 clientes. Aparição imediata e escala devem ser testadas; eventual paginação é uma tarefa separada, não uma ampliação silenciosa desta correção.
+Sessões/JWT já emitidos podem durar até expirar: negar operações pela situação persistida e revalidar Auth nos caminhos sensíveis. Definir revogação de sessões e verificar seu alcance real. Cópias em backups, caches e Google não desaparecem automaticamente; definir expiração e reconciliação após restauração.
 
-## 7. Testes a executar numa implementação futura
+## 4. O que não apagar sem validação jurídica/negócio
 
-**Banco/RPC, em ambiente isolado:**
+| Categoria | Tratamento seguro até aprovação |
+|---|---|
+| Agendamentos concluídos, valores, despesas e histórico financeiro | Preservar evidências necessárias a obrigações fiscais/contábeis ou defesa de direitos; minimizar PII quando permitido. |
+| Reservas futuras/em andamento | Resolver atendimento, cancelamento e comunicação; não apagar compromisso pendente. |
+| `barbershop_status_history`, auditoria e protocolo de exclusão | Preservar evidência mínima; validar prazos e se a identidade do ator precisa continuar rastreável. |
+| Chamados, mensagens e anexos | Classificar disputas/obrigações antes de excluir ou anonimizar; SET NULL sozinho não basta. |
+| Cadastros/históricos de clientes e barbeiros | São dados de terceiros; a vontade do proprietário não autoriza eliminar contas Auth desses clientes. |
+| Vínculos do próprio proprietário como cliente em outros tenants | Analisar no escopo da conta global, sem apagar histórico de outra empresa ou reassociar identidade. |
+| Backups, logs e cópias externas | Política de expiração, acesso e restauração; não prometer remoção instantânea de todas as cópias. |
 
-1. Sem sessão: inscrição recusada; nenhum cliente criado.
-2. E-mail não confirmado: nenhuma inscrição visível.
-3. Usuário A confirmado: exatamente um cliente na barbearia X antes de qualquer reserva.
-4. Duas contas com mesmo telefone: dois IDs locais, sem troca de histórico.
-5. Cliente já vinculado: mesmo ID após múltiplas chamadas.
-6. Cadastro manual com telefone/e-mail coincidente: não reassociar nem expor histórico.
-7. Cliente ligado a outro UUID: permanece intacto.
-8. Inscrições simultâneas e inscrição concorrente com reserva: um cadastro por par.
-9. Usuário A em X e Y: cadastros separados, consultas/históricos isolados.
-10. Barbearia inexistente/inativa e proprietário da própria barbearia: operação recusada sem escrita.
-11. Nome/contato inválido, UUID/e-mail injetado pelo navegador e metadados adulterados: não elevar acesso.
-12. RLS e grants: `anon` sem dados; cliente sem dados alheios; proprietário sem escrita de vínculo Auth; RPC antiga sem caminho de apropriação.
+Nenhuma destas categorias foi declarada obrigatoriamente retida para sempre. Jurídico/negócio deve definir fundamento, finalidade, prazo e descarte. Pseudonimização/UUIDs rastreáveis continuam sendo dados pessoais; anonimização deve considerar reidentificação por datas, serviços e conteúdo livre.
 
-**Interface e retorno de confirmação:**
+## 5. Detalhes técnicos e arquivos previstos
 
-- `signUp` sem sessão mostra pendência e não informa inscrição concluída.
-- Confirmação, login existente e Google executam inscrição sem reservar.
-- Google sem telefone solicita contato; cancelamento/erro não cria cliente nem remove opção e-mail/senha.
-- Destino sem barbearia não inscreve em tenant arbitrário; destinos externos são rejeitados.
-- Falha de rede, repetição e navegação entre barbearias não criam duplicatas nem atribuem resultado ao slug errado.
-- Proprietário lê o cliente pelo painel; cliente vê somente o próprio registro e não recebe histórico manual coincidente.
+**Proposta estrutural:** manter uma barbearia residual inativa quando houver registros a reter, com identidade minimizada, ao invés de apagar em cascata. Para permitir encerrar Auth, revisar `barbershops.owner_user_id` para vínculo nullable com SET NULL, preservando o tenant residual quando o perfil cair. Revisar `barbershop_status_history.actor_user_id` para identidade nullable/SET NULL e evidência mínima aprovada; manter proteção contra exclusão da barbearia enquanto o histórico precisar existir. Não substituir todos os RESTRICT por CASCADE. Se identidade durável for exigida, guardar evidência restrita independente do Auth antes de desvincular. Os vínculos `customers.user_id` do solicitante precisam de tratamento explícito aprovado; não tocar nas contas de terceiros.
 
-**Para a alternativa persistente:** confirmar em outro dispositivo e sem callback, usuário já confirmado ao criar, expiração, troca de metadados, suspensão antes de confirmar, falha/reexecução do processamento e preservação do signup/profile existente.
+**Novos módulos sugeridos:**
+- `src/components/barber/AccountDeletionRequest.tsx`: seção, confirmação e acompanhamento.
+- `src/lib/account-deletion-schema.ts`, `.functions.ts`, `.server.ts`: validação, funções autenticadas e executor exclusivamente servidor.
+- `src/lib/account-deletion-query.ts` e `admin-account-deletion.functions.ts`: protocolo próprio e revisão administrativa.
+- `src/routes/admin.exclusoes.tsx`: análise humana protegida pelo guard existente.
+- `docs/account-deletion-retention.md`: matriz aprovada, procedimentos, recuperação e limites.
 
-Por ser uma análise sem implementação, **não executei cadastros, reservas, testes com escrita, build, migrations nem deploy**. As garantias propostas ainda precisam de validação ponta a ponta após autorização de implementação.
+**Arquivos existentes a ajustar:** Configurações; layout `_authenticated/route.tsx` para acompanhamento restrito mesmo inativo; `AdminShell.tsx` para impedir recriação/onboarding indevido; funções de agendamentos/branding e ativação administrativa nos pontos de bloqueio; recuperação/login apenas onde necessário para impedir sessão encerrada, preservando os fluxos atuais. Revisar `support-attachment-access.ts` para acesso a arquivos retidos; documentar arquitetura em `AGENTS.md` numa futura implementação.
+
+**Migrations propostas, não criadas:**
+1. `<timestamp>_account_deletion_requests.sql`: solicitações, desafios/autorização, etapas e auditoria mínima; índices, grants explícitos, RLS, transições validadas e RPCs restritas.
+2. `<timestamp>_barbershop_closure_write_guards.sql`: estado de encerramento, bloqueio de gravações/reativação/DELETE e revisão das RPCs/rotinas envolvidas.
+3. `<timestamp>_account_deletion_retention_links.sql`: somente após parecer aprovado, vínculos residuais, nulabilidade, minimização e tratamento do histórico sem cascade destrutivo.
+
+Tipos Supabase devem ser regenerados, não editados manualmente. Uma rota agendada `/api/public/...` só seria necessária se processamento automático em lotes fosse aprovado posteriormente; exige autenticação própria do executor. Não criar nova Edge Function por padrão.
+
+## 6. Dependências, riscos e testes
+
+**Dependências:** política LGPD/retenção e comunicação; responsável pela análise; desafio de identidade validado no Auth; credencial privilegiada somente no servidor; ambiente isolado; conferência autorizada de catálogo/FKs/grants/migration history, rotinas implantadas e backups antes de qualquer SQL definitivo. Ações referenciais foram lidas das migrations, não certificadas integralmente no banco remoto.
+
+**Riscos centrais:** cascatas irreversíveis; arquivos órfãos/cache público; concorrência de reservas; gatilhos recriando dados pessoais; conclusão automática alterando reservas durante encerramento; conta global com vários contextos; retenção excessiva; desafio reutilizado; falha entre banco, Storage e Auth, que não formam uma única transação. Rollback pode reverter suspensão antes de limpeza aprovada, mas não recuperar arquivos/dados apagados; restauração deve respeitar solicitações já cumpridas.
+
+**Testes futuros, sem execução nesta análise:**
+- Vitest: autorização e transições, dono/cliente/admin, confirmação, senha/Google, OTP inválido/expirado/replay, troca de identidade, sessão antiga e falhas parciais.
+- pgTAP em `supabase/tests/account_deletion_security.test.sql`: RLS/grants, UUID injetado, RPC direta sem autorização, RESTRICT/CASCADE/SET NULL, retenção, idempotência, minimização de snapshots e bloqueio de reativação.
+- Concorrência: reserva vs solicitação, dois executores, retomada, deadlocks e conclusão automática.
+- Storage/Auth em Supabase descartável: inventário paginado, prefixos/órfãos, não tocar outro tenant, arquivo retido, erro de remoção, retry e Auth apagado por último.
+- Playwright autenticado desktop/mobile: dono solicita e lê protocolo sem agendar; conta não proprietária não consegue solicitar; barbearia inativa acompanha sem recuperar acesso normal; login/recuperação/Google/clientes/admin preservados.
+- CI existente: build, TypeScript, ESLint e unit tests; workflow SQL local já executa `supabase test db`. Nenhum teste destrutivo contra produção.
+
+**Liberação futura:** primeiro política e desenho aprovados; depois branch dedicada e testes isolados; revisão do SQL exato; autorização separada para aplicação no Supabase. Sem merge, aplicação ou publicação nesta etapa.

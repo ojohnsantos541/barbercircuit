@@ -39,7 +39,8 @@ const sections = [
     title: "3. Como utilizamos os dados",
     paragraphs: [
       "Utilizamos os dados para criar e administrar contas; autenticar usuários; permitir que barbearias configurem seus serviços, profissionais e horários; realizar e administrar agendamentos; apresentar ao cliente seu histórico; enviar mensagens operacionais, como confirmação de cadastro e recuperação de senha; atender solicitações de suporte; prevenir fraudes e acessos indevidos; e cumprir obrigações legais.",
-      "Não utilizamos os dados de autenticação do Google para acessar Gmail, contatos, arquivos ou outros conteúdos da conta Google. O login com Google serve para autenticar o usuário e receber os dados básicos de perfil autorizados na tela de consentimento.",
+      "A base legal aplicável depende da finalidade e da operação concreta. Conforme o caso, o tratamento poderá ocorrer para executar contrato ou procedimentos preliminares solicitados pelo titular; cumprir obrigação legal ou regulatória; atender interesses legítimos do BarberCircuit ou da barbearia, respeitados os direitos e as expectativas do titular; ou mediante consentimento, quando essa for a hipótese adequada e exigida. A barbearia é responsável por avaliar e documentar a base legal dos tratamentos que realiza como controladora.",
+      "Não utilizamos os dados de autenticação do Google para acessar Gmail, contatos, arquivos ou outros conteúdos da conta Google. O login com Google serve para autenticar o usuário e receber os dados básicos de perfil autorizados na tela de consentimento."
     ],
   },
   {
@@ -47,6 +48,7 @@ const sections = [
     paragraphs: [
       "Quando um cliente realiza um agendamento, os dados necessários para organizar e prestar aquele atendimento ficam disponíveis à barbearia escolhida e aos usuários autorizados por ela, para que possam administrar a reserva e atender o cliente. A barbearia é responsável por definir como utilizará esses dados no contexto do atendimento, inclusive por orientar sua equipe e atender solicitações relacionadas às atividades que realiza. O BarberCircuit fornece a infraestrutura tecnológica e não deve ser entendido como substituto das responsabilidades próprias da barbearia.",
       "Podemos utilizar fornecedores de tecnologia para operar a plataforma, incluindo Supabase, para autenticação, banco de dados e armazenamento; Resend, para envio de e-mails transacionais; Google, quando o usuário escolhe autenticar-se com Google; e provedores de hospedagem e infraestrutura. Esses fornecedores tratam dados conforme as funções contratadas e suas próprias condições e compromissos de proteção de dados.",
+      "Dependendo da região dos serviços contratados e da infraestrutura utilizada por esses fornecedores, os dados poderão ser armazenados ou acessados a partir de outros países. Quando houver transferência internacional, o BarberCircuit deverá observar os requisitos da LGPD e os mecanismos de proteção aplicáveis. As regiões efetivamente utilizadas e os mecanismos adotados devem ser confirmados de acordo com as configurações e os contratos vigentes de cada fornecedor.",
       "Não vendemos dados pessoais. Também poderemos compartilhar informações quando isso for necessário para cumprir a lei, atender uma ordem válida, proteger direitos ou investigar fraude e incidentes de segurança.",
     ],
   },
@@ -61,7 +63,7 @@ const sections = [
     title: "6. Armazenamento, segurança e prazo de conservação",
     paragraphs: [
       "Os dados são armazenados em serviços de infraestrutura e banco de dados utilizados pelo BarberCircuit. Adotamos medidas técnicas e organizacionais destinadas a proteger as informações contra acessos não autorizados, perda, alteração ou divulgação indevida. Nenhum sistema é totalmente livre de riscos, por isso não é possível garantir segurança absoluta.",
-      "Conservamos os dados enquanto forem necessários para fornecer os recursos da plataforma, manter o histórico operacional, cumprir obrigações legais ou regulatórias e exercer direitos em processos. Quando não forem mais necessários, os dados serão eliminados ou anonimizados, observadas as hipóteses legais de conservação e limitações técnicas de cópias de segurança.",
+      "O prazo de conservação varia conforme o tipo de dado e a finalidade. Consideramos, entre outros critérios, a manutenção da conta e da relação com o usuário, a necessidade de manter registros de agendamentos e do histórico operacional, os prazos de obrigações legais ou regulatórias, a prevenção de fraudes e a necessidade de exercer ou defender direitos. Após o encerramento da finalidade e quando não houver hipótese legal que justifique a conservação, os dados serão eliminados ou anonimizados, observadas as limitações técnicas e os ciclos de retenção de cópias de segurança. A barbearia deve definir e aplicar os prazos relativos aos dados dos clientes pelos quais atua como controladora.",
     ],
   },
   {
@@ -74,7 +76,7 @@ const sections = [
   {
     title: "8. Cookies e tecnologias de sessão",
     paragraphs: [
-      "A plataforma utiliza cookies, armazenamento local ou tecnologias semelhantes estritamente necessários para manter sessões autenticadas, lembrar informações técnicas essenciais e garantir o funcionamento e a segurança dos recursos. Se forem implementadas tecnologias não essenciais, esta política será atualizada para explicar sua finalidade e, quando necessário, solicitar sua autorização.",
+      "A plataforma utiliza o armazenamento local do navegador (localStorage) para manter informações da sessão de autenticação e utiliza um cookie funcional para lembrar a preferência de abrir ou recolher a barra lateral. Esses recursos apoiam o funcionamento da plataforma e a experiência de navegação. A configuração do navegador pode permitir bloquear ou apagar cookies e dados locais, mas isso pode exigir novo login ou fazer com que algumas preferências precisem ser configuradas novamente. Se forem implementadas tecnologias não essenciais, esta política será atualizada para explicar sua finalidade e, quando necessário, solicitar sua autorização.",
     ],
   },
   {

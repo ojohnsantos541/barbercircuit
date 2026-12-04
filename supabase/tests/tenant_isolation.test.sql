@@ -15,9 +15,9 @@ INSERT INTO auth.users (
   ('81000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'tenant-owner-a@example.test', '', now(), '{}'::jsonb, '{"full_name":"Tenant Owner A"}'::jsonb),
   ('81000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'tenant-owner-b@example.test', '', now(), '{}'::jsonb, '{"full_name":"Tenant Owner B"}'::jsonb);
 
-INSERT INTO public.barbershops (id, name, slug, owner_user_id) VALUES
-  ('82000000-0000-4000-8000-000000000001', 'Tenant Shop A', 'tenant-isolation-shop-a', '81000000-0000-4000-8000-000000000001'),
-  ('82000000-0000-4000-8000-000000000002', 'Tenant Shop B', 'tenant-isolation-shop-b', '81000000-0000-4000-8000-000000000002');
+INSERT INTO public.barbershops (id, name, slug, owner_user_id, is_active) VALUES
+  ('82000000-0000-4000-8000-000000000001', 'Tenant Shop A', 'tenant-isolation-shop-a', '81000000-0000-4000-8000-000000000001', true),
+  ('82000000-0000-4000-8000-000000000002', 'Tenant Shop B', 'tenant-isolation-shop-b', '81000000-0000-4000-8000-000000000002', true);
 
 INSERT INTO public.services (id, barbershop_id, name, duration_minutes, price, active) VALUES
   ('83000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000001', 'Service A', 30, 40, true),

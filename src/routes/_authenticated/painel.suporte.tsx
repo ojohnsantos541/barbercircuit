@@ -37,6 +37,17 @@ type SupportMessage = {
   created_at: string;
 };
 
+type SupportAttachment = {
+  id: string;
+  ticket_id: string;
+  message_id: string | null;
+  object_path: string;
+  file_name: string;
+  mime_type: "image/jpeg" | "image/png" | "image/webp";
+  size_bytes: number;
+  created_at: string;
+};
+
 import {
   createMySupportTicket,
   getMySupportMessages,
@@ -149,9 +160,12 @@ function SupportPage() {
   const tickets = ticketsQuery.data ?? [];
   const activeTicketId = selectedTicketId ?? tickets[0]?.id ?? null;
   const activeTicket = tickets.find((ticket: SupportTicket) => ticket.id === activeTicketId);
-  const attachmentsQuery = useQuery({
+  const attachmentsQuery = useQuery<SupportAttachment[]>({
     queryKey: ["my-support-attachments", activeTicketId],
-    queryFn: () => getMySupportAttachments({ data: { ticketId: activeTicketId! } }),
+    queryFn: async () => {
+      const attachments = await getMySupportAttachments({ data: { ticketId: activeTicketId! } });
+      return attachments as SupportAttachment[];
+    },
     enabled: Boolean(activeTicketId),
     retry: false,
   });

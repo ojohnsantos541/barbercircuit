@@ -4,6 +4,22 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/barber/ui";
 import { supabase } from "@/integrations/supabase/client";
 
+type OwnerGoogleStatus =
+  | "loading"
+  | "provider-error"
+  | "session-error"
+  | "shop-query-error"
+  | "unexpected-error";
+
+function safeErrorDetails(error: unknown) {
+  if (typeof error !== "object" || error === null) return {};
+  const value = error as { code?: unknown; status?: unknown };
+  return {
+    ...(typeof value.code === "string" ? { code: value.code } : {}),
+    ...(typeof value.status === "number" ? { status: value.status } : {}),
+  };
+}
+
 export const Route = createFileRoute("/auth_/owner-google")({
   head: () => ({
     meta: [
@@ -19,7 +35,7 @@ export const Route = createFileRoute("/auth_/owner-google")({
 
 export function OwnerGoogleCallback() {
   const navigate = useNavigate();
-  const [status, setStatus] = useState<"loading" | "error">("loading");
+  const [status, setStatus] = useState<OwnerGoogleStatus>("loading");
 
   useEffect(() => {
     let active = true;
@@ -33,7 +49,10 @@ export function OwnerGoogleCallback() {
         query.has("error") ||
         query.has("error_code")
       ) {
-        if (active) setStatus("error");
+        console.warn("[owner-google] OAuth provider returned an error", {
+          errorCode: params.get("error_code") ?? query.get("error_code") ?? "unknown",
+        });
+        if (active) setStatus("provider-error");
         return;
       }
 
@@ -41,7 +60,11 @@ export function OwnerGoogleCallback() {
         const { data, error: authError } = await supabase.auth.getUser();
         if (!active) return;
         if (authError || !data.user) {
-          setStatus("error");
+          console.error("[owner-google] Auth session could not be recovered", {
+            ...safeErrorDetails(authError),
+            hasUser: Boolean(data.user),
+          });
+          setStatus("session-error");
           return;
         }
 
@@ -58,7 +81,10 @@ export function OwnerGoogleCallback() {
 
         if (!active) return;
         if (shopError) {
-          setStatus("error");
+          console.error("[owner-google] Barbershop ownership lookup failed", {
+            ...safeErrorDetails(shopError),
+          });
+          setStatus("shop-query-error");
           return;
         }
 
@@ -66,8 +92,11 @@ export function OwnerGoogleCallback() {
           to: shop ? "/painel" : "/painel/configuracoes",
           replace: true,
         });
-      } catch {
-        if (active) setStatus("error");
+      } catch (error) {
+        console.error("[owner-google] Unexpected callback failure", {
+          ...safeErrorDetails(error),
+        });
+        if (active) setStatus("unexpected-error");
       }
     }
 
@@ -76,6 +105,13 @@ export function OwnerGoogleCallback() {
       active = false;
     };
   }, [navigate]);
+
+  const diagnosticMessage: Record<Exclude<OwnerGoogleStatus, "loading">, string> = {
+    "provider-error": "O Google recusou ou interrompeu a autorização (OWNER_GOOGLE_PROVIDER).",
+    "session-error": "O Google retornou, mas a sessão não foi recuperada (OWNER_GOOGLE_SESSION).",
+    "shop-query-error": "A sessão foi recuperada, mas a consulta da barbearia falhou (OWNER_GOOGLE_SHOP_QUERY).",
+    "unexpected-error": "Ocorreu uma falha inesperada ao finalizar o acesso (OWNER_GOOGLE_UNEXPECTED).",
+  };
 
   return (
     <main className="grid min-h-dvh place-items-center bg-background px-4 py-10">
@@ -92,6 +128,9 @@ export function OwnerGoogleCallback() {
           <>
             <p role="alert" className="text-sm text-destructive">
               Não foi possível concluir o acesso com Google. Tente novamente ou entre com e-mail e senha.
+            </p>
+            <p className="text-xs text-muted-foreground" data-testid="owner-google-diagnostic">
+              {diagnosticMessage[status]}
             </p>
             <Button asChild className="w-full">
               <Link to="/auth" search={{ mode: "cadastrar", redirect: "/painel" }}>

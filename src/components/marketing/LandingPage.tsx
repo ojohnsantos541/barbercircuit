@@ -748,7 +748,13 @@ export function LandingPage() {
           <p className="order-last text-center text-xs text-muted-foreground sm:order-none">
             Gestão profissional para a sua barbearia.
           </p>
-          <nav className="flex items-center gap-5 text-sm" aria-label="Links do rodapé">
+          <nav className="flex flex-wrap items-center justify-center gap-5 text-sm" aria-label="Links do rodapé">
+            <Link
+              to="/privacidade"
+              className="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Política de Privacidade
+            </Link>
             <Link
               to="/auth"
               search={{ redirect: "/painel" }}

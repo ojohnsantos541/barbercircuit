@@ -63,4 +63,4 @@ jobs:
       - name: Run isolated SQL regression tests
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run support-center-sql.yml --ref fix/customer-pagination-and-email-check
+        run: gh workflow run support-center-sql.yml --ref main -f target_ref=fix/customer-pagination-and-email-check

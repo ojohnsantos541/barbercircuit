@@ -88,12 +88,39 @@ DELETE FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002
 SELECT is((SELECT count(*)::int FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002'), 0, 'owner A cannot delete or read appointment B');
 UPDATE public.expenses SET amount = 0 WHERE id = '87000000-0000-4000-8000-000000000002';
 
+-- The owner can update records belonging to their own shop.
+UPDATE public.barber_weekly_hours
+SET end_time = '11:30'
+WHERE id = '88000000-0000-4000-8000-000000000001';
+UPDATE public.barber_time_blocks
+SET reason = 'Block A updated'
+WHERE id = '89000000-0000-4000-8000-000000000001';
+
+-- Attempts to update and delete the other shop's weekly hours and time blocks
+-- must affect zero rows under owner A's authenticated role.
+UPDATE public.barber_weekly_hours
+SET end_time = '17:00'
+WHERE id = '88000000-0000-4000-8000-000000000002';
+DELETE FROM public.barber_weekly_hours
+WHERE id = '88000000-0000-4000-8000-000000000002';
+UPDATE public.barber_time_blocks
+SET reason = 'Hacked by A'
+WHERE id = '89000000-0000-4000-8000-000000000002';
+DELETE FROM public.barber_time_blocks
+WHERE id = '89000000-0000-4000-8000-000000000002';
+
 -- Check the actual stored values as the migration-test database owner, after
 -- attempting writes under owner A's authenticated role.
 RESET ROLE;
 SELECT is((SELECT name FROM public.customers WHERE id = '85000000-0000-4000-8000-000000000002'), 'Customer B', 'owner A cannot update customer B');
 SELECT is((SELECT count(*)::int FROM public.appointments WHERE id = '86000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete appointment B');
 SELECT is((SELECT amount::int FROM public.expenses WHERE id = '87000000-0000-4000-8000-000000000002'), 20, 'owner A cannot alter expense B');
+SELECT is((SELECT end_time::text FROM public.barber_weekly_hours WHERE id = '88000000-0000-4000-8000-000000000001'), '11:30:00', 'owner A can update their own weekly hours');
+SELECT is((SELECT reason FROM public.barber_time_blocks WHERE id = '89000000-0000-4000-8000-000000000001'), 'Block A updated', 'owner A can update their own time blocks');
+SELECT is((SELECT end_time::text FROM public.barber_weekly_hours WHERE id = '88000000-0000-4000-8000-000000000002'), '12:00:00', 'owner A cannot update weekly hours B');
+SELECT is((SELECT count(*)::int FROM public.barber_weekly_hours WHERE id = '88000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete weekly hours B');
+SELECT is((SELECT reason FROM public.barber_time_blocks WHERE id = '89000000-0000-4000-8000-000000000002'), 'Block B', 'owner A cannot update time block B');
+SELECT is((SELECT count(*)::int FROM public.barber_time_blocks WHERE id = '89000000-0000-4000-8000-000000000002'), 1, 'owner A cannot delete time block B');
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '81000000-0000-4000-8000-000000000001', true);

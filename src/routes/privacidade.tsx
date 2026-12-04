@@ -132,9 +132,9 @@ function PrivacyPolicyPage() {
         </div>
 
         <div className="space-y-9">
-          {sections.map((section) => (
-            <section key={section.title} aria-labelledby={section.title}>
-              <h2 className="text-2xl font-semibold">{section.title}</h2>
+          {sections.map((section, index) => (
+            <section key={section.title} aria-labelledby={`privacy-section-${index + 1}`}>
+              <h2 id={`privacy-section-${index + 1}`} className="text-2xl font-semibold">{section.title}</h2>
               <div className="mt-3 space-y-3">
                 {section.paragraphs.map((paragraph) => (
                   <p key={paragraph} className="text-sm leading-7 text-muted-foreground sm:text-base">

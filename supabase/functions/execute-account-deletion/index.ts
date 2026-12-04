@@ -43,7 +43,9 @@ async function listFiles(admin: ReturnType<typeof createClient>, bucket: string,
 
 async function removeFiles(admin: ReturnType<typeof createClient>, bucket: string, paths: string[]) {
   for (let i = 0; i < paths.length; i += 100) {
-    const { error } = await admin.storage.from(bucket).remove(paths.slice(i, i + 100));
+    const batch = paths.slice(i, i + 100);
+    if (!batch.length) continue;
+    const { error } = await admin.storage.from(bucket).remove(batch);
     if (error) throw new Error(`Could not remove files from ${bucket}: ${error.message}`);
   }
 }
@@ -97,24 +99,33 @@ Deno.serve(async (request) => {
     if (shopError) throw new Error(`Could not verify barbershop: ${shopError.message}`);
     if (shop && shop.owner_user_id !== userId) throw new Error("Deletion request does not match the shop owner.");
 
+    const { data: userTickets, error: userTicketsError } = await admin.from("support_tickets")
+      .select("id").eq("requester_user_id", userId);
+    if (userTicketsError) throw new Error(`Could not read user support tickets: ${userTicketsError.message}`);
+    const userTicketIds = (userTickets ?? []).map((ticket) => ticket.id);
+
+    const { data: shopTickets, error: shopTicketsError } = shop
+      ? await admin.from("support_tickets").select("id").eq("barbershop_id", shop.id)
+      : { data: [], error: null };
+    if (shopTicketsError) throw new Error(`Could not read shop support tickets: ${shopTicketsError.message}`);
+    const shopTicketIds = (shopTickets ?? []).map((ticket) => ticket.id);
+    const allTicketIds = [...new Set([...userTicketIds, ...shopTicketIds])];
+
+    const { data: userAttachments, error: userAttachmentsError } = await admin.from("support_attachments")
+      .select("object_path").eq("uploaded_by", userId);
+    if (userAttachmentsError) throw new Error(`Could not read uploaded attachments: ${userAttachmentsError.message}`);
+    const { data: ticketAttachments, error: ticketAttachmentsError } = allTicketIds.length
+      ? await admin.from("support_attachments").select("object_path").in("ticket_id", allTicketIds)
+      : { data: [], error: null };
+    if (ticketAttachmentsError) throw new Error(`Could not read ticket attachments: ${ticketAttachmentsError.message}`);
+
+    const attachmentPaths = [...new Set([
+      ...(userAttachments ?? []).map((row) => row.object_path),
+      ...(ticketAttachments ?? []).map((row) => row.object_path),
+    ].filter(Boolean))];
+    await removeFiles(admin, "support-attachments", attachmentPaths);
+
     if (shop) {
-      const { data: shopTickets, error: shopTicketsError } = await admin.from("support_tickets")
-        .select("id").eq("barbershop_id", shop.id);
-      if (shopTicketsError) throw new Error(`Could not read shop support tickets: ${shopTicketsError.message}`);
-      const shopTicketIds = (shopTickets ?? []).map((ticket) => ticket.id);
-
-      const { data: userAttachments, error: userAttachmentsError } = await admin.from("support_attachments")
-        .select("id, object_path").eq("uploaded_by", userId);
-      if (userAttachmentsError) throw new Error(`Could not read uploaded attachments: ${userAttachmentsError.message}`);
-      const { data: shopAttachments, error: shopAttachmentsError } = shopTicketIds.length
-        ? await admin.from("support_attachments").select("id, object_path").in("ticket_id", shopTicketIds)
-        : { data: [], error: null };
-      if (shopAttachmentsError) throw new Error(`Could not read shop attachments: ${shopAttachmentsError.message}`);
-
-      const attachmentRows = [...(userAttachments ?? []), ...(shopAttachments ?? [])];
-      const uniquePaths = [...new Set(attachmentRows.map((row) => row.object_path).filter(Boolean))];
-      await removeFiles(admin, "support-attachments", uniquePaths);
-
       for (const bucket of ["barber-photos", "service-photos", "barbershop-logos"]) {
         await removeFiles(admin, bucket, await listFiles(admin, bucket, shop.id));
       }
@@ -124,63 +135,53 @@ Deno.serve(async (request) => {
       }).eq("barbershop_id", shop.id);
       if (shopHistoryError) throw new Error(`Could not anonymize shop appointment history: ${shopHistoryError.message}`);
 
-      const { error: actorHistoryError } = await admin.from("appointment_history").update({
-        actor_user_id: null, actor_name: "Usuário removido",
-      }).eq("actor_user_id", userId);
-      if (actorHistoryError) throw new Error(`Could not anonymize user audit references: ${actorHistoryError.message}`);
-
       const { error: statusHistoryError } = await admin.from("barbershop_status_history").update({
         actor_user_id: null, reason: null,
-      }).or(`actor_user_id.eq.${userId},barbershop_id.eq.${shop.id}`);
-      if (statusHistoryError) throw new Error(`Could not anonymize administrative history: ${statusHistoryError.message}`);
-    } else {
-      const { error: actorHistoryError } = await admin.from("appointment_history").update({
-        actor_user_id: null, actor_name: "Usuário removido",
-      }).eq("actor_user_id", userId);
-      if (actorHistoryError) throw new Error(`Could not anonymize user audit references: ${actorHistoryError.message}`);
-      const { error: statusHistoryError } = await admin.from("barbershop_status_history")
-        .update({ actor_user_id: null, reason: null }).eq("actor_user_id", userId);
+      }).eq("barbershop_id", shop.id);
       if (statusHistoryError) throw new Error(`Could not anonymize administrative history: ${statusHistoryError.message}`);
     }
 
-    const { data: userTickets, error: userTicketsError } = await admin.from("support_tickets")
-      .select("id").eq("requester_user_id", userId);
-    if (userTicketsError) throw new Error(`Could not read user support tickets: ${userTicketsError.message}`);
-    const userTicketIds = (userTickets ?? []).map((ticket) => ticket.id);
-    const ticketIds = [...new Set(userTicketIds)];
-    if (ticketIds.length) {
+    const { error: actorHistoryError } = await admin.from("appointment_history").update({
+      actor_user_id: null, actor_name: "Usuário removido",
+    }).eq("actor_user_id", userId);
+    if (actorHistoryError) throw new Error(`Could not anonymize user audit references: ${actorHistoryError.message}`);
+
+    const { error: actorStatusHistoryError } = await admin.from("barbershop_status_history").update({
+      actor_user_id: null, reason: null,
+    }).eq("actor_user_id", userId);
+    if (actorStatusHistoryError) throw new Error(`Could not anonymize user status history: ${actorStatusHistoryError.message}`);
+
+    if (allTicketIds.length) {
       const { error: messagesError } = await admin.from("support_messages").update({
         sender_user_id: null, body: "Conteúdo removido conforme solicitação de exclusão.",
-      }).in("ticket_id", ticketIds);
+      }).in("ticket_id", allTicketIds);
       if (messagesError) throw new Error(`Could not anonymize support messages: ${messagesError.message}`);
 
-      const { error: ticketError } = await admin.from("support_tickets").update({
+      const { error: ticketsUpdateError } = await admin.from("support_tickets").update({
         requester_user_id: null,
         subject: "Solicitação de suporte encerrada",
         description: "Dados pessoais removidos conforme solicitação de exclusão.",
-      }).in("id", ticketIds);
-      if (ticketError) throw new Error(`Could not anonymize support tickets: ${ticketError.message}`);
+      }).in("id", allTicketIds);
+      if (ticketsUpdateError) throw new Error(`Could not anonymize support tickets: ${ticketsUpdateError.message}`);
+
+      const { error: attachmentRowsError } = await admin.from("support_attachments")
+        .delete().in("ticket_id", allTicketIds);
+      if (attachmentRowsError) throw new Error(`Could not remove support attachment records: ${attachmentRowsError.message}`);
     }
 
-    const { error: senderError } = await admin.from("support_messages")
-      .update({ sender_user_id: null, body: "Conteúdo removido conforme solicitação de exclusão." })
-      .eq("sender_user_id", userId);
+    const { error: senderError } = await admin.from("support_messages").update({
+      sender_user_id: null, body: "Conteúdo removido conforme solicitação de exclusão.",
+    }).eq("sender_user_id", userId);
     if (senderError) throw new Error(`Could not anonymize user support messages: ${senderError.message}`);
 
-    const attachmentIds = [...new Set(attachmentRowsForUserAndShopPlaceholder())];
-    void attachmentIds;
+    const { error: userAttachmentDeleteError } = await admin.from("support_attachments")
+      .delete().eq("uploaded_by", userId);
+    if (userAttachmentDeleteError) throw new Error(`Could not remove user attachment records: ${userAttachmentDeleteError.message}`);
 
     if (shop) {
-      const { error: attachmentDeleteError } = await admin.from("support_attachments")
-        .delete().eq("uploaded_by", userId);
-      if (attachmentDeleteError) throw new Error(`Could not remove user attachment records: ${attachmentDeleteError.message}`);
       const { error: shopDeleteError } = await admin.from("barbershops")
         .delete().eq("id", shop.id).eq("owner_user_id", userId);
       if (shopDeleteError) throw new Error(`Could not delete barbershop data: ${shopDeleteError.message}`);
-    } else {
-      const { error: attachmentDeleteError } = await admin.from("support_attachments")
-        .delete().eq("uploaded_by", userId);
-      if (attachmentDeleteError) throw new Error(`Could not remove user attachment records: ${attachmentDeleteError.message}`);
     }
 
     const { error: authDeleteError } = await admin.auth.admin.deleteUser(userId);

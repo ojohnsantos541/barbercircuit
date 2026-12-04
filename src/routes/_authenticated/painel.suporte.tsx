@@ -149,9 +149,12 @@ function SupportPage() {
   const tickets = ticketsQuery.data ?? [];
   const activeTicketId = selectedTicketId ?? tickets[0]?.id ?? null;
   const activeTicket = tickets.find((ticket: SupportTicket) => ticket.id === activeTicketId);
-  const attachmentsQuery = useQuery({
+  const attachmentsQuery = useQuery<SupportAttachment[]>({
     queryKey: ["my-support-attachments", activeTicketId],
-    queryFn: () => getMySupportAttachments({ data: { ticketId: activeTicketId! } }),
+    queryFn: async () => {
+      const attachments = await getMySupportAttachments({ data: { ticketId: activeTicketId! } });
+      return attachments as SupportAttachment[];
+    },
     enabled: Boolean(activeTicketId),
     retry: false,
   });

@@ -26,7 +26,7 @@ export const getPlatformDeletionAudit = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const admin = createPlatformAdminClient();
     let query = admin.from("account_deletion_requests")
-      .select("id, requester_user_id, barbershop_id, barbershop_name, barbershop_slug, status, requested_at, reviewed_at, completed_at, deletion_started_at, deletion_report, resolution_note, details_expires_at, details_purged_at, retention_hold_until", { count: "exact" })
+      .select("id, requester_user_id, barbershop_id, barbershop_name, barbershop_slug, status, requested_at, reviewed_at, completed_at, deletion_started_at, deletion_report, resolution_note, details_expires_at, details_purged_at, retention_hold_until, retention_hold_reason", { count: "exact" })
       .order("requested_at", { ascending: false });
 
     if (data.status !== "all") query = query.eq("status", data.status);
@@ -36,13 +36,23 @@ export const getPlatformDeletionAudit = createServerFn({ method: "GET" })
       query = query.or(`id.eq.${term},requester_user_id.eq.${term},barbershop_id.eq.${term}`);
     }
     const from = (data.page - 1) * data.pageSize;
-    const { data: rows, error, count } = await query.range(from, from + data.pageSize - 1);
+    const [{ data: rows, error, count }, { count: failureCount, error: failureCountError }] = await Promise.all([
+      query.range(from, from + data.pageSize - 1),
+      admin.from("account_deletion_requests")
+        .select("id", { count: "exact", head: true })
+        .contains("deletion_report", { execution_status: "failed" }),
+    ]);
     if (error) {
       console.error("[Platform admin] Failed to load deletion audit:", error.code ?? "UNKNOWN");
       throw new Error("Não foi possível carregar os registros de exclusão.");
     }
+    if (failureCountError) {
+      console.error("[Platform admin] Failed to count deletion audit failures:", failureCountError.code ?? "UNKNOWN");
+      throw new Error("Não foi possível consultar o total de falhas da auditoria.");
+    }
     return {
       rows: rows ?? [],
+      failureCount: failureCount ?? 0,
       pagination: { page: data.page, pageSize: data.pageSize, total: count ?? 0, totalPages: Math.max(1, Math.ceil((count ?? 0) / data.pageSize)) },
     };
   });

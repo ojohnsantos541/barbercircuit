@@ -32,9 +32,7 @@ function DeletionAuditPage() {
     staleTime: 15_000,
   });
   const rows = audit.data?.rows ?? [];
-  const failedRows = rows.filter((row) =>
-    isJsonObject(row.deletion_report) && row.deletion_report["execution_status"] === "failed"
-  );
+  const failureCount = audit.data?.failureCount ?? 0;
 
   return (
     <main className="min-h-dvh bg-background px-4 py-6 sm:px-6">
@@ -58,7 +56,7 @@ function DeletionAuditPage() {
         <section className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Registros encontrados</p><p className="mt-2 text-2xl font-semibold">{(audit.data?.pagination.total ?? 0).toLocaleString("pt-BR")}</p></div>
           <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Página atual</p><p className="mt-2 text-2xl font-semibold">{page} <span className="text-sm font-normal text-muted-foreground">de {audit.data?.pagination.totalPages ?? 1}</span></p></div>
-          <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Falhas que exigem revisão</p><p className="mt-2 text-2xl font-semibold">{failedRows.length.toLocaleString("pt-BR")}</p></div>
+          <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Falhas que exigem revisão</p><p className="mt-2 text-2xl font-semibold">{failureCount.toLocaleString("pt-BR")}</p></div>
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
@@ -78,10 +76,10 @@ function DeletionAuditPage() {
           {term && !/^[0-9a-f-]{36}$/i.test(term) && <p className="mt-2 text-xs text-destructive">Informe um UUID completo para pesquisar.</p>}
         </section>
 
-        {failedRows.length > 0 && (
+        {failureCount > 0 && (
           <div role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
             <div className="flex items-center gap-2 font-semibold"><AlertTriangle className="size-4 text-amber-600" /> Atenção: execução interrompida</div>
-            <p className="mt-2 text-muted-foreground">Há {failedRows.length} solicitação(ões) com falha nesta página. A execução não será repetida automaticamente e exige revisão manual antes de qualquer nova ação.</p>
+            <p className="mt-2 text-muted-foreground">Há {failureCount} solicitação(ões) com falha no histórico completo. A execução não será repetida automaticamente e exige revisão manual antes de qualquer nova ação.</p>
           </div>
         )}
         {audit.isError && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{audit.error instanceof Error ? audit.error.message : "Erro ao carregar auditoria."}</div>}
@@ -91,6 +89,7 @@ function DeletionAuditPage() {
               <div className="divide-y divide-border">
                 {rows.map((row) => {
                   const detailsPurged = isJsonObject(row.deletion_report) && row.deletion_report["details_purged"] === true;
+                  const retentionHoldActive = Boolean(row.retention_hold_until && new Date(row.retention_hold_until).getTime() > Date.now());
                   return (
                   <article key={row.id} className="space-y-3 p-4 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -106,6 +105,13 @@ function DeletionAuditPage() {
                       <div><p className="text-xs text-muted-foreground">Barbearia</p><p className="mt-1 font-medium">{row.barbershop_name ?? (detailsPurged ? "Dados removidos" : "Nome não registrado")}</p>{row.barbershop_slug && <p className="mt-1 text-xs text-muted-foreground">/{row.barbershop_slug}</p>}</div>
                       <div><p className="text-xs text-muted-foreground">Retenção dos detalhes</p><p className="mt-1">{row.details_purged_at ? `Removidos em ${dateTime.format(new Date(row.details_purged_at))}` : row.details_expires_at ? `Até ${dateTime.format(new Date(row.details_expires_at))}` : "Sem prazo definido (solicitação não encerrada)"}</p></div>
                     </div>
+                    {retentionHoldActive && (
+                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+                        <p className="font-medium">Retenção especial ativa</p>
+                        <p className="mt-1 text-muted-foreground">Os detalhes deste registro estão protegidos e não serão removidos automaticamente antes de {dateTime.format(new Date(row.retention_hold_until!))}.</p>
+                        {row.retention_hold_reason && <p className="mt-1 text-muted-foreground">Motivo registrado: {row.retention_hold_reason}</p>}
+                      </div>
+                    )}
                     {detailsPurged ? (
                       <div className="rounded-xl border border-border bg-muted/40 p-3 text-sm">
                         <p className="font-medium">Detalhes técnicos removidos pela política de retenção</p>

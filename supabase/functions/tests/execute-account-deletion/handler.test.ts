@@ -25,7 +25,7 @@ function jsonResponse(body: unknown, status = 200, headers: HeadersInit = {}) {
 }
 
 function configureMock(options: { failOnBarberPhotos?: boolean; failOnShopDelete?: boolean; manySupportRecords?: boolean } = {}) {
-  const calls: Array<{ path: string; method: string; body?: Record<string, unknown> }> = [];
+  const calls: Array<{ path: string; method: string; body?: Record<string, unknown>; range?: string }> = [];
   const originalEnv = {
     url: Deno.env.get("SUPABASE_URL"),
     anon: Deno.env.get("SUPABASE_ANON_KEY"),

@@ -42,6 +42,8 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
   const ends = new Date(new Date(starts).getTime() + svc.duration_minutes * 60000).toISOString();
   const bufferedEnd = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
   const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- schedule tables are not yet represented in the generated database types.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- schedule tables are not yet represented in the generated database types.
   const availabilityDb = context.supabase as any;
   const { data: dailyAvailability, error: dailyAvailabilityError } = await availabilityDb
     .from("barber_daily_availability").select("is_available,intervals")
@@ -59,7 +61,7 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
     .select("starts_at,ends_at").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
     .lt("starts_at", bufferedEnd).gt("ends_at", starts);
   if (blocksError) throw new Error("Não foi possível validar os bloqueios do barbeiro.");
-  if ((blocks ?? []).some((block: any) => overlaps(starts, bufferedEnd, block.starts_at, block.ends_at))) {
+  if ((blocks ?? []).some((block: { starts_at: string; ends_at: string }) => overlaps(starts, bufferedEnd, block.starts_at, block.ends_at))) {
     throw new Error("O barbeiro está indisponível neste horário.");
   }
 
@@ -115,7 +117,7 @@ export const updateAppointment = createServerFn({ method: "POST" }).middleware([
     .select("starts_at,ends_at").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
     .lt("starts_at", bufferedEnd).gt("ends_at", starts);
   if (blocksError) throw new Error("Não foi possível validar os bloqueios do barbeiro.");
-  if ((blocks ?? []).some((block: any) => overlaps(starts, bufferedEnd, block.starts_at, block.ends_at))) {
+  if ((blocks ?? []).some((block: { starts_at: string; ends_at: string }) => overlaps(starts, bufferedEnd, block.starts_at, block.ends_at))) {
     throw new Error("O barbeiro está indisponível neste horário.");
   }
   const { data: conflicts, error: conflictError } = await context.supabase.from("appointments")
@@ -155,6 +157,9 @@ export const getAppointmentHistory = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => appointmentHistorySchema.parse(i))
   .handler(async ({ data, context }) => {
     const shopId = await shopOf(context);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     const db = context.supabase as any;
     const { data: rows, error } = await db.from("appointment_history")
       .select("id, appointment_id, event_type, actor_name, actor_type, created_at, occurred_at, new_values")

@@ -42,6 +42,26 @@ async function listFiles(admin: SupabaseClient, bucket: string, folder = "", dep
   return result;
 }
 
+async function fetchAllRows<T>(
+  queryPage: (from: number, to: number) => PromiseLike<{
+    data: T[] | null;
+    error: { message: string } | null;
+  }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  const pageSize = 1000;
+  let offset = 0;
+  while (true) {
+    const { data, error } = await queryPage(offset, offset + pageSize - 1);
+    if (error) throw new Error(`Could not read deletion records: ${error.message}`);
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+    offset += pageSize;
+  }
+  return rows;
+}
+
 async function removeFiles(admin: SupabaseClient, bucket: string, paths: string[]): Promise<number> {
   let removed = 0;
   for (let i = 0; i < paths.length; i += 100) {
@@ -180,29 +200,31 @@ export async function handleRequest(request: Request) {
     await markStep("barbershop_verified");
 
     currentStep = "read_support_records";
-    const { data: userTickets, error: userTicketsError } = await admin.from("support_tickets")
-      .select("id").eq("requester_user_id", userId);
-    if (userTicketsError) throw new Error(`Could not read user support tickets: ${userTicketsError.message}`);
-    const userTicketIds = (userTickets ?? []).map((ticket) => ticket.id);
+    const userTickets = await fetchAllRows<{ id: string }>((from, to) =>
+      admin.from("support_tickets").select("id")
+        .eq("requester_user_id", userId).range(from, to));
+    const userTicketIds = userTickets.map((ticket) => ticket.id);
 
-    const { data: shopTickets, error: shopTicketsError } = shop
-      ? await admin.from("support_tickets").select("id").eq("barbershop_id", shop.id)
-      : { data: [], error: null };
-    if (shopTicketsError) throw new Error(`Could not read shop support tickets: ${shopTicketsError.message}`);
-    const shopTicketIds = (shopTickets ?? []).map((ticket) => ticket.id);
+    const shopTickets = shop
+      ? await fetchAllRows<{ id: string }>((from, to) =>
+        admin.from("support_tickets").select("id")
+          .eq("barbershop_id", shop.id).range(from, to))
+      : [];
+    const shopTicketIds = shopTickets.map((ticket) => ticket.id);
     const allTicketIds = [...new Set([...userTicketIds, ...shopTicketIds])];
 
-    const { data: userAttachments, error: userAttachmentsError } = await admin.from("support_attachments")
-      .select("object_path").eq("uploaded_by", userId);
-    if (userAttachmentsError) throw new Error(`Could not read uploaded attachments: ${userAttachmentsError.message}`);
-    const { data: ticketAttachments, error: ticketAttachmentsError } = allTicketIds.length
-      ? await admin.from("support_attachments").select("object_path").in("ticket_id", allTicketIds)
-      : { data: [], error: null };
-    if (ticketAttachmentsError) throw new Error(`Could not read ticket attachments: ${ticketAttachmentsError.message}`);
+    const userAttachments = await fetchAllRows<{ object_path: string }>((from, to) =>
+      admin.from("support_attachments").select("object_path")
+        .eq("uploaded_by", userId).range(from, to));
+    const ticketAttachments = allTicketIds.length
+      ? await fetchAllRows<{ object_path: string }>((from, to) =>
+        admin.from("support_attachments").select("object_path")
+          .in("ticket_id", allTicketIds).range(from, to))
+      : [];
 
     const attachmentPaths = [...new Set([
-      ...(userAttachments ?? []).map((row) => row.object_path),
-      ...(ticketAttachments ?? []).map((row) => row.object_path),
+      ...userAttachments.map((row) => row.object_path),
+      ...ticketAttachments.map((row) => row.object_path),
     ].filter(Boolean))];
     await markStep("support_records_read");
 

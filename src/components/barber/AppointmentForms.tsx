@@ -73,7 +73,7 @@ export function NewAppointmentDialog({ trigger, date, appointment }: { trigger: 
   const overlaps = (a: string, b: string, c: string, d: string) => new Date(a).getTime() < new Date(d).getTime() && new Date(c).getTime() < new Date(b).getTime();
   const appointments = ((dayAppointments.data ?? []) as { id: string; barber_id: string | null; status: string; starts_at: string; ends_at: string | null }[]).filter((a) => a.barber_id === f.barber_id && a.id !== appointment?.id && a.status !== "cancelado");
   const blocks = ((dailyAvailability.data?.blocks ?? availability.data?.blocks ?? []) as { barber_id?: string; starts_at: string; ends_at: string }[]).filter((b) => !b.barber_id || b.barber_id === f.barber_id);
-  const override = (dailyAvailability.data?.daily ?? []).find((row: any) => row.available_date === f.date);
+  const override = (dailyAvailability.data?.daily ?? []).find((row: { available_date: string; is_available: boolean; intervals?: { start_time: string; end_time: string }[] }) => row.available_date === f.date);
   const periods: {start_time:string;end_time:string}[] = override?.is_available
     ? override.intervals ?? []
     : [];

@@ -105,6 +105,61 @@ SELECT ok(
   'authenticated cannot insert protected message fields'
 );
 
+SELECT ok(
+  has_table_privilege('service_role', 'public.support_tickets', 'SELECT')
+  AND has_table_privilege('service_role', 'public.support_tickets', 'UPDATE'),
+  'service_role can list and update tickets for the platform support console'
+);
+SELECT ok(
+  has_table_privilege('service_role', 'public.support_messages', 'SELECT')
+  AND has_table_privilege('service_role', 'public.support_messages', 'UPDATE')
+  AND has_column_privilege('service_role', 'public.support_messages', 'ticket_id', 'INSERT')
+  AND has_column_privilege('service_role', 'public.support_messages', 'sender_user_id', 'INSERT')
+  AND has_column_privilege('service_role', 'public.support_messages', 'sender_type', 'INSERT')
+  AND has_column_privilege('service_role', 'public.support_messages', 'body', 'INSERT')
+  AND NOT has_table_privilege('service_role', 'public.support_messages', 'INSERT')
+  AND NOT has_column_privilege('service_role', 'public.support_messages', 'id', 'INSERT'),
+  'service_role can create admin replies only through the intended message fields'
+);
+SELECT ok(
+  NOT has_table_privilege('service_role', 'public.support_tickets', 'INSERT'),
+  'service_role cannot create support tickets directly'
+);
+SELECT ok(
+  has_table_privilege('service_role', 'public.support_attachments', 'SELECT')
+  AND has_table_privilege('service_role', 'public.support_attachments', 'INSERT'),
+  'service_role can list and register platform support attachments'
+);
+
+-- Exercise the same server-side actions used by the platform support console.
+SET LOCAL ROLE service_role;
+INSERT INTO public.support_messages (ticket_id, sender_user_id, sender_type, body)
+VALUES (
+  '50000000-0000-4000-8000-000000000003',
+  '10000000-0000-4000-8000-000000000003',
+  'support',
+  'Synthetic platform support reply.'
+);
+UPDATE public.support_tickets
+SET status = 'waiting_user', updated_at = now()
+WHERE id = '50000000-0000-4000-8000-000000000003';
+RESET ROLE;
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.support_messages
+    WHERE ticket_id = '50000000-0000-4000-8000-000000000003'
+      AND sender_type = 'support'
+      AND body = 'Synthetic platform support reply.'
+  )
+  AND EXISTS (
+    SELECT 1 FROM public.support_tickets
+    WHERE id = '50000000-0000-4000-8000-000000000003'
+      AND status = 'waiting_user'
+  ),
+  'service_role can post a platform reply and update the ticket status'
+);
+
 -- Switch to a real authenticated database role and emulate Supabase JWT claims.
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN PERFORM set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true); END $$;

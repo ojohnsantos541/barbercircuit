@@ -117,8 +117,13 @@ SELECT ok(
   AND has_column_privilege('service_role', 'public.support_messages', 'sender_user_id', 'INSERT')
   AND has_column_privilege('service_role', 'public.support_messages', 'sender_type', 'INSERT')
   AND has_column_privilege('service_role', 'public.support_messages', 'body', 'INSERT')
+  AND NOT has_table_privilege('service_role', 'public.support_messages', 'INSERT')
   AND NOT has_column_privilege('service_role', 'public.support_messages', 'id', 'INSERT'),
   'service_role can create admin replies only through the intended message fields'
+);
+SELECT ok(
+  NOT has_table_privilege('service_role', 'public.support_tickets', 'INSERT'),
+  'service_role cannot create support tickets directly'
 );
 SELECT ok(
   has_table_privilege('service_role', 'public.support_attachments', 'SELECT')

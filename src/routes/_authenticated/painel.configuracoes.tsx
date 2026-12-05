@@ -201,7 +201,7 @@ function Config() {
           "Method not allowed.": "Não foi possível enviar a confirmação de exclusão. Tente novamente mais tarde.",
         };
 
-        const safeServerError = serverError.length <= 300 && !/bearer|token|jwt|secret|eyJ[a-zA-Z0-9_-]*\\./i.test(serverError) ? serverError : "";
+        const safeServerError = serverError.length <= 300 && !/bearer|token|jwt|secret|eyJ[a-zA-Z0-9_-]*\./i.test(serverError) ? serverError : "";
         const fallback = status === 403
           ? "Você não tem permissão para concluir esta exclusão. Entre em contato com o suporte."
           : status === 429
@@ -469,7 +469,7 @@ function Config() {
                               placeholder="Digite os 6 dígitos"
                               value={otpCode}
                               disabled={executeDeletionMutation.isPending}
-                              onChange={(event) => setOtpCode(event.target.value.replace(/\\D/g, "").slice(0, 6))}
+                              onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
                               autoFocus
                             />
                           </div>

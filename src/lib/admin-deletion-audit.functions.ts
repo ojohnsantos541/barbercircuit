@@ -26,7 +26,7 @@ export const getPlatformDeletionAudit = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const admin = createPlatformAdminClient();
     let query = admin.from("account_deletion_requests")
-      .select("id, requester_user_id, barbershop_id, barbershop_name, barbershop_slug, status, requested_at, reviewed_at, completed_at, deletion_started_at, deletion_report, resolution_note", { count: "exact" })
+      .select("id, requester_user_id, barbershop_id, barbershop_name, barbershop_slug, status, requested_at, reviewed_at, completed_at, deletion_started_at, deletion_report, resolution_note, details_expires_at, details_purged_at, retention_hold_until", { count: "exact" })
       .order("requested_at", { ascending: false });
 
     if (data.status !== "all") query = query.eq("status", data.status);

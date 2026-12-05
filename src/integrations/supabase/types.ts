@@ -16,45 +16,57 @@ export type Database = {
     Tables: {
       account_deletion_requests: {
         Row: {
-          barbershop_id: string
+          barbershop_id: string | null
           barbershop_name: string | null
           barbershop_slug: string | null
           completed_at: string | null
           deletion_started_at: string | null
           deletion_report: Json
+          details_expires_at: string | null
+          details_purged_at: string | null
           id: string
           requested_at: string
-          requester_user_id: string
+          requester_user_id: string | null
           resolution_note: string | null
+          retention_hold_reason: string | null
+          retention_hold_until: string | null
           reviewed_at: string | null
           status: string
         }
         ComputedFields: never
         Insert: {
-          barbershop_id: string
+          barbershop_id?: string | null
           barbershop_name?: string | null
           barbershop_slug?: string | null
           completed_at?: string | null
           deletion_started_at?: string | null
           deletion_report?: Json
+          details_expires_at?: string | null
+          details_purged_at?: string | null
           id?: string
           requested_at?: string
-          requester_user_id: string
+          requester_user_id?: string | null
           resolution_note?: string | null
+          retention_hold_reason?: string | null
+          retention_hold_until?: string | null
           reviewed_at?: string | null
           status?: string
         }
         Update: {
-          barbershop_id?: string
+          barbershop_id?: string | null
           barbershop_name?: string | null
           barbershop_slug?: string | null
           completed_at?: string | null
           deletion_started_at?: string | null
           deletion_report?: Json
+          details_expires_at?: string | null
+          details_purged_at?: string | null
           id?: string
           requested_at?: string
-          requester_user_id?: string
+          requester_user_id?: string | null
           resolution_note?: string | null
+          retention_hold_reason?: string | null
+          retention_hold_until?: string | null
           reviewed_at?: string | null
           status?: string
         }

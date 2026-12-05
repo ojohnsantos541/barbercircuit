@@ -24,7 +24,7 @@ function jsonResponse(body: unknown, status = 200, headers: HeadersInit = {}) {
   });
 }
 
-function configureMock(options: { failOnBarberPhotos?: boolean; manySupportRecords?: boolean } = {}) {
+function configureMock(options: { failOnBarberPhotos?: boolean; failOnShopDelete?: boolean; manySupportRecords?: boolean } = {}) {
   const calls: Array<{ path: string; method: string; body?: Record<string, unknown> }> = [];
   const originalEnv = {
     url: Deno.env.get("SUPABASE_URL"),
@@ -97,6 +97,11 @@ function configureMock(options: { failOnBarberPhotos?: boolean; manySupportRecor
         return jsonResponse({ message: "Synthetic storage failure" }, 400);
       }
       return jsonResponse([]);
+    }
+    if (url.pathname === "/rest/v1/barbershops" && method === "DELETE") {
+      return options.failOnShopDelete
+        ? jsonResponse([], 200, { "Content-Range": "*/0" })
+        : jsonResponse([], 200, { "Content-Range": "0-0/1" });
     }
     if (url.pathname.startsWith("/rest/v1/") && ["PATCH", "DELETE"].includes(method)) {
       return jsonResponse([], 200, { "Content-Range": "*/0" });
@@ -199,6 +204,26 @@ Deno.test("Edge Function paginates support tickets and attachments beyond 1000 r
         `Expected ${table} to fetch the second page`,
       );
     }
+  } finally {
+    mock.restore();
+  }
+});
+
+Deno.test("Edge Function does not delete the auth user if the barbershop deletion affects no row", async () => {
+  const mock = configureMock({ failOnShopDelete: true });
+  try {
+    const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${makeToken()}` },
+    }));
+    const result = await response.json() as { status?: string; failure_step?: string };
+    assert(response.status === 500, `Expected 500, received ${response.status}`);
+    assert(result.status === "under_review", "Expected administrative review");
+    assert(result.failure_step === "delete_barbershop", "Expected the shop deletion step to be recorded");
+    assert(
+      !mock.calls.some((call) => call.path.startsWith("/auth/v1/admin/users/") && call.method === "DELETE"),
+      "The auth user must not be deleted when the shop remains",
+    );
   } finally {
     mock.restore();
   }

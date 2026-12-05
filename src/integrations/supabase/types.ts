@@ -17,7 +17,11 @@ export type Database = {
       account_deletion_requests: {
         Row: {
           barbershop_id: string
+          barbershop_name: string | null
+          barbershop_slug: string | null
           completed_at: string | null
+          deletion_started_at: string | null
+          deletion_report: Json
           id: string
           requested_at: string
           requester_user_id: string
@@ -28,7 +32,11 @@ export type Database = {
         ComputedFields: never
         Insert: {
           barbershop_id: string
+          barbershop_name?: string | null
+          barbershop_slug?: string | null
           completed_at?: string | null
+          deletion_started_at?: string | null
+          deletion_report?: Json
           id?: string
           requested_at?: string
           requester_user_id: string
@@ -38,7 +46,11 @@ export type Database = {
         }
         Update: {
           barbershop_id?: string
+          barbershop_name?: string | null
+          barbershop_slug?: string | null
           completed_at?: string | null
+          deletion_started_at?: string | null
+          deletion_report?: Json
           id?: string
           requested_at?: string
           requester_user_id?: string

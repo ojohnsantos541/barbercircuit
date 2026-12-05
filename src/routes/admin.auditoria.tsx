@@ -89,7 +89,9 @@ function DeletionAuditPage() {
           <section className="overflow-hidden rounded-2xl border border-border bg-card">
             {rows.length === 0 ? <div className="p-10 text-center"><Clock3 className="mx-auto size-8 text-muted-foreground" /><p className="mt-3 font-medium">Nenhum registro encontrado</p><p className="mt-1 text-sm text-muted-foreground">Tente alterar o filtro ou a identificação pesquisada.</p></div> : (
               <div className="divide-y divide-border">
-                {rows.map((row) => (
+                {rows.map((row) => {
+                  const detailsPurged = isJsonObject(row.deletion_report) && row.deletion_report["details_purged"] === true;
+                  return (
                   <article key={row.id} className="space-y-3 p-4 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-mono text-xs text-muted-foreground">Solicitação {row.id}</p>
@@ -98,13 +100,19 @@ function DeletionAuditPage() {
                         {statusLabels[row.status] ?? row.status}
                       </span>
                     </div>
-                    <div className="grid gap-3 text-sm sm:grid-cols-3">
+                    <div className="grid gap-3 text-sm sm:grid-cols-4">
                       <div><p className="text-xs text-muted-foreground">Solicitada em</p><p className="mt-1">{dateTime.format(new Date(row.requested_at))}</p></div>
                       <div><p className="text-xs text-muted-foreground">Concluída em</p><p className="mt-1">{row.completed_at ? dateTime.format(new Date(row.completed_at)) : "—"}</p></div>
-                      <div><p className="text-xs text-muted-foreground">Barbearia</p><p className="mt-1 font-medium">{row.barbershop_name ?? "Nome não registrado"}</p>{row.barbershop_slug && <p className="mt-1 text-xs text-muted-foreground">/{row.barbershop_slug}</p>}</div>
+                      <div><p className="text-xs text-muted-foreground">Barbearia</p><p className="mt-1 font-medium">{row.barbershop_name ?? (detailsPurged ? "Dados removidos" : "Nome não registrado")}</p>{row.barbershop_slug && <p className="mt-1 text-xs text-muted-foreground">/{row.barbershop_slug}</p>}</div>
+                      <div><p className="text-xs text-muted-foreground">Retenção dos detalhes</p><p className="mt-1">{row.details_purged_at ? `Removidos em ${dateTime.format(new Date(row.details_purged_at))}` : row.details_expires_at ? `Até ${dateTime.format(new Date(row.details_expires_at))}` : "Sem prazo definido (solicitação não encerrada)"}</p></div>
                     </div>
-                    {row.resolution_note && <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs font-medium text-muted-foreground">Resultado registrado</p><p className="mt-1 text-sm">{row.resolution_note}</p></div>}
-                    {isJsonObject(row.deletion_report) && (
+                    {detailsPurged ? (
+                      <div className="rounded-xl border border-border bg-muted/40 p-3 text-sm">
+                        <p className="font-medium">Detalhes técnicos removidos pela política de retenção</p>
+                        <p className="mt-1 text-muted-foreground">Após 6 meses, os identificadores e o relatório detalhado foram eliminados automaticamente. O comprovante mínimo da solicitação permanece disponível.</p>
+                      </div>
+                    ) : row.resolution_note && <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs font-medium text-muted-foreground">Resultado registrado</p><p className="mt-1 text-sm">{row.resolution_note}</p></div>}
+                    {!detailsPurged && isJsonObject(row.deletion_report) && (
                       <details className="rounded-xl border border-border p-3">
                         <summary className="cursor-pointer text-sm font-medium">Relatório da execução</summary>
                         <div className="mt-3 space-y-4">
@@ -123,13 +131,14 @@ function DeletionAuditPage() {
                         </div>
                       </details>
                     )}
-                    <details className="text-xs">
+                    {!detailsPurged && <details className="text-xs">
                       <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Ver identificadores técnicos</summary>
-                      <p className="mt-2 break-all font-mono">Usuário: {row.requester_user_id}</p>
+                      <p className="mt-2 break-all font-mono">Usuário: {row.requester_user_id ?? "Não registrado"}</p>
                       {row.reviewed_at && <p className="mt-1">Revisada em: {dateTime.format(new Date(row.reviewed_at))}</p>}
-                    </details>
+                    </details>}
                   </article>
-                ))}
+                  );
+                })}
               </div>
             )}
             <footer className="flex items-center justify-between border-t border-border px-4 py-3 text-sm">

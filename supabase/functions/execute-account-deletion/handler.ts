@@ -224,20 +224,20 @@ export async function handleRequest(request: Request) {
 
     await runStep("remove_barbershop_files", async () => {
       for (const bucket of ["barber-photos", "service-photos", "barbershop-logos"]) {
-        await removeFiles(admin, bucket, await listFiles(admin, bucket, shop!.id));
+        await removeFiles(admin, bucket, await listFiles(admin, bucket, deletionRequest.barbershop_id));
       }
     });
 
     await runStep("anonymize_shop_appointment_history", async () => {
       await updateCount("appointment_history", {
         actor_user_id: null, actor_name: "Usuário removido", old_values: null, new_values: null,
-      }, (query) => query.eq("barbershop_id", shop!.id));
+      }, (query) => query.eq("barbershop_id", deletionRequest.barbershop_id));
     });
 
     await runStep("anonymize_shop_status_history", async () => {
       await updateCount("barbershop_status_history", {
         actor_user_id: null, reason: null,
-      }, (query) => query.eq("barbershop_id", shop!.id));
+      }, (query) => query.eq("barbershop_id", deletionRequest.barbershop_id));
     });
 
     await runStep("anonymize_user_appointment_history", async () => {
@@ -284,7 +284,7 @@ export async function handleRequest(request: Request) {
 
     await runStep("delete_barbershop", async () => {
       const { count, error } = await admin.from("barbershops")
-        .delete({ count: "exact" }).eq("id", shop!.id).eq("owner_user_id", userId).select("id");
+        .delete({ count: "exact" }).eq("id", deletionRequest.barbershop_id).eq("owner_user_id", userId).select("id");
       if (error) throw new Error(`Could not delete barbershop data: ${error.message}`);
       if (count !== 1) throw new Error("The owned barbershop was not deleted; account deletion cannot continue.");
     });

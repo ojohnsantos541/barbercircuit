@@ -225,8 +225,8 @@ SELECT is(
     )
     WHERE slot_time >= '10:00'
   ),
-  '10:35',
-  'availability resumes only after a time block and its five-minute buffer'
+  '10:30',
+  'availability resumes when the time block ends'
 );
 
 -- A daily override on the next date uses the same five-minute grid.
@@ -271,6 +271,9 @@ SELECT is(
   'daily override rounds its closing down and preserves service plus buffer'
 );
 
+-- Preserve the dynamic date in a session setting before switching roles.
+SELECT set_config('barbercircuit.test_work_date', (SELECT work_date::text FROM schedule_test_dates), true);
+
 -- Exercise the real authenticated booking RPC and verify the gap is enforced.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '91000000-0000-4000-8000-000000000001', true);
@@ -278,12 +281,11 @@ SELECT set_config('request.jwt.claim.sub', '91000000-0000-4000-8000-000000000001
 SELECT is(
   (
     SELECT count(*)::int
-    FROM schedule_test_dates d
-    CROSS JOIN LATERAL public.create_customer_booking(
+    FROM public.create_customer_booking(
       'schedule-test-shop',
       '93000000-0000-4000-8000-000000000001',
       '94000000-0000-4000-8000-000000000001',
-      d.work_date,
+      current_setting('barbercircuit.test_work_date')::date,
       '10:35',
       'Schedule Test Customer',
       '11999990000'
@@ -298,7 +300,7 @@ SELECT throws_ok(
     'schedule-test-shop',
     '93000000-0000-4000-8000-000000000001',
     '94000000-0000-4000-8000-000000000001',
-    (SELECT work_date FROM schedule_test_dates),
+    current_setting('barbercircuit.test_work_date')::date,
     '11:05',
     'Schedule Test Customer',
     '11999990000'

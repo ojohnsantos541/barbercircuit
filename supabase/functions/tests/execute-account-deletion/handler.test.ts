@@ -25,7 +25,7 @@ function jsonResponse(body: unknown, status = 200, headers: HeadersInit = {}) {
 }
 
 function configureMock(options: { failOnBarberPhotos?: boolean; failOnShopDelete?: boolean; manySupportRecords?: boolean } = {}) {
-  const calls: Array<{ path: string; method: string; body?: Record<string, unknown>; range?: string }> = [];
+  const calls: Array<{ path: string; method: string; body?: Record<string, unknown>; range?: string; search?: string }> = [];
   const originalEnv = {
     url: Deno.env.get("SUPABASE_URL"),
     anon: Deno.env.get("SUPABASE_ANON_KEY"),
@@ -44,9 +44,10 @@ function configureMock(options: { failOnBarberPhotos?: boolean; failOnShopDelete
     if (typeof rawBody === "string") {
       try { body = JSON.parse(rawBody) as Record<string, unknown>; } catch { body = undefined; }
     }
-    const requestHeaders = new Headers(init?.headers ?? request?.headers);
+    const requestHeaders = new Headers(request?.headers);
+    new Headers(init?.headers).forEach((value, key) => requestHeaders.set(key, value));
     const range = requestHeaders.get("Range") ?? "";
-    calls.push({ path: url.pathname, method, body, range });
+    calls.push({ path: url.pathname, method, body, range, search: url.search });
 
     if (url.pathname === "/auth/v1/user" && method === "GET") {
       return jsonResponse({ id: userId, aud: "authenticated", role: "authenticated", email: "synthetic@example.test" });
@@ -201,7 +202,7 @@ Deno.test("Edge Function paginates support tickets and attachments beyond 1000 r
     for (const table of ["support_tickets", "support_attachments"]) {
       assert(
         mock.calls.some((call) => call.path === `/rest/v1/${table}` && call.range === "1000-1999"),
-        `Expected ${table} to fetch the second page`,
+        `Expected ${table} to fetch the second page; observed: ${JSON.stringify(mock.calls.filter((call) => call.path === `/rest/v1/${table}`))}`,
       );
     }
   } finally {

@@ -42,18 +42,16 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
   const ends = new Date(new Date(starts).getTime() + svc.duration_minutes * 60000).toISOString();
   const bufferedEnd = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
   const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- schedule tables are not yet represented in the generated database types.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- schedule tables are not yet represented in the generated database types.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- schedule tables are not yet represented in the generated database types.
   const availabilityDb = context.supabase as any;
-  const weekday = new Date(`${data.date}T12:00:00Z`).getUTCDay();
-  const [weeklyResult, dailyResult] = await Promise.all([
-    availabilityDb.from("barber_weekly_hours").select("start_time,end_time")
-      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("day_of_week", weekday),
-    availabilityDb.from("barber_daily_availability").select("is_available,intervals")
-      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("available_date", data.date).maybeSingle(),
-  ]);
-  if (weeklyResult.error || dailyResult.error) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
-  const periods = dailyResult.data
-    ? (dailyResult.data.is_available ? dailyResult.data.intervals ?? [] : [])
-    : weeklyResult.data ?? [];
+  const { data: dailyAvailability, error: dailyAvailabilityError } = await availabilityDb
+    .from("barber_daily_availability").select("is_available,intervals")
+    .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+    .eq("available_date", data.date).maybeSingle();
+  if (dailyAvailabilityError) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
+  const periods = dailyAvailability?.is_available ? dailyAvailability.intervals ?? [] : [];
   const localEndDate = new Date(ends);
   const localEndDateKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(localEndDate);
   if (localEndDateKey !== data.date || !fitsShiftWithBuffer(data.time, svc.duration_minutes, periods)) {
@@ -64,7 +62,7 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
     .select("starts_at,ends_at").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
     .lt("starts_at", bufferedEnd).gt("ends_at", starts);
   if (blocksError) throw new Error("Não foi possível validar os bloqueios do barbeiro.");
-  if ((blocks ?? []).some((block: any) => overlaps(starts, bufferedEnd, block.starts_at, block.ends_at))) {
+  if ((blocks ?? []).some((block: { starts_at: string; ends_at: string }) => overlaps(starts, bufferedEnd, block.starts_at, block.ends_at))) {
     throw new Error("O barbeiro está indisponível neste horário.");
   }
 
@@ -105,18 +103,14 @@ export const updateAppointment = createServerFn({ method: "POST" }).middleware([
   const ends = new Date(new Date(starts).getTime() + svc.duration_minutes * 60000).toISOString();
   const bufferedEnd = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
   const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- schedule tables are not yet represented in the generated database types.
   const availabilityDb = context.supabase as any;
-  const weekday = new Date(`${data.date}T12:00:00Z`).getUTCDay();
-  const [weeklyResult, dailyResult] = await Promise.all([
-    availabilityDb.from("barber_weekly_hours").select("start_time,end_time")
-      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("day_of_week", weekday),
-    availabilityDb.from("barber_daily_availability").select("is_available,intervals")
-      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("available_date", data.date).maybeSingle(),
-  ]);
-  if (weeklyResult.error || dailyResult.error) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
-  const periods = dailyResult.data
-    ? (dailyResult.data.is_available ? dailyResult.data.intervals ?? [] : [])
-    : weeklyResult.data ?? [];
+  const { data: dailyAvailability, error: dailyAvailabilityError } = await availabilityDb
+    .from("barber_daily_availability").select("is_available,intervals")
+    .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+    .eq("available_date", data.date).maybeSingle();
+  if (dailyAvailabilityError) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
+  const periods = dailyAvailability?.is_available ? dailyAvailability.intervals ?? [] : [];
   const localEndDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ends));
   if (localEndDate !== data.date || !fitsShiftWithBuffer(data.time, svc.duration_minutes, periods)) {
     throw new Error("O atendimento e o intervalo obrigatório de 5 minutos precisam caber no turno de trabalho.");
@@ -125,7 +119,7 @@ export const updateAppointment = createServerFn({ method: "POST" }).middleware([
     .select("starts_at,ends_at").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
     .lt("starts_at", bufferedEnd).gt("ends_at", starts);
   if (blocksError) throw new Error("Não foi possível validar os bloqueios do barbeiro.");
-  if ((blocks ?? []).some((block: any) => overlaps(starts, bufferedEnd, block.starts_at, block.ends_at))) {
+  if ((blocks ?? []).some((block: { starts_at: string; ends_at: string }) => overlaps(starts, bufferedEnd, block.starts_at, block.ends_at))) {
     throw new Error("O barbeiro está indisponível neste horário.");
   }
   const { data: conflicts, error: conflictError } = await context.supabase.from("appointments")
@@ -165,6 +159,10 @@ export const getAppointmentHistory = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => appointmentHistorySchema.parse(i))
   .handler(async ({ data, context }) => {
     const shopId = await shopOf(context);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     const db = context.supabase as any;
     const { data: rows, error } = await db.from("appointment_history")
       .select("id, appointment_id, event_type, actor_name, actor_type, created_at, occurred_at, new_values")
@@ -180,6 +178,7 @@ export const getRecentAppointmentHistory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const shopId = await shopOf(context);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     const db = context.supabase as any;
     const { data: rows, error } = await db.from("appointment_history")
       .select("id, appointment_id, event_type, actor_name, actor_type, created_at, occurred_at, new_values")
@@ -208,6 +207,7 @@ export const getAppointmentHistoryForDate = createServerFn({ method: "POST" })
     const nextDate = new Date(data.date + "T12:00:00Z");
     nextDate.setUTCDate(nextDate.getUTCDate() + 1);
     const end = spInstant(nextDate.toISOString().slice(0, 10), "00:00");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     const db = context.supabase as any;
     const { data: rows, error } = await db.from("appointment_history")
       .select("id, appointment_id, event_type, actor_name, actor_type, occurred_at, old_values, new_values")

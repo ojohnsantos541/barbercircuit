@@ -117,7 +117,7 @@ function Config() {
       }
 
       const originalUserId = userData.user.id;
-      let freshSession;
+      let freshAccessToken: string;
 
       if (credentials.method === "password") {
         const { data: reauthData, error: reauthError } = await supabase.auth.signInWithPassword({
@@ -128,7 +128,7 @@ function Config() {
         if (reauthError || !reauthData.session || reauthData.user?.id !== originalUserId) {
           throw new Error("Senha incorreta ou não foi possível confirmar sua identidade. Nenhum dado foi excluído.");
         }
-        freshSession = reauthData.session;
+        freshAccessToken = reauthData.session.access_token;
       } else {
         const { data: otpData, error: otpError } = await supabase.auth.verifyOtp({
           email: userData.user.email,
@@ -139,7 +139,7 @@ function Config() {
         if (otpError || !otpData.session || otpData.user?.id !== originalUserId) {
           throw new Error("Código incorreto ou expirado. Confira o código enviado ao seu e-mail e tente novamente.");
         }
-        freshSession = otpData.session;
+        freshAccessToken = otpData.session.access_token;
       }
 
       // Create or reuse the authenticated owner's open request before invoking
@@ -165,7 +165,7 @@ function Config() {
 
       const { data, error } = await supabase.functions.invoke("execute-account-deletion", {
         body: {},
-        headers: { Authorization: `Bearer ${freshSession.access_token}` },
+        headers: { Authorization: `Bearer ${freshAccessToken}` },
       });
 
       if (error) {

@@ -77,8 +77,9 @@ function configureMock(options: { failOnBarberPhotos?: boolean; failOnShopDelete
       method === "GET" &&
       (url.pathname === "/rest/v1/support_tickets" || url.pathname === "/rest/v1/support_attachments")
     ) {
-      const [from, to] = range.split("-").map(Number);
-      const count = Math.max(0, Math.min(1001 - from, to - from + 1));
+      const from = Number(url.searchParams.get("offset") ?? 0);
+      const limit = Number(url.searchParams.get("limit") ?? 1000);
+      const count = Math.max(0, Math.min(1001 - from, limit));
       const rows = Array.from({ length: count }, (_, index) =>
         url.pathname.endsWith("support_tickets")
           ? { id: `ticket-${from + index}` }
@@ -201,7 +202,7 @@ Deno.test("Edge Function paginates support tickets and attachments beyond 1000 r
     assert(response.status === 200, `Expected 200, received ${response.status}`);
     for (const table of ["support_tickets", "support_attachments"]) {
       assert(
-        mock.calls.some((call) => call.path === `/rest/v1/${table}` && call.range === "1000-1999"),
+        mock.calls.some((call) => call.path === `/rest/v1/${table}` && call.search?.includes("offset=1000")),
         `Expected ${table} to fetch the second page; observed: ${JSON.stringify(mock.calls.filter((call) => call.path === `/rest/v1/${table}`))}`,
       );
     }

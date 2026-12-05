@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Link2,
   Menu,
+  MoreHorizontal,
   Scissors,
   ShieldCheck,
   Sparkles,
@@ -27,6 +28,13 @@ import {
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const ownerSignupSearch = { mode: "cadastrar", redirect: "/painel" } as const;
 
@@ -348,6 +356,39 @@ function DashboardPreview() {
   );
 }
 
+function HelpMenu() {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="size-10 rounded-full border-border"
+          aria-label="Abrir menu de ajuda e informações"
+        >
+          <MoreHorizontal className="size-5" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuItem asChild>
+          <a href="#como-funciona">Como funciona</a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href="#faq">Perguntas frequentes (FAQ)</a>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/privacidade">Política de Privacidade</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/termos">Termos de Uso</Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function MarketingHeader() {
   const [open, setOpen] = useState(false);
 
@@ -378,6 +419,8 @@ function MarketingHeader() {
           </Button>
           <SignupButton className="h-10 px-5" />
         </div>
+
+        <HelpMenu />
 
         <button
           type="button"
@@ -748,7 +791,13 @@ export function LandingPage() {
           <p className="order-last text-center text-xs text-muted-foreground sm:order-none">
             Gestão profissional para a sua barbearia.
           </p>
-          <nav className="flex items-center gap-5 text-sm" aria-label="Links do rodapé">
+          <nav className="flex flex-wrap items-center justify-center gap-5 text-sm" aria-label="Links do rodapé">
+            <Link
+              to="/privacidade"
+              className="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Política de Privacidade
+            </Link>
             <Link
               to="/auth"
               search={{ redirect: "/painel" }}

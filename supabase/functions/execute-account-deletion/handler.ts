@@ -178,11 +178,30 @@ export async function handleRequest(request: Request) {
 
   const markStep = async (step: string) => {
     const now = new Date().toISOString();
+    const checkpointAliases: Record<string, string> = {
+      barbershop_verified: "verify_barbershop",
+      support_records_read: "read_support_records",
+      support_files_removed: "remove_support_files",
+      barbershop_files_removed: "remove_barbershop_files",
+      shop_appointment_history_anonymized: "anonymize_shop_appointment_history",
+      shop_status_history_anonymized: "anonymize_shop_status_history",
+      user_appointment_history_anonymized: "anonymize_user_appointment_history",
+      user_status_history_anonymized: "anonymize_user_status_history",
+      ticket_messages_anonymized: "anonymize_ticket_messages",
+      support_tickets_anonymized: "anonymize_support_tickets",
+      ticket_attachment_rows_deleted: "delete_ticket_attachment_rows",
+      user_support_messages_anonymized: "anonymize_user_support_messages",
+      user_attachment_rows_deleted: "delete_user_attachment_rows",
+      barbershop_deleted: "delete_barbershop",
+      auth_user_deleted: "delete_auth_user",
+    };
+    const checkpointKey = checkpointAliases[step] ?? step;
+    const previous = report.step_details[checkpointKey];
     report.steps[step] = true;
-    report.step_details[step] = {
-      ...report.step_details[step],
+    report.step_details[checkpointKey] = {
+      ...previous,
       status: "completed",
-      started_at: report.step_details[step]?.started_at ?? now,
+      started_at: previous?.started_at ?? now,
       completed_at: now,
     };
     delete report.current_step;
@@ -418,8 +437,17 @@ export async function handleRequest(request: Request) {
 
     currentStep = "complete_audit";
     await beginStep("complete_audit");
+    const completedAt = new Date().toISOString();
+    report.steps.complete_audit = true;
+    report.step_details.complete_audit = {
+      ...report.step_details.complete_audit,
+      status: "completed",
+      started_at: report.step_details.complete_audit?.started_at ?? completedAt,
+      completed_at: completedAt,
+    };
+    delete report.current_step;
     report.execution_status = "completed";
-    report.finished_at = new Date().toISOString();
+    report.finished_at = completedAt;
     await saveReport("completed");
     return json({ success: true });
   } catch (error) {

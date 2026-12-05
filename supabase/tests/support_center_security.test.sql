@@ -131,6 +131,35 @@ SELECT ok(
   'service_role can list and register platform support attachments'
 );
 
+-- Exercise the same server-side actions used by the platform support console.
+SET LOCAL ROLE service_role;
+INSERT INTO public.support_messages (ticket_id, sender_user_id, sender_type, body)
+VALUES (
+  '50000000-0000-4000-8000-000000000003',
+  '10000000-0000-4000-8000-000000000003',
+  'support',
+  'Synthetic platform support reply.'
+);
+UPDATE public.support_tickets
+SET status = 'waiting_user', updated_at = now()
+WHERE id = '50000000-0000-4000-8000-000000000003';
+RESET ROLE;
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.support_messages
+    WHERE ticket_id = '50000000-0000-4000-8000-000000000003'
+      AND sender_type = 'support'
+      AND body = 'Synthetic platform support reply.'
+  )
+  AND EXISTS (
+    SELECT 1 FROM public.support_tickets
+    WHERE id = '50000000-0000-4000-8000-000000000003'
+      AND status = 'waiting_user'
+  ),
+  'service_role can post a platform reply and update the ticket status'
+);
+
 -- Switch to a real authenticated database role and emulate Supabase JWT claims.
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN PERFORM set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true); END $$;

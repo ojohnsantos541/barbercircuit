@@ -187,7 +187,6 @@ export async function handleRequest(request: Request) {
   };
 
   try {
-    let shop: { id: string; owner_user_id: string } | null = null;
     let allTicketIds: string[] = [];
     let attachmentPaths: string[] = [];
 
@@ -198,14 +197,13 @@ export async function handleRequest(request: Request) {
       if (!data || data.owner_user_id !== userId) {
         throw new Error("The requested barbershop was not found for this account.");
       }
-      shop = data;
     });
 
     await runStep("read_support_records", async () => {
       const userTickets = await fetchAllRows<{ id: string }>((from, to) =>
         admin.from("support_tickets").select("id").eq("requester_user_id", userId).range(from, to));
       const shopTickets = await fetchAllRows<{ id: string }>((from, to) =>
-        admin.from("support_tickets").select("id").eq("barbershop_id", shop!.id).range(from, to));
+        admin.from("support_tickets").select("id").eq("barbershop_id", deletionRequest.barbershop_id).range(from, to));
       allTicketIds = [...new Set([...userTickets, ...shopTickets].map((ticket) => ticket.id))];
 
       const userAttachments = await fetchAllRows<{ object_path: string }>((from, to) =>

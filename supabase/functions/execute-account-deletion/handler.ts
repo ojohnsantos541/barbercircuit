@@ -138,7 +138,12 @@ export async function handleRequest(request: Request) {
   };
   let currentStep = "initialization";
 
-  const saveReport = async (status: "under_review" | "completed" = "under_review") => {
+  const saveReport = async (
+    status: "under_review" | "completed" = "under_review",
+    resolutionNote = status === "completed"
+      ? "Account deleted; the report lists completed steps."
+      : "Deletion execution is in progress.",
+  ) => {
     const { error } = await admin.from("account_deletion_requests").update({
       status,
       deletion_started_at: startedAt,
@@ -146,10 +151,8 @@ export async function handleRequest(request: Request) {
       ...(status === "completed" ? {
         completed_at: report.finished_at,
         reviewed_at: report.finished_at,
-        resolution_note: "Account deleted; the report lists completed steps.",
-      } : {
-        resolution_note: "Deletion stopped and requires manual review. Automatic retries are disabled.",
-      }),
+      } : {}),
+      resolution_note: resolutionNote,
     }).eq("id", deletionRequest.id);
     if (error) throw new Error("Could not persist deletion audit report.");
   };
@@ -308,7 +311,7 @@ export async function handleRequest(request: Request) {
       : "EXECUTION_STEP_FAILED";
     report.finished_at = new Date().toISOString();
     try {
-      await saveReport("under_review");
+      await saveReport("under_review", "Deletion stopped and requires manual review. Automatic retries are disabled.");
     } catch (auditError) {
       console.error("Could not persist deletion audit failure state:", auditError);
     }

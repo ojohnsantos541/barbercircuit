@@ -29,13 +29,27 @@ INSERT INTO public.customers (id, barbershop_id, name, phone, email) VALUES
   ('85000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000001', 'Customer A', '11911110001', 'customer-a@example.test'),
   ('85000000-0000-4000-8000-000000000002', '82000000-0000-4000-8000-000000000002', 'Customer B', '11911110002', 'customer-b@example.test');
 
--- The appointment trigger validates against the weekly shift, so shifts must
--- exist before the appointment fixtures are inserted.
+-- The appointment trigger requires an explicit monthly availability record.
+-- Weekly hours remain seeded separately for the tenant-isolation assertions.
 INSERT INTO public.barber_weekly_hours (
   id, barbershop_id, barber_id, day_of_week, start_time, end_time
 ) VALUES
   ('88000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000001', '84000000-0000-4000-8000-000000000001', 1, '09:00', '12:00'),
   ('88000000-0000-4000-8000-000000000002', '82000000-0000-4000-8000-000000000002', '84000000-0000-4000-8000-000000000002', 1, '09:00', '12:00');
+
+INSERT INTO public.barber_daily_availability (
+  barbershop_id, barber_id, available_date, is_available, intervals
+)
+SELECT
+  v.shop_id,
+  v.barber_id,
+  (date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') + interval '7 days')::date,
+  true,
+  '[{"start_time":"09:00","end_time":"12:00"}]'::jsonb
+FROM (VALUES
+  ('82000000-0000-4000-8000-000000000001'::uuid, '84000000-0000-4000-8000-000000000001'::uuid),
+  ('82000000-0000-4000-8000-000000000002'::uuid, '84000000-0000-4000-8000-000000000002'::uuid)
+) AS v(shop_id, barber_id);
 
 INSERT INTO public.appointments (
   id, barbershop_id, customer_id, barber_id, service_id,

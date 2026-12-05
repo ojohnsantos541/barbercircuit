@@ -105,6 +105,27 @@ SELECT ok(
   'authenticated cannot insert protected message fields'
 );
 
+SELECT ok(
+  has_table_privilege('service_role', 'public.support_tickets', 'SELECT')
+  AND has_table_privilege('service_role', 'public.support_tickets', 'UPDATE'),
+  'service_role can list and update tickets for the platform support console'
+);
+SELECT ok(
+  has_table_privilege('service_role', 'public.support_messages', 'SELECT')
+  AND has_table_privilege('service_role', 'public.support_messages', 'UPDATE')
+  AND has_column_privilege('service_role', 'public.support_messages', 'ticket_id', 'INSERT')
+  AND has_column_privilege('service_role', 'public.support_messages', 'sender_user_id', 'INSERT')
+  AND has_column_privilege('service_role', 'public.support_messages', 'sender_type', 'INSERT')
+  AND has_column_privilege('service_role', 'public.support_messages', 'body', 'INSERT')
+  AND NOT has_column_privilege('service_role', 'public.support_messages', 'id', 'INSERT'),
+  'service_role can create admin replies only through the intended message fields'
+);
+SELECT ok(
+  has_table_privilege('service_role', 'public.support_attachments', 'SELECT')
+  AND has_table_privilege('service_role', 'public.support_attachments', 'INSERT'),
+  'service_role can list and register platform support attachments'
+);
+
 -- Switch to a real authenticated database role and emulate Supabase JWT claims.
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN PERFORM set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true); END $$;

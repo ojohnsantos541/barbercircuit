@@ -1,4 +1,5 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hasRecentAuthentication } from "./auth-recency.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,19 +9,7 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-function readAuthTime(token: string): number | null {
-  try {
-    const part = token.split(".")[1];
-    if (!part) return null;
-    const value = part.replace(/-/g, "+").replace(/_/g, "/");
-    const claims = JSON.parse(atob(value.padEnd(Math.ceil(value.length / 4) * 4, "=")));
-    return typeof claims.auth_time === "number" ? claims.auth_time : null;
-  } catch {
-    return null;
-  }
-}
-
-async function listFiles(admin: ReturnType<typeof createClient>, bucket: string, folder = "", depth = 0): Promise<string[]> {
+async function listFiles(admin: SupabaseClient, bucket: string, folder = "", depth = 0): Promise<string[]> {
   if (depth > 8) throw new Error("Storage folder nesting exceeded the safety limit.");
   const result: string[] = [];
   let offset = 0;
@@ -41,7 +30,7 @@ async function listFiles(admin: ReturnType<typeof createClient>, bucket: string,
   return result;
 }
 
-async function removeFiles(admin: ReturnType<typeof createClient>, bucket: string, paths: string[]) {
+async function removeFiles(admin: SupabaseClient, bucket: string, paths: string[]) {
   for (let i = 0; i < paths.length; i += 100) {
     const batch = paths.slice(i, i + 100);
     if (!batch.length) continue;
@@ -56,7 +45,7 @@ Deno.serve(async (request) => {
 
   const authorization = request.headers.get("Authorization") ?? "";
   const token = authorization.replace(/^Bearer\s+/i, "");
-  if (!token || token === authorization) return json({ error: "Authentication required." }, 401);
+  if (!token || token === authorization) return json({ error: "Authentication required.", code: "INVALID_SESSION" }, 401);
 
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -70,10 +59,9 @@ Deno.serve(async (request) => {
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data: authData, error: authError } = await userClient.auth.getUser(token);
-  if (authError || !authData.user) return json({ error: "Invalid session." }, 401);
-  const authTime = readAuthTime(token);
+  if (authError || !authData.user) return json({ error: "Invalid session.", code: "INVALID_SESSION" }, 401);
   const now = Math.floor(Date.now() / 1000);
-  if (!authTime || now - authTime > 600 || authTime > now + 60) {
+  if (!hasRecentAuthentication(token, authData.user.id, now)) {
     return json({ error: "Sign in again before completing account deletion.", code: "RECENT_AUTH_REQUIRED" }, 401);
   }
 

@@ -46,3 +46,4 @@ use the editor.
 - Password recovery uses the public /reset-password route and the root auth listener; bind recovery intent to the validated user in tab storage so ordinary sessions do not render the recovery form and SDK hash cleanup does not lose recovery state.
 
 - `/admin` is an Outlet layout with a shared administrative guard; its dashboard is `admin.index.tsx`, so child pages mount instead of being hidden by the dashboard.
+- Account deletion checks recent authentication only after Supabase validates the bearer, using auth_time or timestamped interactive AMR claims, never token issuance or refresh time; this preserves the ten-minute gate across Supabase login methods.

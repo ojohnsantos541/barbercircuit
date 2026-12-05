@@ -87,3 +87,9 @@
 
 - [x] Corrigir a estrutura de navegação sem remover a autorização administrativa.
 - [ ] Validar listagem e histórico com sessão administrativa real (Supabase externo não disponibiliza sessão para os testes automatizados).
+
+## Correção do acesso à exclusão de conta
+
+- [x] Corrigir verificação de autenticação recente com os campos reais do Supabase, mantendo a janela de 10 minutos.
+- [x] Remover a prévia da tela, preservar confirmações explícitas e mensagens seguras.
+- [x] Validar localmente e revisar o diff, sem executar exclusão, alterar registros ou publicar.

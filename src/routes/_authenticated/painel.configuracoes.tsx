@@ -28,6 +28,7 @@ function Config() {
   const [slugEdited, setSlugEdited] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoInputKey, setLogoInputKey] = useState(0);
+  const [deletionPassword, setDeletionPassword] = useState("");
   const qc = useQueryClient();
   const save = useServerFn(updateMyShop);
   const createShop = useServerFn(createMyShop);
@@ -56,23 +57,35 @@ function Config() {
   });
 
   const executeDeletionMutation = useMutation({
+    retry: false,
     mutationFn: async () => {
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user?.email) {
         throw new Error("Não foi possível confirmar sua conta. Entre novamente e tente mais uma vez.");
       }
-      const password = window.prompt("Por segurança, digite sua senha atual para confirmar a exclusão definitiva.");
-      if (password === null || !password) {
-        throw new Error("Confirmação cancelada. Nenhum dado foi alterado.");
+      let accessToken: string;
+      if (deletionPassword) {
+        const { data: reauthData, error: reauthError } = await supabase.auth.signInWithPassword({
+          email: userData.user.email,
+          password: deletionPassword,
+        });
+        if (reauthError || !reauthData.session || reauthData.user?.id !== userData.user.id) {
+          throw new Error("Senha incorreta ou não foi possível confirmar sua identidade. Nenhum dado foi excluído.");
+        }
+        accessToken = reauthData.session.access_token;
+      } else {
+        // Google ou login já recente: o servidor ainda exige autenticação em até 10 minutos.
+        // getSession/refreshSession não são reautenticação e não reiniciam esse prazo.
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !sessionData.session || sessionData.session.user.id !== userData.user.id) {
+          throw new Error("Sua sessão é inválida ou expirou. Saia da conta e entre novamente antes de confirmar a exclusão.");
+        }
+        accessToken = sessionData.session.access_token;
       }
-      const { error: reauthError } = await supabase.auth.signInWithPassword({
-        email: userData.user.email,
-        password,
+      const { data, error } = await supabase.functions.invoke("execute-account-deletion", {
+        body: {},
+        headers: { Authorization: `Bearer ${accessToken}` },
       });
-      if (reauthError) {
-        throw new Error("Senha incorreta ou não foi possível confirmar sua identidade. Nenhum dado foi excluído.");
-      }
-      const { data, error } = await supabase.functions.invoke("execute-account-deletion", { body: {} });
       if (error) {
         let serverError = "";
         let code = "";
@@ -109,7 +122,7 @@ function Config() {
           : "Não foi possível concluir a exclusão. Tente novamente mais tarde ou entre em contato com o suporte.";
         throw new Error(knownMessages[serverError] || safeServerError || fallback);
       }
-      if (data?.error) throw new Error(String(data.error));
+      if (data?.success !== true) throw new Error("Não foi possível confirmar a conclusão da exclusão. Entre em contato com o suporte antes de tentar novamente.");
       return data;
     },
     onSuccess: async () => {
@@ -118,6 +131,7 @@ function Config() {
       window.location.assign("/");
     },
     onError: (cause) => toast.error(cause instanceof Error ? cause.message : "Não foi possível concluir a exclusão."),
+    onSettled: () => setDeletionPassword(""),
   });
 
   const saveMutation = useMutation({
@@ -303,8 +317,12 @@ function Config() {
           <div className="space-y-4">
             <div className="border-t border-border pt-4">
               <p className="mb-3 text-sm text-muted-foreground">
-                Primeiro registre a solicitação. Depois, saia da conta e entre novamente para confirmar sua identidade. A confirmação final exige uma sessão recente e remove a conta e os dados da barbearia.
+                Primeiro registre a solicitação. Para confirmar, informe sua senha atual ou saia e entre novamente, inclusive com Google, e confirme em até 10 minutos. A confirmação final remove a conta e os dados da barbearia.
               </p>
+              <div className="mb-4 max-w-sm space-y-1.5">
+                <Label htmlFor="deletion-password">Senha atual (opcional se você acabou de entrar)</Label>
+                <Input id="deletion-password" type="password" autoComplete="current-password" value={deletionPassword} disabled={executeDeletionMutation.isPending} onChange={(event) => setDeletionPassword(event.target.value)} />
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"

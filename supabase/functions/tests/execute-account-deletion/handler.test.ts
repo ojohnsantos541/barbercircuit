@@ -80,14 +80,16 @@ function configureMock(options: {
       return jsonResponse({ id: shopId, owner_user_id: userId });
     }
     if (method === "GET" && url.pathname === "/rest/v1/support_tickets" && options.manyTickets) {
-      const [from, to] = (range || "0-999").split("-").map(Number);
-      const count = Math.max(0, Math.min(1001 - from, to - from + 1));
+      const from = Number(url.searchParams.get("offset") ?? 0);
+      const limit = Number(url.searchParams.get("limit") ?? 1000);
+      const count = Math.max(0, Math.min(1001 - from, limit));
       const rows = Array.from({ length: count }, (_, index) => ({ id: `ticket-${from + index}` }));
       return jsonResponse(rows, 200, { "Content-Range": `${from}-${from + count - 1}/1001` });
     }
     if (method === "GET" && url.pathname === "/rest/v1/support_attachments" && options.manyAttachments) {
-      const [from, to] = (range || "0-999").split("-").map(Number);
-      const count = Math.max(0, Math.min(250 - from, to - from + 1));
+      const from = Number(url.searchParams.get("offset") ?? 0);
+      const limit = Number(url.searchParams.get("limit") ?? 1000);
+      const count = Math.max(0, Math.min(250 - from, limit));
       const rows = Array.from({ length: count }, (_, index) => ({ object_path: `attachment-${from + index}.png` }));
       return jsonResponse(rows, 200, { "Content-Range": `${from}-${from + count - 1}/250` });
     }
@@ -215,7 +217,7 @@ Deno.test("Edge Function paginates support records beyond 1000 rows", async () =
     const response = await handleRequest(deletionRequest());
     assert(response.status === 200, `Expected 200, received ${response.status}`);
     assert(
-      mock.calls.some((call) => call.path === "/rest/v1/support_tickets" && call.range === "1000-1999"),
+      mock.calls.some((call) => call.path === "/rest/v1/support_tickets" && call.search?.includes("offset=1000")),
       "Expected support tickets to fetch a second page",
     );
   } finally {

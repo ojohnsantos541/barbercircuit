@@ -36,11 +36,14 @@ function getStaleExecutionState(
 ): StaleExecutionState {
   if (!isJsonObject(report) || report["execution_status"] !== "running") return null;
 
+  const heartbeatAt = report["heartbeat_at"];
   const reportStartedAt = report["started_at"];
-  const startedAt = typeof reportStartedAt === "string" ? reportStartedAt : deletionStartedAt;
-  if (!startedAt) return "missing_timestamp";
+  const lastActivity = typeof heartbeatAt === "string"
+    ? heartbeatAt
+    : typeof reportStartedAt === "string" ? reportStartedAt : deletionStartedAt;
+  if (!lastActivity) return "missing_timestamp";
 
-  const timestamp = Date.parse(startedAt);
+  const timestamp = Date.parse(lastActivity);
   if (!Number.isFinite(timestamp)) return "missing_timestamp";
   return now - timestamp >= STALE_EXECUTION_THRESHOLD_MS ? "stale" : null;
 }
@@ -105,8 +108,8 @@ function DeletionAuditPage() {
         {suspectedInterruptedRows.length > 0 && (
           <div role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
             <div className="flex items-center gap-2 font-semibold"><AlertTriangle className="size-4 text-amber-600" /> Atenção: execução possivelmente interrompida</div>
-            <p className="mt-2 text-muted-foreground">Há {suspectedInterruptedRows.length} registro(s) nesta página com execução ainda marcada como “em andamento” há pelo menos 15 minutos ou sem horário inicial confiável.</p>
-            <p className="mt-2 text-muted-foreground">Isso é um alerta, não uma confirmação de falha. Não tente executar a exclusão novamente. Confira os logs da Edge Function e o estado dos arquivos e registros antes de qualquer decisão administrativa.</p>
+            <p className="mt-2 text-muted-foreground">Há {suspectedInterruptedRows.length} registro(s) nesta página sem atividade registrada há pelo menos 15 minutos ou sem horário confiável.</p>
+            <p className="mt-2 text-muted-foreground">Isso é um alerta, não uma confirmação de falha. O horário representa a última etapa ou lote salvo, não uma conexão contínua com o processo. Não tente executar a exclusão novamente. Confira os logs e o estado real dos dados antes de qualquer decisão administrativa.</p>
           </div>
         )}
         {audit.isError && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{audit.error instanceof Error ? audit.error.message : "Erro ao carregar auditoria."}</div>}
@@ -131,8 +134,8 @@ function DeletionAuditPage() {
                     {getStaleExecutionState(row.deletion_report, row.deletion_started_at) && (
                       <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
                         <p className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-400"><AlertTriangle className="size-4" /> Revisão administrativa necessária</p>
-                        <p className="mt-1 text-muted-foreground">{getStaleExecutionState(row.deletion_report, row.deletion_started_at) === "missing_timestamp" ? "A execução está marcada como em andamento, mas não possui um horário inicial confiável." : "A execução continua marcada como em andamento há pelo menos 15 minutos."}</p>
-                        <p className="mt-2 text-muted-foreground">Não reinicie nem reenvie a exclusão. Primeiro verifique os logs e confirme quais operações realmente foram concluídas. Esta tela não altera o status nem presume que o processo terminou: a função atual não registra heartbeat para distinguir uma execução lenta de uma execução encerrada.</p>
+                        <p className="mt-1 text-muted-foreground">{getStaleExecutionState(row.deletion_report, row.deletion_started_at) === "missing_timestamp" ? "A execução está marcada como em andamento, mas não possui um horário confiável de atividade." : "Não há atividade registrada há pelo menos 15 minutos."}</p>
+                        <p className="mt-2 text-muted-foreground">Não reinicie nem reenvie a exclusão. Primeiro verifique os logs e confirme quais operações realmente foram concluídas. O registro de atividade ajuda a localizar a última etapa salva, mas não comprova sozinho que o processo foi encerrado.</p>
                       </div>
                     )}
                     {row.resolution_note && <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs font-medium text-muted-foreground">Resultado registrado</p><p className="mt-1 text-sm">{row.resolution_note}</p></div>}
@@ -140,13 +143,16 @@ function DeletionAuditPage() {
                       <details className="rounded-xl border border-border p-3">
                         <summary className="cursor-pointer text-sm font-medium">Relatório detalhado da execução</summary>
                         <div className="mt-3 space-y-4">
-                          <div className="grid gap-3 text-sm sm:grid-cols-3">
+                          <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                             <div><p className="text-xs text-muted-foreground">Situação da execução</p><p className="mt-1 font-medium">{row.deletion_report["execution_status"] === "completed" ? "Concluída" : row.deletion_report["execution_status"] === "paused" ? "Pausada para revisão" : row.deletion_report["execution_status"] === "running" ? "Em andamento" : "Sem execução registrada"}</p></div>
                             <div><p className="text-xs text-muted-foreground">Início da execução</p><p className="mt-1">{row.deletion_started_at ? dateTime.format(new Date(row.deletion_started_at)) : "—"}</p></div>
+                            <div><p className="text-xs text-muted-foreground">Última atividade salva</p><p className="mt-1">{typeof row.deletion_report["heartbeat_at"] === "string" ? dateTime.format(new Date(row.deletion_report["heartbeat_at"] as string)) : "—"}</p></div>
                             <div><p className="text-xs text-muted-foreground">Término registrado</p><p className="mt-1">{typeof row.deletion_report["finished_at"] === "string" ? dateTime.format(new Date(row.deletion_report["finished_at"])) : "—"}</p></div>
                           </div>
+                          {typeof row.deletion_report["current_step"] === "string" && <p className="text-xs text-muted-foreground">Última operação em andamento: <strong className="text-foreground">{row.deletion_report["current_step"].replaceAll("_", " ")}</strong></p>}
                           {row.deletion_report["failure_step"] && <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm"><p className="font-medium text-destructive">Execução interrompida</p><p className="mt-1">Etapa: {String(row.deletion_report["failure_step"])}</p><p className="mt-1 text-xs text-muted-foreground">Código: {String(row.deletion_report["failure_code"] ?? "não informado")}</p></div>}
                           {isJsonObject(row.deletion_report["steps"]) && <div><p className="text-xs font-semibold text-muted-foreground">Etapas concluídas</p><ul className="mt-2 grid gap-2 sm:grid-cols-2">{Object.entries(row.deletion_report["steps"]).map(([step, done]) => <li key={step} className="flex items-center gap-2 text-xs"><span className={done === true ? "text-emerald-600" : "text-muted-foreground"}>{done === true ? "✓" : "—"}</span><span>{step.replaceAll("_", " ")}</span></li>)}</ul></div>}
+                          {isJsonObject(row.deletion_report["step_details"]) && <div><p className="text-xs font-semibold text-muted-foreground">Checkpoints de execução</p><ul className="mt-2 grid gap-2 sm:grid-cols-2">{Object.entries(row.deletion_report["step_details"]).map(([step, detail]) => { const checkpoint = isJsonObject(detail) ? detail["status"] : undefined; return <li key={step} className="flex items-center gap-2 text-xs"><span className={checkpoint === "completed" ? "text-emerald-600" : checkpoint === "started" ? "text-amber-600" : "text-muted-foreground"}>{checkpoint === "completed" ? "✓" : checkpoint === "started" ? "◷" : "—"}</span><span>{step.replaceAll("_", " ").replaceAll(":", " / ")}</span></li>; })}</ul></div>}
                           {isJsonObject(row.deletion_report["files"]) && <div><p className="text-xs font-semibold text-muted-foreground">Arquivos removidos</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{Object.entries(row.deletion_report["files"]).map(([bucket, info]) => <div key={bucket} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-xs"><span>{bucket}</span><strong>{isJsonObject(info) ? formatCount(info["removed_count"]) : "—"}</strong></div>)}</div></div>}
                           {isJsonObject(row.deletion_report["records"]) && <div><p className="text-xs font-semibold text-muted-foreground">Registros afetados</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{Object.entries(row.deletion_report["records"]).map(([table, info]) => <div key={table} className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-xs"><span>{table.replaceAll("_", " ")}</span><strong>{isJsonObject(info) ? formatCount(info["affected_count"]) : "—"}</strong></div>)}</div></div>}
                         </div>

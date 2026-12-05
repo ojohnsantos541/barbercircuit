@@ -25,6 +25,26 @@ function formatCount(value: Json | undefined): string {
   return typeof value === "number" ? value.toLocaleString("pt-BR") : "—";
 }
 
+const STALE_EXECUTION_THRESHOLD_MS = 15 * 60 * 1000;
+
+type StaleExecutionState = "stale" | "missing_timestamp" | null;
+
+function getStaleExecutionState(
+  report: Json | null | undefined,
+  deletionStartedAt: string | null,
+  now = Date.now(),
+): StaleExecutionState {
+  if (!isJsonObject(report) || report["execution_status"] !== "running") return null;
+
+  const reportStartedAt = report["started_at"];
+  const startedAt = typeof reportStartedAt === "string" ? reportStartedAt : deletionStartedAt;
+  if (!startedAt) return "missing_timestamp";
+
+  const timestamp = Date.parse(startedAt);
+  if (!Number.isFinite(timestamp)) return "missing_timestamp";
+  return now - timestamp >= STALE_EXECUTION_THRESHOLD_MS ? "stale" : null;
+}
+
 function DeletionAuditPage() {
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
@@ -36,6 +56,9 @@ function DeletionAuditPage() {
     staleTime: 15_000,
   });
   const rows = audit.data?.rows ?? [];
+  const suspectedInterruptedRows = rows.filter((row) =>
+    getStaleExecutionState(row.deletion_report, row.deletion_started_at) !== null
+  );
 
   return (
     <main className="min-h-dvh bg-background px-4 py-6 sm:px-6">
@@ -59,7 +82,7 @@ function DeletionAuditPage() {
         <section className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Registros encontrados</p><p className="mt-2 text-2xl font-semibold">{(audit.data?.pagination.total ?? 0).toLocaleString("pt-BR")}</p></div>
           <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Página atual</p><p className="mt-2 text-2xl font-semibold">{page} <span className="text-sm font-normal text-muted-foreground">de {audit.data?.pagination.totalPages ?? 1}</span></p></div>
-          <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Tipo de consulta</p><p className="mt-2 flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-primary" /> Somente leitura</p></div>
+          <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Possíveis interrupções nesta página</p><p className="mt-2 text-2xl font-semibold">{suspectedInterruptedRows.length.toLocaleString("pt-BR")}</p></div>
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
@@ -79,6 +102,13 @@ function DeletionAuditPage() {
           {term && !/^[0-9a-f-]{36}$/i.test(term) && <p className="mt-2 text-xs text-destructive">Informe um UUID completo para pesquisar.</p>}
         </section>
 
+        {suspectedInterruptedRows.length > 0 && (
+          <div role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+            <div className="flex items-center gap-2 font-semibold"><AlertTriangle className="size-4 text-amber-600" /> Atenção: execução possivelmente interrompida</div>
+            <p className="mt-2 text-muted-foreground">Há {suspectedInterruptedRows.length} registro(s) nesta página com execução ainda marcada como “em andamento” há pelo menos 15 minutos ou sem horário inicial confiável.</p>
+            <p className="mt-2 text-muted-foreground">Isso é um alerta, não uma confirmação de falha. Não tente executar a exclusão novamente. Confira os logs da Edge Function e o estado dos arquivos e registros antes de qualquer decisão administrativa.</p>
+          </div>
+        )}
         {audit.isError && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{audit.error instanceof Error ? audit.error.message : "Erro ao carregar auditoria."}</div>}
         {audit.isPending ? <div className="rounded-xl border border-border p-8 text-center text-sm text-muted-foreground">Carregando registros...</div> : (
           <section className="overflow-hidden rounded-2xl border border-border bg-card">
@@ -98,6 +128,13 @@ function DeletionAuditPage() {
                       <div><p className="text-xs text-muted-foreground">Concluída em</p><p className="mt-1">{row.completed_at ? dateTime.format(new Date(row.completed_at)) : "—"}</p></div>
                       <div><p className="text-xs text-muted-foreground">Barbearia</p><p className="mt-1 font-medium">{row.barbershop_name ?? "Nome não registrado"}</p>{row.barbershop_slug && <p className="mt-1 text-xs text-muted-foreground">/{row.barbershop_slug}</p>}</div>
                     </div>
+                    {getStaleExecutionState(row.deletion_report, row.deletion_started_at) && (
+                      <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+                        <p className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-400"><AlertTriangle className="size-4" /> Revisão administrativa necessária</p>
+                        <p className="mt-1 text-muted-foreground">{getStaleExecutionState(row.deletion_report, row.deletion_started_at) === "missing_timestamp" ? "A execução está marcada como em andamento, mas não possui um horário inicial confiável." : "A execução continua marcada como em andamento há pelo menos 15 minutos."}</p>
+                        <p className="mt-2 text-muted-foreground">Não reinicie nem reenvie a exclusão. Primeiro verifique os logs e confirme quais operações realmente foram concluídas. Esta tela não altera o status nem presume que o processo terminou: a função atual não registra heartbeat para distinguir uma execução lenta de uma execução encerrada.</p>
+                      </div>
+                    )}
                     {row.resolution_note && <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs font-medium text-muted-foreground">Resultado registrado</p><p className="mt-1 text-sm">{row.resolution_note}</p></div>}
                     {isJsonObject(row.deletion_report) && (
                       <details className="rounded-xl border border-border p-3">
@@ -133,7 +170,7 @@ function DeletionAuditPage() {
             </footer>
           </section>
         )}
-        <p className="text-xs text-muted-foreground">Esta tela não altera nem exclui registros. O acesso é validado no servidor e limitado ao administrador da plataforma.</p>
+        <p className="text-xs text-muted-foreground">Esta tela é somente leitura: não altera nem exclui registros e não reinicia execuções. O acesso é validado no servidor e limitado ao administrador da plataforma.</p>
       </div>
     </main>
   );

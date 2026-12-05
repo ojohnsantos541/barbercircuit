@@ -29,6 +29,7 @@ function Config() {
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoInputKey, setLogoInputKey] = useState(0);
   const [deletionPassword, setDeletionPassword] = useState("");
+  const [showDeletionPassword, setShowDeletionPassword] = useState(false);
   const qc = useQueryClient();
   const save = useServerFn(updateMyShop);
   const createShop = useServerFn(createMyShop);
@@ -297,28 +298,47 @@ function Config() {
                 <p>Para excluir sua conta e sua barbearia imediatamente, confirme a operação e informe sua senha. Não há etapa de solicitação nem fila de aprovação. A senha é obrigatória mesmo que você já esteja conectado.</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={executeDeletionMutation.isPending}
-                  onClick={() => {
-                    const confirmed = window.confirm(`CONFIRMAÇÃO FINAL: deseja excluir permanentemente sua conta e a barbearia "${shop.name}"? Essa ação não pode ser desfeita. Os registros necessários de auditoria serão preservados anonimizados. Você precisará informar sua senha para concluir. Deseja continuar?`);
-                    if (!confirmed) return;
-                    if (deletionPassword.length === 0) {
-                      toast.error("Digite sua senha para concluir a exclusão.");
-                      return;
-                    }
-                    executeDeletionMutation.mutate(deletionPassword);
-                  }}
-                >
-                  {executeDeletionMutation.isPending ? "Excluindo dados..." : "Excluir conta e barbearia definitivamente"}
-                </Button>
+                {!showDeletionPassword ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={executeDeletionMutation.isPending}
+                    onClick={() => {
+                      const confirmed = window.confirm(`CONFIRMAÇÃO FINAL: deseja excluir permanentemente sua conta e a barbearia "${shop.name}"? Essa ação não pode ser desfeita. Os registros necessários de auditoria serão preservados anonimizados. Na próxima etapa, você deverá informar sua senha. Deseja continuar?`);
+                      if (confirmed) setShowDeletionPassword(true);
+                    }}
+                  >
+                    Excluir conta e barbearia definitivamente
+                  </Button>
+                ) : (
+                  <div className="w-full max-w-sm space-y-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="deletion-password">Digite sua senha para confirmar</Label>
+                      <Input id="deletion-password" type="password" autoComplete="current-password" value={deletionPassword} disabled={executeDeletionMutation.isPending} onChange={(event) => setDeletionPassword(event.target.value)} placeholder="Digite sua senha atual" autoFocus />
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        disabled={executeDeletionMutation.isPending}
+                        onClick={() => {
+                          if (deletionPassword.length === 0) {
+                            toast.error("Digite sua senha para concluir a exclusão.");
+                            return;
+                          }
+                          executeDeletionMutation.mutate(deletionPassword);
+                        }}
+                      >
+                        {executeDeletionMutation.isPending ? "Excluindo dados..." : "Confirmar exclusão definitivamente"}
+                      </Button>
+                      <Button type="button" variant="outline" disabled={executeDeletionMutation.isPending} onClick={() => { setShowDeletionPassword(false); setDeletionPassword(""); }}>
+                        Cancelar
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
-              <div className="mt-4 max-w-sm space-y-1.5">
-                <Label htmlFor="deletion-password">Senha da sua conta BarberCircuit</Label>
-                <Input id="deletion-password" type="password" autoComplete="current-password" value={deletionPassword} disabled={executeDeletionMutation.isPending} onChange={(event) => setDeletionPassword(event.target.value)} placeholder="Digite sua senha atual" />
-                <p className="text-xs text-muted-foreground">A senha é obrigatória para confirmar a exclusão, mesmo que você já esteja conectado.</p>
-              </div>
+
             </div>
           </div>
         </Panel>

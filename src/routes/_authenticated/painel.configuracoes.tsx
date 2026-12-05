@@ -45,16 +45,6 @@ function Config() {
   }, [shop]);
 
   const publicUrl = useMemo(() => typeof window !== "undefined" ? `${window.location.origin}/b/${form.slug}` : `/b/${form.slug}`, [form.slug]);
-  const deletionRequestMutation = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await supabase.rpc("request_my_barbershop_deletion");
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => toast.success("Solicitação registrada. Nossa equipe fará a verificação antes de qualquer exclusão."),
-    onError: (cause) => toast.error(cause instanceof Error ? cause.message : "Não foi possível registrar a solicitação."),
-  });
-
   const executeDeletionMutation = useMutation({
     retry: false,
     mutationFn: async (password: string) => {
@@ -302,22 +292,9 @@ function Config() {
           <div className="space-y-4">
             <div className="border-t border-border pt-4">
               <div className="mb-4 space-y-2 text-sm text-muted-foreground">
-                <p><strong>Etapa 1:</strong> registre a solicitação. Nenhum dado será apagado nessa etapa.</p>
-                <p><strong>Etapa 2:</strong> para confirmar a exclusão, será obrigatório informar a senha da sua conta BarberCircuit. A exclusão nunca será executada apenas por estar com a conta aberta.</p>
+                <p>Para excluir sua conta e sua barbearia imediatamente, confirme a operação e informe sua senha. Não há etapa de solicitação nem fila de aprovação. A senha é obrigatória mesmo que você já esteja conectado.</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={deletionRequestMutation.isPending}
-                  onClick={() => {
-                    if (window.confirm("Deseja registrar uma solicitação de exclusão da sua conta e barbearia? Nenhum dado será apagado nesta etapa.")) {
-                      deletionRequestMutation.mutate();
-                    }
-                  }}
-                >
-                  {deletionRequestMutation.isPending ? "Registrando solicitação..." : "1. Registrar solicitação"}
-                </Button>
                 <Button
                   type="button"
                   variant="destructive"
@@ -334,7 +311,7 @@ function Config() {
                     executeDeletionMutation.mutate(password);
                   }}
                 >
-                  {executeDeletionMutation.isPending ? "Excluindo dados..." : "2. Confirmar exclusão definitiva"}
+                  {executeDeletionMutation.isPending ? "Excluindo dados..." : "Excluir conta e barbearia definitivamente"}
                 </Button>
               </div>
             </div>

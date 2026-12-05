@@ -150,9 +150,24 @@ Deno.serve(async (request) => {
     return count ?? 0;
   };
 
+  const { data: claimed, error: claimError } = await admin.rpc("claim_account_deletion_execution", {
+    p_request_id: deletionRequest.id,
+    p_requester_user_id: userId,
+    p_started_at: startedAt,
+  });
+  if (claimError) {
+    console.error("Could not claim account deletion execution:", claimError);
+    return json({ error: "Could not safely start the deletion process." }, 500);
+  }
+  if (claimed !== true) {
+    return json({
+      error: "This deletion is already running, paused, or no longer eligible for execution.",
+      status: "under_review",
+    }, 409);
+  }
+
   try {
     currentStep = "initialization";
-    await saveReport();
     currentStep = "verify_barbershop";
     const { data: shop, error: shopError } = await admin.from("barbershops")
       .select("id, owner_user_id").eq("id", deletionRequest.barbershop_id).maybeSingle();
@@ -222,7 +237,7 @@ Deno.serve(async (request) => {
     currentStep = "anonymize_user_appointment_history";
     report.records.appointment_history_user = {
       affected_count: await updateCount("appointment_history", {
-        actor_user_id: null, actor_name: "Usuário removido",
+        actor_user_id: null, actor_name: "Usuário removido", old_values: null, new_values: null,
       }, (query) => query.eq("actor_user_id", userId)),
     };
     await markStep("user_appointment_history_anonymized");

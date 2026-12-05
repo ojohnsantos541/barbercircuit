@@ -24,7 +24,7 @@ function jsonResponse(body: unknown, status = 200, headers: HeadersInit = {}) {
   });
 }
 
-function configureMock(options: { failOnBarberPhotos?: boolean } = {}) {
+function configureMock(options: { failOnBarberPhotos?: boolean; manySupportRecords?: boolean } = {}) {
   const calls: Array<{ path: string; method: string; body?: Record<string, unknown> }> = [];
   const originalEnv = {
     url: Deno.env.get("SUPABASE_URL"),
@@ -44,7 +44,9 @@ function configureMock(options: { failOnBarberPhotos?: boolean } = {}) {
     if (typeof rawBody === "string") {
       try { body = JSON.parse(rawBody) as Record<string, unknown>; } catch { body = undefined; }
     }
-    calls.push({ path: url.pathname, method, body });
+    const requestHeaders = new Headers(init?.headers ?? request?.headers);
+    const range = requestHeaders.get("Range") ?? "";
+    calls.push({ path: url.pathname, method, body, range });
 
     if (url.pathname === "/auth/v1/user" && method === "GET") {
       return jsonResponse({ id: userId, aud: "authenticated", role: "authenticated", email: "synthetic@example.test" });
@@ -68,6 +70,20 @@ function configureMock(options: { failOnBarberPhotos?: boolean } = {}) {
     }
     if (url.pathname === "/rest/v1/barbershops" && method === "GET") {
       return jsonResponse({ id: shopId, owner_user_id: userId });
+    }
+    if (
+      options.manySupportRecords &&
+      method === "GET" &&
+      (url.pathname === "/rest/v1/support_tickets" || url.pathname === "/rest/v1/support_attachments")
+    ) {
+      const [from, to] = range.split("-").map(Number);
+      const count = Math.max(0, Math.min(1001 - from, to - from + 1));
+      const rows = Array.from({ length: count }, (_, index) =>
+        url.pathname.endsWith("support_tickets")
+          ? { id: `ticket-${from + index}` }
+          : { object_path: `ticket-${from + index}/attachment.png` }
+      );
+      return jsonResponse(rows, 200, { "Content-Range": `${from}-${from + count - 1}/1001` });
     }
     if (
       url.pathname === "/rest/v1/support_tickets" ||
@@ -167,4 +183,23 @@ Deno.test("Edge Function rejects requests without a bearer token", async () => {
     method: "POST",
   }));
   assert(response.status === 401, `Expected 401, received ${response.status}`);
+});
+
+Deno.test("Edge Function paginates support tickets and attachments beyond 1000 rows", async () => {
+  const mock = configureMock({ manySupportRecords: true });
+  try {
+    const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${makeToken()}` },
+    }));
+    assert(response.status === 200, `Expected 200, received ${response.status}`);
+    for (const table of ["support_tickets", "support_attachments"]) {
+      assert(
+        mock.calls.some((call) => call.path === `/rest/v1/${table}` && call.range === "1000-1999"),
+        `Expected ${table} to fetch the second page`,
+      );
+    }
+  } finally {
+    mock.restore();
+  }
 });

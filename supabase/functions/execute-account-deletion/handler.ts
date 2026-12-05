@@ -205,6 +205,7 @@ export async function handleRequest(request: Request) {
       completed_at: now,
     };
     delete report.current_step;
+    currentStep = checkpointKey;
     await saveReport();
   };
 

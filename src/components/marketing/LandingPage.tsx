@@ -10,7 +10,6 @@ import {
   ChevronRight,
   Link2,
   Menu,
-  MoreHorizontal,
   Scissors,
   ShieldCheck,
   Sparkles,
@@ -28,14 +27,6 @@ import {
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-
 const ownerSignupSearch = { mode: "cadastrar", redirect: "/painel" } as const;
 
 const navigation = [
@@ -356,39 +347,6 @@ function DashboardPreview() {
   );
 }
 
-function HelpMenu() {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="size-10 rounded-full border-border"
-          aria-label="Abrir menu de ajuda e informações"
-        >
-          <MoreHorizontal className="size-5" aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem asChild>
-          <a href="#como-funciona">Como funciona</a>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <a href="#faq">Perguntas frequentes (FAQ)</a>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/privacidade">Política de Privacidade</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/termos">Termos de Uso</Link>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 function MarketingHeader() {
   const [open, setOpen] = useState(false);
 
@@ -420,8 +378,6 @@ function MarketingHeader() {
           <SignupButton className="h-10 px-5" />
         </div>
 
-        <HelpMenu />
-
         <button
           type="button"
           className="grid size-11 place-items-center rounded-full border border-border text-foreground sm:hidden"
@@ -451,6 +407,22 @@ function MarketingHeader() {
                 <ChevronRight className="size-4 text-primary" aria-hidden="true" />
               </a>
             ))}
+            <Link
+              to="/privacidade"
+              className="flex min-h-12 items-center justify-between border-b border-border/50 text-sm font-medium text-muted-foreground"
+              onClick={() => setOpen(false)}
+            >
+              Política de Privacidade
+              <ChevronRight className="size-4 text-primary" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/termos"
+              className="flex min-h-12 items-center justify-between border-b border-border/50 text-sm font-medium text-muted-foreground"
+              onClick={() => setOpen(false)}
+            >
+              Termos de Uso
+              <ChevronRight className="size-4 text-primary" aria-hidden="true" />
+            </Link>
           </nav>
           <div className="mt-5 grid grid-cols-2 gap-3">
             <Button asChild variant="outline" className="h-12 rounded-full">

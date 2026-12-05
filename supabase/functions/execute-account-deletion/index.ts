@@ -132,6 +132,8 @@ Deno.serve(async (request) => {
   const updateCount = async (
     table: string,
     values: Record<string, unknown>,
+    // Dynamic table names require a common filter callback across generated Supabase relation types.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     filters: (query: any) => any,
   ): Promise<number> => {
     const query = filters(admin.from(table).update(values, { count: "exact" }));

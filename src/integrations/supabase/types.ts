@@ -14,13 +14,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_deletion_requests: {
+        Row: {
+          barbershop_id: string
+          completed_at: string | null
+          id: string
+          requested_at: string
+          requester_user_id: string
+          resolution_note: string | null
+          reviewed_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          barbershop_id: string
+          completed_at?: string | null
+          id?: string
+          requested_at?: string
+          requester_user_id: string
+          resolution_note?: string | null
+          reviewed_at?: string | null
+          status?: string
+        }
+        Update: {
+          barbershop_id?: string
+          completed_at?: string | null
+          id?: string
+          requested_at?: string
+          requester_user_id?: string
+          resolution_note?: string | null
+          reviewed_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       appointment_history: {
         Row: {
           actor_name: string
           actor_type: string
           actor_user_id: string | null
           appointment_id: string
-          barbershop_id: string
+          barbershop_id: string | null
           created_at: string
           event_type: string
           id: string
@@ -34,7 +68,7 @@ export type Database = {
           actor_type: string
           actor_user_id?: string | null
           appointment_id: string
-          barbershop_id: string
+          barbershop_id?: string | null
           created_at?: string
           event_type: string
           id?: string
@@ -47,7 +81,7 @@ export type Database = {
           actor_type?: string
           actor_user_id?: string | null
           appointment_id?: string
-          barbershop_id?: string
+          barbershop_id?: string | null
           created_at?: string
           event_type?: string
           id?: string
@@ -328,7 +362,6 @@ export type Database = {
         }
         Update: {
           active?: boolean
-          agenda_token?: string
           barbershop_id?: string
           created_at?: string
           id?: string
@@ -350,8 +383,8 @@ export type Database = {
       }
       barbershop_status_history: {
         Row: {
-          actor_user_id: string
-          barbershop_id: string
+          actor_user_id: string | null
+          barbershop_id: string | null
           created_at: string
           id: string
           new_is_active: boolean
@@ -360,8 +393,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          actor_user_id: string
-          barbershop_id: string
+          actor_user_id?: string | null
+          barbershop_id?: string | null
           created_at?: string
           id?: string
           new_is_active: boolean
@@ -369,8 +402,8 @@ export type Database = {
           reason?: string | null
         }
         Update: {
-          actor_user_id?: string
-          barbershop_id?: string
+          actor_user_id?: string | null
+          barbershop_id?: string | null
           created_at?: string
           id?: string
           new_is_active?: boolean
@@ -868,6 +901,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_create_barber_agenda_link: {
+        Args: { _barber_id: string }
+        Returns: string
+      }
+      admin_find_barber_by_agenda_token: {
+        Args: { _token: string }
+        Returns: string
+      }
+      admin_get_barber_agenda_links: {
+        Args: { _barber_ids: string[] }
+        Returns: {
+          barber_id: string
+          token: string
+        }[]
+      }
+      admin_rotate_barber_agenda_link: {
+        Args: { _barber_id: string }
+        Returns: string
+      }
       admin_set_barbershop_status: {
         Args: {
           _admin_user_id: string
@@ -1004,13 +1056,13 @@ export type Database = {
         }[]
       }
       is_shop_owner: { Args: { _shop: string }; Returns: boolean }
-      request_my_barbershop_deletion: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
       preview_my_barbershop_deletion: {
         Args: Record<PropertyKey, never>
         Returns: Json
+      }
+      request_my_barbershop_deletion: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       reschedule_my_customer_appointment: {
         Args: { _appointment_id: string; _date: string; _time: string }

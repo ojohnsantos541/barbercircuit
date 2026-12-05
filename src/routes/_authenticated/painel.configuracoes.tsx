@@ -316,12 +316,14 @@ function Config() {
         <Panel title="Zona de perigo">
           <div className="space-y-4">
             <div className="border-t border-border pt-4">
-              <p className="mb-3 text-sm text-muted-foreground">
-                Primeiro registre a solicitação. Para confirmar, informe sua senha atual ou saia e entre novamente, inclusive com Google, e confirme em até 10 minutos. A confirmação final remove a conta e os dados da barbearia.
-              </p>
+              <div className="mb-4 space-y-2 text-sm text-muted-foreground">
+                <p><strong>Etapa 1:</strong> registre a solicitação. Nenhum dado será apagado nessa etapa.</p>
+                <p><strong>Etapa 2:</strong> para confirmar a exclusão, você precisará confirmar sua identidade e digitar o nome da barbearia no aviso que aparecerá na tela.</p>
+              </div>
               <div className="mb-4 max-w-sm space-y-1.5">
-                <Label htmlFor="deletion-password">Senha atual (opcional se você acabou de entrar)</Label>
-                <Input id="deletion-password" type="password" autoComplete="current-password" value={deletionPassword} disabled={executeDeletionMutation.isPending} onChange={(event) => setDeletionPassword(event.target.value)} />
+                <Label htmlFor="deletion-password">Senha da sua conta BarberCircuit (não é o nome da barbearia)</Label>
+                <Input id="deletion-password" type="password" autoComplete="current-password" value={deletionPassword} disabled={executeDeletionMutation.isPending} onChange={(event) => setDeletionPassword(event.target.value)} placeholder="Digite sua senha de acesso" />
+                <p className="text-xs text-muted-foreground">Digite a mesma senha usada para entrar no BarberCircuit. Se você entrou novamente há menos de 10 minutos, pode deixar este campo vazio. Se usa Google, saia e entre novamente com Google.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -341,7 +343,7 @@ function Config() {
                   variant="destructive"
                   disabled={executeDeletionMutation.isPending}
                   onClick={() => {
-                    const confirmation = window.prompt(`Esta ação é definitiva. Digite exatamente "${shop.name}" para excluir a conta e a barbearia.`);
+                    const confirmation = window.prompt(`CONFIRMAÇÃO DO NOME\n\nDigite somente o nome da barbearia, exatamente assim:\n${shop.name}\n\nNão digite sua senha neste campo.`);
                     if (confirmation === null) return;
                     if (confirmation.trim() !== shop.name) {
                       toast.error("O nome digitado não corresponde ao nome da barbearia.");

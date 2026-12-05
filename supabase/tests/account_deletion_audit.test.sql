@@ -132,6 +132,18 @@ SELECT is(
   'claim records running execution state'
 );
 
+SELECT ok(
+  (SELECT deletion_report ? 'completed_steps'
+      AND NOT (deletion_report ? 'step_details')
+      AND NOT (deletion_report ? 'heartbeat_at')
+      AND NOT (deletion_report ? 'files')
+      AND NOT (deletion_report ? 'records')
+   FROM public.account_deletion_requests
+   WHERE requester_user_id = '91000000-0000-4000-8000-000000000001'
+   ORDER BY requested_at DESC LIMIT 1),
+  'claim initializes the simplified report without batch checkpoints or detailed inventories'
+);
+
 -- Simulate a persisted partial failure. The claim RPC must not silently retry
 -- a paused or completed execution.
 UPDATE public.account_deletion_requests

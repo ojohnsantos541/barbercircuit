@@ -20,7 +20,7 @@ COMMENT ON COLUMN public.account_deletion_requests.barbershop_slug IS
 COMMENT ON COLUMN public.account_deletion_requests.deletion_started_at IS
   'Timestamp when the deletion execution actually starts.';
 COMMENT ON COLUMN public.account_deletion_requests.deletion_report IS
-  'Structured, non-secret execution report. Counts must distinguish planned, deleted, anonymized and failed operations.';
+  'Simple execution report with completed steps and the point of failure; no automatic retry.';
 
 CREATE OR REPLACE FUNCTION public.request_my_barbershop_deletion()
 RETURNS uuid
@@ -88,8 +88,8 @@ $function$;
 REVOKE ALL ON FUNCTION public.request_my_barbershop_deletion() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.request_my_barbershop_deletion() TO authenticated;
 
--- Atomically reserve an open deletion request so concurrent Edge Function
--- invocations cannot execute destructive steps for the same account.
+-- Atomically reserve an open deletion request. A failed or running execution
+-- is never retried automatically; it requires manual administrative review.
 CREATE OR REPLACE FUNCTION public.claim_account_deletion_execution(
   p_request_id uuid,
   p_requester_user_id uuid,
@@ -117,22 +117,20 @@ BEGIN
   END IF;
 
   v_report := COALESCE(v_request.deletion_report, '{}'::jsonb);
-  IF v_report->>'execution_status' IN ('running', 'paused', 'completed') THEN
+  IF v_report->>'execution_status' IN ('running', 'failed', 'paused', 'completed') THEN
     RETURN false;
   END IF;
 
   UPDATE public.account_deletion_requests
   SET status = 'under_review',
       deletion_started_at = p_started_at,
-      deletion_report = v_report || jsonb_build_object(
+      deletion_report = jsonb_build_object(
         'schema_version', 1,
         'execution_status', 'running',
         'started_at', p_started_at,
-        'steps', '{}'::jsonb,
-        'files', '{}'::jsonb,
-        'records', '{}'::jsonb
+        'completed_steps', '[]'::jsonb
       ),
-      resolution_note = 'Deletion execution is being recorded for administrative audit.'
+      resolution_note = 'Deletion execution started; automatic retries are disabled.'
   WHERE id = p_request_id;
 
   RETURN true;

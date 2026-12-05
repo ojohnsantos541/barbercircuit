@@ -31,14 +31,20 @@ INSERT INTO public.barbers (id, barbershop_id, name, active) VALUES
   ('84000000-0000-4000-8000-000000000002', '82000000-0000-4000-8000-000000000002', 'Barber B public', true),
   ('84000000-0000-4000-8000-000000000003', '82000000-0000-4000-8000-000000000002', 'Barber B private', false);
 
--- The appointment trigger validates each fixture against the real weekly shift
--- and the mandatory five-minute post-appointment interval. Jan 10, 2035 is
+-- The appointment trigger validates each fixture against an explicit monthly
+-- availability record and the mandatory five-minute post-appointment interval. Jan 10, 2035 is
 -- Wednesday (3) and Jan 11, 2035 is Thursday (4), in São Paulo local time.
 INSERT INTO public.barber_weekly_hours (
   barbershop_id, barber_id, day_of_week, start_time, end_time
 ) VALUES
   ('82000000-0000-4000-8000-000000000001', '84000000-0000-4000-8000-000000000001', 3, '08:00', '18:00'),
   ('82000000-0000-4000-8000-000000000002', '84000000-0000-4000-8000-000000000002', 4, '08:00', '18:00');
+
+INSERT INTO public.barber_daily_availability (
+  barbershop_id, barber_id, available_date, is_available, intervals
+) VALUES
+  ('82000000-0000-4000-8000-000000000001', '84000000-0000-4000-8000-000000000001', '2035-01-10', true, '[{"start_time":"08:00","end_time":"18:00"}]'::jsonb),
+  ('82000000-0000-4000-8000-000000000002', '84000000-0000-4000-8000-000000000002', '2035-01-11', true, '[{"start_time":"08:00","end_time":"18:00"}]'::jsonb);
 
 INSERT INTO public.customers (id, barbershop_id, name, email) VALUES
   ('85000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000001', 'Customer A', 'customer-a@example.test'),

@@ -1,4 +1,4 @@
-import { handleRequest } from "../execute-account-deletion/handler.ts";
+import { handleRequest } from "../../execute-account-deletion/handler.ts";
 
 const userId = "91000000-0000-4000-8000-000000000001";
 const shopId = "92000000-0000-4000-8000-000000000001";

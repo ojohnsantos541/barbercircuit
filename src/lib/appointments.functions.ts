@@ -43,17 +43,12 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
   const bufferedEnd = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
   const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
   const availabilityDb = context.supabase as any;
-  const weekday = new Date(`${data.date}T12:00:00Z`).getUTCDay();
-  const [weeklyResult, dailyResult] = await Promise.all([
-    availabilityDb.from("barber_weekly_hours").select("start_time,end_time")
-      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("day_of_week", weekday),
-    availabilityDb.from("barber_daily_availability").select("is_available,intervals")
-      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("available_date", data.date).maybeSingle(),
-  ]);
-  if (weeklyResult.error || dailyResult.error) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
-  const periods = dailyResult.data
-    ? (dailyResult.data.is_available ? dailyResult.data.intervals ?? [] : [])
-    : weeklyResult.data ?? [];
+  const { data: dailyAvailability, error: dailyAvailabilityError } = await availabilityDb
+    .from("barber_daily_availability").select("is_available,intervals")
+    .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+    .eq("available_date", data.date).maybeSingle();
+  if (dailyAvailabilityError) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
+  const periods = dailyAvailability?.is_available ? dailyAvailability.intervals ?? [] : [];
   const localEndDate = new Date(ends);
   const localEndDateKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(localEndDate);
   if (localEndDateKey !== data.date || !fitsShiftWithBuffer(data.time, svc.duration_minutes, periods)) {
@@ -106,17 +101,12 @@ export const updateAppointment = createServerFn({ method: "POST" }).middleware([
   const bufferedEnd = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
   const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
   const availabilityDb = context.supabase as any;
-  const weekday = new Date(`${data.date}T12:00:00Z`).getUTCDay();
-  const [weeklyResult, dailyResult] = await Promise.all([
-    availabilityDb.from("barber_weekly_hours").select("start_time,end_time")
-      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("day_of_week", weekday),
-    availabilityDb.from("barber_daily_availability").select("is_available,intervals")
-      .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).eq("available_date", data.date).maybeSingle(),
-  ]);
-  if (weeklyResult.error || dailyResult.error) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
-  const periods = dailyResult.data
-    ? (dailyResult.data.is_available ? dailyResult.data.intervals ?? [] : [])
-    : weeklyResult.data ?? [];
+  const { data: dailyAvailability, error: dailyAvailabilityError } = await availabilityDb
+    .from("barber_daily_availability").select("is_available,intervals")
+    .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
+    .eq("available_date", data.date).maybeSingle();
+  if (dailyAvailabilityError) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
+  const periods = dailyAvailability?.is_available ? dailyAvailability.intervals ?? [] : [];
   const localEndDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ends));
   if (localEndDate !== data.date || !fitsShiftWithBuffer(data.time, svc.duration_minutes, periods)) {
     throw new Error("O atendimento e o intervalo obrigatório de 5 minutos precisam caber no turno de trabalho.");

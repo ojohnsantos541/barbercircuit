@@ -27,10 +27,10 @@ async function listFiles(admin: SupabaseClient, bucket: string, folder = "", dep
     const { data, error } = await admin.storage.from(bucket).list(folder, {
       limit: 1000, offset, sortBy: { column: "name", order: "asc" },
     });
-    if (error) throw new Error(\`Could not list \${bucket}: \${error.message}\`);
+    if (error) throw new Error(`Could not list ${bucket}: ${error.message}`);
     if (!data?.length) break;
     for (const item of data) {
-      const path = folder ? \`\${folder}/\${item.name}\` : item.name;
+      const path = folder ? `${folder}/${item.name}` : item.name;
       if (item.id === null) result.push(...await listFiles(admin, bucket, path, depth + 1));
       else result.push(path);
     }
@@ -51,7 +51,7 @@ async function fetchAllRows<T>(
   let offset = 0;
   while (true) {
     const { data, error } = await queryPage(offset, offset + pageSize - 1);
-    if (error) throw new Error(\`Could not read deletion records: \${error.message}\`);
+    if (error) throw new Error(`Could not read deletion records: ${error.message}`);
     const page = data ?? [];
     rows.push(...page);
     if (page.length < pageSize) break;
@@ -65,7 +65,7 @@ async function removeFiles(admin: SupabaseClient, bucket: string, paths: string[
     const batch = paths.slice(index, index + 100);
     if (!batch.length) continue;
     const { error } = await admin.storage.from(bucket).remove(batch);
-    if (error) throw new Error(\`Could not remove files from \${bucket}: \${error.message}\`);
+    if (error) throw new Error(`Could not remove files from ${bucket}: ${error.message}`);
   }
 }
 
@@ -74,7 +74,7 @@ export async function handleRequest(request: Request) {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
   const authorization = request.headers.get("Authorization") ?? "";
-  const token = authorization.replace(/^Bearer\\s+/i, "");
+  const token = authorization.replace(/^Bearer\s+/i, "");
   if (!token || token === authorization) return json({ error: "Authentication required.", code: "INVALID_SESSION" }, 401);
 
   const url = Deno.env.get("SUPABASE_URL");
@@ -84,7 +84,7 @@ export async function handleRequest(request: Request) {
 
   const userClient = createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: \`Bearer \${token}\` } },
+    global: { headers: { Authorization: `Bearer ${token}` } },
   });
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -170,7 +170,7 @@ export async function handleRequest(request: Request) {
   ): Promise<number> => {
     const query = filters(admin.from(table).update(values, { count: "exact" }));
     const { count, error } = await query.select("id");
-    if (error) throw new Error(\`Could not update \${table}: \${error.message}\`);
+    if (error) throw new Error(`Could not update ${table}: ${error.message}`);
     return count ?? 0;
   };
 
@@ -182,7 +182,7 @@ export async function handleRequest(request: Request) {
   ): Promise<number> => {
     const query = filters(admin.from(table).delete({ count: "exact" }));
     const { count, error } = await query.select("id");
-    if (error) throw new Error(\`Could not delete \${table}: \${error.message}\`);
+    if (error) throw new Error(`Could not delete ${table}: ${error.message}`);
     return count ?? 0;
   };
 
@@ -194,7 +194,7 @@ export async function handleRequest(request: Request) {
     await runStep("verify_barbershop", async () => {
       const { data, error } = await admin.from("barbershops")
         .select("id, owner_user_id").eq("id", deletionRequest.barbershop_id).maybeSingle();
-      if (error) throw new Error(\`Could not verify barbershop: \${error.message}\`);
+      if (error) throw new Error(`Could not verify barbershop: ${error.message}`);
       if (!data || data.owner_user_id !== userId) {
         throw new Error("The requested barbershop was not found for this account.");
       }
@@ -287,13 +287,13 @@ export async function handleRequest(request: Request) {
     await runStep("delete_barbershop", async () => {
       const { count, error } = await admin.from("barbershops")
         .delete({ count: "exact" }).eq("id", shop!.id).eq("owner_user_id", userId).select("id");
-      if (error) throw new Error(\`Could not delete barbershop data: \${error.message}\`);
+      if (error) throw new Error(`Could not delete barbershop data: ${error.message}`);
       if (count !== 1) throw new Error("The owned barbershop was not deleted; account deletion cannot continue.");
     });
 
     await runStep("delete_auth_user", async () => {
       const { error } = await admin.auth.admin.deleteUser(userId);
-      if (error) throw new Error(\`Could not delete authentication account: \${error.message}\`);
+      if (error) throw new Error(`Could not delete authentication account: ${error.message}`);
     });
 
     currentStep = "complete_audit";

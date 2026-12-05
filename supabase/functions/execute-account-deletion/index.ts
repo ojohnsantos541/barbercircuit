@@ -83,13 +83,21 @@ Deno.serve(async (request) => {
   const userId = authData.user.id;
   const { data: deletionRequest, error: requestError } = await admin
     .from("account_deletion_requests")
-    .select("id, barbershop_id, status")
+    .select("id, barbershop_id, status, deletion_report")
     .eq("requester_user_id", userId)
     .in("status", ["pending", "under_review"])
     .order("requested_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (requestError || !deletionRequest) return json({ error: "No open deletion request was found." }, 409);
+
+  const previousReport = deletionRequest.deletion_report as { execution_status?: string } | null;
+  if (previousReport?.execution_status === "paused" || previousReport?.execution_status === "running") {
+    return json({
+      error: "This deletion has a previous or active execution and requires administrative review.",
+      status: "under_review",
+    }, 409);
+  }
 
   const startedAt = new Date().toISOString();
   const report: DeletionReport = {

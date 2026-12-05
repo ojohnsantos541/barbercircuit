@@ -22,6 +22,15 @@ INSERT INTO auth.users (
   now(),
   '{}'::jsonb,
   '{"full_name":"Journey Customer"}'::jsonb
+), (
+  '81000000-0000-4000-8000-000000000002',
+  'authenticated',
+  'authenticated',
+  'journey-owner@example.test',
+  '',
+  now(),
+  '{}'::jsonb,
+  '{"full_name":"Journey Shop Owner"}'::jsonb
 );
 
 INSERT INTO public.barbershops (id, name, slug, owner_user_id, is_active)
@@ -29,7 +38,7 @@ VALUES (
   '82000000-0000-4000-8000-000000000001',
   'Booking Journey Shop',
   'booking-journey-shop',
-  '81000000-0000-4000-8000-000000000001',
+  '81000000-0000-4000-8000-000000000002',
   true
 );
 

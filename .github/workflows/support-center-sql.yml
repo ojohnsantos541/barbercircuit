@@ -15,6 +15,7 @@ on:
       - "supabase/migrations/**"
       - "supabase/tests/**"
       - "supabase/config.toml"
+      - "supabase/functions/**"
       - ".github/workflows/support-center-sql.yml"
   workflow_dispatch:
     inputs:

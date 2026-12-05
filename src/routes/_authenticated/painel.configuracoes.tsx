@@ -28,6 +28,7 @@ function Config() {
   const [slugEdited, setSlugEdited] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoInputKey, setLogoInputKey] = useState(0);
+  const [deletionPassword, setDeletionPassword] = useState("");
   const qc = useQueryClient();
   const save = useServerFn(updateMyShop);
   const createShop = useServerFn(createMyShop);
@@ -107,6 +108,7 @@ function Config() {
       window.location.assign("/");
     },
     onError: (cause) => toast.error(cause instanceof Error ? cause.message : "Não foi possível concluir a exclusão."),
+    onSettled: () => setDeletionPassword(""),
   });
 
   const saveMutation = useMutation({
@@ -294,6 +296,11 @@ function Config() {
               <div className="mb-4 space-y-2 text-sm text-muted-foreground">
                 <p>Para excluir sua conta e sua barbearia imediatamente, confirme a operação e informe sua senha. Não há etapa de solicitação nem fila de aprovação. A senha é obrigatória mesmo que você já esteja conectado.</p>
               </div>
+              <div className="mb-4 max-w-sm space-y-1.5">
+                <Label htmlFor="deletion-password">Senha da sua conta BarberCircuit</Label>
+                <Input id="deletion-password" type="password" autoComplete="current-password" value={deletionPassword} disabled={executeDeletionMutation.isPending} onChange={(event) => setDeletionPassword(event.target.value)} placeholder="Digite sua senha atual" />
+                <p className="text-xs text-muted-foreground">A senha é obrigatória para confirmar a exclusão, mesmo que você já esteja conectado.</p>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -302,13 +309,11 @@ function Config() {
                   onClick={() => {
                     const confirmed = window.confirm(`CONFIRMAÇÃO FINAL: deseja excluir permanentemente sua conta e a barbearia "${shop.name}"? Essa ação não pode ser desfeita. Os registros necessários de auditoria serão preservados anonimizados. Você precisará informar sua senha para concluir. Deseja continuar?`);
                     if (!confirmed) return;
-                    const password = window.prompt("Digite a senha atual da sua conta BarberCircuit para confirmar a exclusão definitiva:");
-                    if (password === null) return;
-                    if (password.length === 0) {
-                      toast.error("A senha é obrigatória para concluir a exclusão.");
+                    if (deletionPassword.length === 0) {
+                      toast.error("Digite sua senha para concluir a exclusão.");
                       return;
                     }
-                    executeDeletionMutation.mutate(password);
+                    executeDeletionMutation.mutate(deletionPassword);
                   }}
                 >
                   {executeDeletionMutation.isPending ? "Excluindo dados..." : "Excluir conta e barbearia definitivamente"}

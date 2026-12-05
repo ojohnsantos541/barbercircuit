@@ -61,6 +61,25 @@ function Config() {
       if (reauthError || !reauthData.session || reauthData.user?.id !== userData.user.id) {
         throw new Error("Senha incorreta ou não foi possível confirmar sua identidade. Nenhum dado foi excluído.");
       }
+      // Create or reuse the authenticated owner's open request before invoking
+      // the server-side deletion. This keeps retries safe if the network drops.
+      const { data: openRequest, error: openRequestError } = await supabase
+        .from("account_deletion_requests")
+        .select("id")
+        .eq("requester_user_id", userData.user.id)
+        .in("status", ["pending", "under_review"])
+        .limit(1)
+        .maybeSingle();
+      if (openRequestError) {
+        throw new Error("Não foi possível preparar a exclusão. Nenhum dado foi removido.");
+      }
+      if (!openRequest) {
+        const { error: createRequestError } = await supabase.rpc("request_my_barbershop_deletion");
+        if (createRequestError) {
+          throw new Error("Não foi possível registrar a solicitação de exclusão. Nenhum dado foi removido.");
+        }
+      }
+
       const { data, error } = await supabase.functions.invoke("execute-account-deletion", {
         body: {},
         headers: { Authorization: `Bearer ${reauthData.session.access_token}` },

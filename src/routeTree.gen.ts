@@ -18,6 +18,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminSuporteRouteImport } from './routes/admin.suporte'
+import { Route as AdminAuditoriaRouteImport } from './routes/admin.auditoria'
 import { Route as AgendaTokenRouteImport } from './routes/agenda.$token'
 import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
 import { Route as AuthOwnerGoogleRouteImport } from './routes/auth_.owner-google'
@@ -77,6 +78,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminSuporteRoute = AdminSuporteRouteImport.update({
   id: '/suporte',
   path: '/suporte',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuditoriaRoute = AdminAuditoriaRouteImport.update({
+  id: '/auditoria',
+  path: '/auditoria',
   getParentRoute: () => AdminRoute,
 } as any)
 const AgendaTokenRoute = AgendaTokenRouteImport.update({
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/painel': typeof AuthenticatedPainelRouteWithChildren
   '/admin/suporte': typeof AdminSuporteRoute
+  '/admin/auditoria': typeof AdminAuditoriaRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/auth/google': typeof AuthGoogleRoute
   '/auth/owner-google': typeof AuthOwnerGoogleRoute
@@ -203,6 +210,7 @@ export interface FileRoutesByTo {
   '/minha-conta': typeof MinhaContaRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin/suporte': typeof AdminSuporteRoute
+  '/admin/auditoria': typeof AdminAuditoriaRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/auth/google': typeof AuthGoogleRoute
   '/auth/owner-google': typeof AuthOwnerGoogleRoute
@@ -231,6 +239,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRouteWithChildren
   '/admin/suporte': typeof AdminSuporteRoute
+  '/admin/auditoria': typeof AdminAuditoriaRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/auth_/google': typeof AuthGoogleRoute
   '/auth_/owner-google': typeof AuthOwnerGoogleRoute
@@ -259,6 +268,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/painel'
     | '/admin/suporte'
+    | '/admin/auditoria'
     | '/agenda/$token'
     | '/auth/google'
     | '/auth/owner-google'
@@ -283,6 +293,7 @@ export interface FileRouteTypes {
     | '/minha-conta'
     | '/reset-password'
     | '/admin/suporte'
+    | '/admin/auditoria'
     | '/agenda/$token'
     | '/auth/google'
     | '/auth/owner-google'
@@ -567,11 +578,13 @@ const AuthenticatedRouteRouteWithChildren =
 
 interface AdminRouteChildren {
   AdminSuporteRoute: typeof AdminSuporteRoute
+  AdminAuditoriaRoute: typeof AdminAuditoriaRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminSuporteRoute: AdminSuporteRoute,
+  AdminAuditoriaRoute: AdminAuditoriaRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 

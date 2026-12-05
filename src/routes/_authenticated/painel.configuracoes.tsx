@@ -296,11 +296,6 @@ function Config() {
               <div className="mb-4 space-y-2 text-sm text-muted-foreground">
                 <p>Para excluir sua conta e sua barbearia imediatamente, confirme a operação e informe sua senha. Não há etapa de solicitação nem fila de aprovação. A senha é obrigatória mesmo que você já esteja conectado.</p>
               </div>
-              <div className="mb-4 max-w-sm space-y-1.5">
-                <Label htmlFor="deletion-password">Senha da sua conta BarberCircuit</Label>
-                <Input id="deletion-password" type="password" autoComplete="current-password" value={deletionPassword} disabled={executeDeletionMutation.isPending} onChange={(event) => setDeletionPassword(event.target.value)} placeholder="Digite sua senha atual" />
-                <p className="text-xs text-muted-foreground">A senha é obrigatória para confirmar a exclusão, mesmo que você já esteja conectado.</p>
-              </div>
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -318,6 +313,11 @@ function Config() {
                 >
                   {executeDeletionMutation.isPending ? "Excluindo dados..." : "Excluir conta e barbearia definitivamente"}
                 </Button>
+              </div>
+              <div className="mt-4 max-w-sm space-y-1.5">
+                <Label htmlFor="deletion-password">Senha da sua conta BarberCircuit</Label>
+                <Input id="deletion-password" type="password" autoComplete="current-password" value={deletionPassword} disabled={executeDeletionMutation.isPending} onChange={(event) => setDeletionPassword(event.target.value)} placeholder="Digite sua senha atual" />
+                <p className="text-xs text-muted-foreground">A senha é obrigatória para confirmar a exclusão, mesmo que você já esteja conectado.</p>
               </div>
             </div>
           </div>

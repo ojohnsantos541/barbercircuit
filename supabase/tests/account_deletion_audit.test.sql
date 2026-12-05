@@ -224,7 +224,7 @@ SELECT is(
 );
 SELECT is(
   (SELECT count(*)::int FROM public.barbershop_status_history
-   WHERE reason IS NULL AND barbershop_id IS NULL AND actor_user_id IS NULL),
+   WHERE reason = 'Synthetic audit fixture' AND barbershop_id IS NULL AND actor_user_id IS NULL),
   1,
   'barbershop status audit row survives with detached shop and anonymized actor'
 );

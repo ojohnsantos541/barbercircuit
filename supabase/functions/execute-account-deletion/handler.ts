@@ -185,7 +185,7 @@ export async function handleRequest(request: Request) {
       started_at: report.step_details[step]?.started_at ?? now,
       completed_at: now,
     };
-    if (report.current_step === step) delete report.current_step;
+    delete report.current_step;
     await saveReport();
   };
 
@@ -211,7 +211,8 @@ export async function handleRequest(request: Request) {
       report.files[bucket] ??= { removed_count: 0 };
       report.files[bucket].removed_count += count;
     }
-    report.current_step = `storage:${bucket}:batch:${index + 1}`;
+    currentStep = key;
+    report.current_step = key;
     await saveReport();
   };
 

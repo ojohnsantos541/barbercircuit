@@ -44,6 +44,7 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
   const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- schedule tables are not yet represented in the generated database types.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- schedule tables are not yet represented in the generated database types.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- schedule tables are not yet represented in the generated database types.
   const availabilityDb = context.supabase as any;
   const { data: dailyAvailability, error: dailyAvailabilityError } = await availabilityDb
     .from("barber_daily_availability").select("is_available,intervals")
@@ -102,6 +103,7 @@ export const updateAppointment = createServerFn({ method: "POST" }).middleware([
   const ends = new Date(new Date(starts).getTime() + svc.duration_minutes * 60000).toISOString();
   const bufferedEnd = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
   const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- schedule tables are not yet represented in the generated database types.
   const availabilityDb = context.supabase as any;
   const { data: dailyAvailability, error: dailyAvailabilityError } = await availabilityDb
     .from("barber_daily_availability").select("is_available,intervals")
@@ -160,6 +162,7 @@ export const getAppointmentHistory = createServerFn({ method: "POST" })
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     const db = context.supabase as any;
     const { data: rows, error } = await db.from("appointment_history")
       .select("id, appointment_id, event_type, actor_name, actor_type, created_at, occurred_at, new_values")
@@ -175,6 +178,7 @@ export const getRecentAppointmentHistory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const shopId = await shopOf(context);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     const db = context.supabase as any;
     const { data: rows, error } = await db.from("appointment_history")
       .select("id, appointment_id, event_type, actor_name, actor_type, created_at, occurred_at, new_values")
@@ -203,6 +207,7 @@ export const getAppointmentHistoryForDate = createServerFn({ method: "POST" })
     const nextDate = new Date(data.date + "T12:00:00Z");
     nextDate.setUTCDate(nextDate.getUTCDate() + 1);
     const end = spInstant(nextDate.toISOString().slice(0, 10), "00:00");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     const db = context.supabase as any;
     const { data: rows, error } = await db.from("appointment_history")
       .select("id, appointment_id, event_type, actor_name, actor_type, occurred_at, old_values, new_values")

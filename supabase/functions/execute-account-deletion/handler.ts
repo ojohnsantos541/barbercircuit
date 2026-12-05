@@ -11,23 +11,12 @@ const json = (body: unknown, status = 200) =>
 
 type DeletionReport = {
   schema_version: number;
-  execution_status: "running" | "completed" | "paused";
+  execution_status: "running" | "completed" | "failed";
   started_at: string;
   finished_at?: string;
+  completed_steps: string[];
   failure_step?: string;
   failure_code?: string;
-  steps: Record<string, boolean>;
-  step_details: Record<string, {
-    status: "started" | "completed";
-    started_at: string;
-    completed_at?: string;
-    planned_count?: number;
-    removed_count?: number;
-  }>;
-  heartbeat_at: string;
-  current_step?: string;
-  files: Record<string, { removed_count: number }>;
-  records: Record<string, { affected_count: number }>;
 };
 
 async function listFiles(admin: SupabaseClient, bucket: string, folder = "", depth = 0): Promise<string[]> {
@@ -46,7 +35,7 @@ async function listFiles(admin: SupabaseClient, bucket: string, folder = "", dep
       else result.push(path);
     }
     if (data.length < 1000) break;
-    offset += data.length;
+    offset += 1000;
   }
   return result;
 }
@@ -71,25 +60,13 @@ async function fetchAllRows<T>(
   return rows;
 }
 
-async function removeFiles(
-  admin: SupabaseClient,
-  bucket: string,
-  paths: string[],
-  onBatch?: (index: number, phase: "started" | "completed", count: number) => Promise<void>,
-): Promise<number> {
-  let removed = 0;
-  for (let i = 0; i < paths.length; i += 100) {
-    const batch = paths.slice(i, i + 100);
+async function removeFiles(admin: SupabaseClient, bucket: string, paths: string[]): Promise<void> {
+  for (let index = 0; index < paths.length; index += 100) {
+    const batch = paths.slice(index, index + 100);
     if (!batch.length) continue;
-    const batchIndex = Math.floor(i / 100);
-    await onBatch?.(batchIndex, "started", batch.length);
-    const { data, error } = await admin.storage.from(bucket).remove(batch);
+    const { error } = await admin.storage.from(bucket).remove(batch);
     if (error) throw new Error(`Could not remove files from ${bucket}: ${error.message}`);
-    const removedInBatch = data?.length ?? 0;
-    removed += removedInBatch;
-    await onBatch?.(batchIndex, "completed", removedInBatch);
   }
-  return removed;
 }
 
 export async function handleRequest(request: Request) {
@@ -113,8 +90,7 @@ export async function handleRequest(request: Request) {
 
   const { data: authData, error: authError } = await userClient.auth.getUser(token);
   if (authError || !authData.user) return json({ error: "Invalid session.", code: "INVALID_SESSION" }, 401);
-  const now = Math.floor(Date.now() / 1000);
-  if (!hasRecentAuthentication(token, authData.user.id, now)) {
+  if (!hasRecentAuthentication(token, authData.user.id, Math.floor(Date.now() / 1000))) {
     return json({ error: "Sign in again before completing account deletion.", code: "RECENT_AUTH_REQUIRED" }, 401);
   }
 
@@ -130,109 +106,61 @@ export async function handleRequest(request: Request) {
   if (requestError || !deletionRequest) return json({ error: "No open deletion request was found." }, 409);
 
   const previousReport = deletionRequest.deletion_report as { execution_status?: string } | null;
-  if (previousReport?.execution_status === "paused" || previousReport?.execution_status === "running") {
+  if (["running", "failed", "paused", "completed"].includes(previousReport?.execution_status ?? "")) {
     return json({
-      error: "This deletion has a previous or active execution and requires administrative review.",
+      error: "This deletion already has an execution result and requires administrative review.",
       status: "under_review",
     }, 409);
   }
 
   const startedAt = new Date().toISOString();
+  const { data: claimed, error: claimError } = await admin.rpc("claim_account_deletion_execution", {
+    p_request_id: deletionRequest.id,
+    p_requester_user_id: userId,
+    p_started_at: startedAt,
+  });
+  if (claimError) {
+    console.error("Could not claim account deletion execution:", claimError);
+    return json({ error: "Could not safely start the deletion process." }, 500);
+  }
+  if (claimed !== true) {
+    return json({
+      error: "This deletion is already running, failed, or no longer eligible for execution.",
+      status: "under_review",
+    }, 409);
+  }
+
   const report: DeletionReport = {
     schema_version: 1,
     execution_status: "running",
     started_at: startedAt,
-    steps: {},
-    step_details: {},
-    heartbeat_at: startedAt,
-    files: {},
-    records: {},
+    completed_steps: [],
   };
   let currentStep = "initialization";
 
-  const saveReport = async (status: "under_review" | "completed" = "under_review") => {
-    report.heartbeat_at = new Date().toISOString();
+  const saveReport = async (
+    status: "under_review" | "completed" = "under_review",
+    resolutionNote = status === "completed"
+      ? "Account deleted; the report lists completed steps."
+      : "Deletion execution is in progress.",
+  ) => {
     const { error } = await admin.from("account_deletion_requests").update({
       status,
       deletion_started_at: startedAt,
       deletion_report: report,
       ...(status === "completed" ? {
-        completed_at: new Date().toISOString(),
-        reviewed_at: new Date().toISOString(),
-        resolution_note: "Account deleted; audit report records completed operations.",
-      } : { resolution_note: "Deletion execution is being recorded for administrative audit." }),
+        completed_at: report.finished_at,
+        reviewed_at: report.finished_at,
+      } : {}),
+      resolution_note: resolutionNote,
     }).eq("id", deletionRequest.id);
-    if (error) throw new Error("Could not persist deletion audit progress.");
+    if (error) throw new Error("Could not persist deletion audit report.");
   };
 
-  const beginStep = async (step: string) => {
-    currentStep = step;
-    report.current_step = step;
-    const previous = report.step_details[step];
-    report.step_details[step] = {
-      status: "started",
-      started_at: previous?.started_at ?? new Date().toISOString(),
-    };
-    await saveReport();
-  };
-
-  const markStep = async (step: string) => {
-    const now = new Date().toISOString();
-    const checkpointAliases: Record<string, string> = {
-      barbershop_verified: "verify_barbershop",
-      support_records_read: "read_support_records",
-      support_files_removed: "remove_support_files",
-      barbershop_files_removed: "remove_barbershop_files",
-      shop_appointment_history_anonymized: "anonymize_shop_appointment_history",
-      shop_status_history_anonymized: "anonymize_shop_status_history",
-      user_appointment_history_anonymized: "anonymize_user_appointment_history",
-      user_status_history_anonymized: "anonymize_user_status_history",
-      ticket_messages_anonymized: "anonymize_ticket_messages",
-      support_tickets_anonymized: "anonymize_support_tickets",
-      ticket_attachment_rows_deleted: "delete_ticket_attachment_rows",
-      user_support_messages_anonymized: "anonymize_user_support_messages",
-      user_attachment_rows_deleted: "delete_user_attachment_rows",
-      barbershop_deleted: "delete_barbershop",
-      auth_user_deleted: "delete_auth_user",
-    };
-    const checkpointKey = checkpointAliases[step] ?? step;
-    const previous = report.step_details[checkpointKey];
-    report.steps[step] = true;
-    report.step_details[checkpointKey] = {
-      ...previous,
-      status: "completed",
-      started_at: previous?.started_at ?? now,
-      completed_at: now,
-    };
-    delete report.current_step;
-    currentStep = checkpointKey;
-    await saveReport();
-  };
-
-  const checkpointStorageBatch = async (
-    bucket: string,
-    index: number,
-    phase: "started" | "completed",
-    count: number,
-  ) => {
-    const key = `storage:${bucket}:batch:${index + 1}`;
-    const now = new Date().toISOString();
-    const previous = report.step_details[key];
-    report.step_details[key] = phase === "started"
-      ? { status: "started", started_at: previous?.started_at ?? now, planned_count: count }
-      : {
-        status: "completed",
-        started_at: previous?.started_at ?? now,
-        completed_at: now,
-        planned_count: previous?.planned_count ?? count,
-        removed_count: count,
-      };
-    if (phase === "completed") {
-      report.files[bucket] ??= { removed_count: 0 };
-      report.files[bucket].removed_count += count;
-    }
-    currentStep = key;
-    report.current_step = key;
+  const runStep = async (name: string, action: () => Promise<void>) => {
+    currentStep = name;
+    await action();
+    report.completed_steps.push(name);
     await saveReport();
   };
 
@@ -261,212 +189,135 @@ export async function handleRequest(request: Request) {
     return count ?? 0;
   };
 
-  const { data: claimed, error: claimError } = await admin.rpc("claim_account_deletion_execution", {
-    p_request_id: deletionRequest.id,
-    p_requester_user_id: userId,
-    p_started_at: startedAt,
-  });
-  if (claimError) {
-    console.error("Could not claim account deletion execution:", claimError);
-    return json({ error: "Could not safely start the deletion process." }, 500);
-  }
-  if (claimed !== true) {
-    return json({
-      error: "This deletion is already running, paused, or no longer eligible for execution.",
-      status: "under_review",
-    }, 409);
-  }
-
   try {
-    currentStep = "initialization";
-    currentStep = "verify_barbershop";
-    await beginStep("verify_barbershop");
-    const { data: shop, error: shopError } = await admin.from("barbershops")
-      .select("id, owner_user_id").eq("id", deletionRequest.barbershop_id).maybeSingle();
-    if (shopError) throw new Error(`Could not verify barbershop: ${shopError.message}`);
-    if (shop && shop.owner_user_id !== userId) throw new Error("Deletion request does not match the shop owner.");
-    await markStep("barbershop_verified");
+    let allTicketIds: string[] = [];
+    let attachmentPaths: string[] = [];
 
-    currentStep = "read_support_records";
-    await beginStep("read_support_records");
-    const userTickets = await fetchAllRows<{ id: string }>((from, to) =>
-      admin.from("support_tickets").select("id")
-        .eq("requester_user_id", userId).range(from, to));
-    const userTicketIds = userTickets.map((ticket) => ticket.id);
-
-    const shopTickets = shop
-      ? await fetchAllRows<{ id: string }>((from, to) =>
-        admin.from("support_tickets").select("id")
-          .eq("barbershop_id", shop.id).range(from, to))
-      : [];
-    const shopTicketIds = shopTickets.map((ticket) => ticket.id);
-    const allTicketIds = [...new Set([...userTicketIds, ...shopTicketIds])];
-
-    const userAttachments = await fetchAllRows<{ object_path: string }>((from, to) =>
-      admin.from("support_attachments").select("object_path")
-        .eq("uploaded_by", userId).range(from, to));
-    const ticketAttachments = allTicketIds.length
-      ? await fetchAllRows<{ object_path: string }>((from, to) =>
-        admin.from("support_attachments").select("object_path")
-          .in("ticket_id", allTicketIds).range(from, to))
-      : [];
-
-    const attachmentPaths = [...new Set([
-      ...userAttachments.map((row) => row.object_path),
-      ...ticketAttachments.map((row) => row.object_path),
-    ].filter(Boolean))];
-    await markStep("support_records_read");
-
-    currentStep = "remove_support_files";
-    await beginStep("remove_support_files");
-    report.files["support-attachments"] = { removed_count: 0 };
-    await removeFiles(admin, "support-attachments", attachmentPaths,
-      (index, phase, count) => checkpointStorageBatch("support-attachments", index, phase, count));
-    await markStep("support_files_removed");
-
-    if (shop) {
-      currentStep = "remove_barbershop_files";
-    await beginStep("remove_barbershop_files");
-      for (const bucket of ["barber-photos", "service-photos", "barbershop-logos"]) {
-        const paths = await listFiles(admin, bucket, shop.id);
-        report.files[bucket] = { removed_count: 0 };
-        await removeFiles(admin, bucket, paths,
-          (index, phase, count) => checkpointStorageBatch(bucket, index, phase, count));
+    await runStep("verify_barbershop", async () => {
+      const { data, error } = await admin.from("barbershops")
+        .select("id, owner_user_id").eq("id", deletionRequest.barbershop_id).maybeSingle();
+      if (error) throw new Error(`Could not verify barbershop: ${error.message}`);
+      if (!data || data.owner_user_id !== userId) {
+        throw new Error("The requested barbershop was not found for this account.");
       }
-      await markStep("barbershop_files_removed");
+    });
 
-      currentStep = "anonymize_shop_appointment_history";
-    await beginStep("anonymize_shop_appointment_history");
-      report.records.appointment_history_shop = {
-        affected_count: await updateCount("appointment_history", {
-          actor_user_id: null, actor_name: "Usuário removido", old_values: null, new_values: null,
-        }, (query) => query.eq("barbershop_id", shop.id)),
-      };
-      await markStep("shop_appointment_history_anonymized");
+    await runStep("read_support_records", async () => {
+      const userTickets = await fetchAllRows<{ id: string }>((from, to) =>
+        admin.from("support_tickets").select("id").eq("requester_user_id", userId).range(from, to));
+      const shopTickets = await fetchAllRows<{ id: string }>((from, to) =>
+        admin.from("support_tickets").select("id").eq("barbershop_id", deletionRequest.barbershop_id).range(from, to));
+      allTicketIds = [...new Set([...userTickets, ...shopTickets].map((ticket) => ticket.id))];
 
-      currentStep = "anonymize_shop_status_history";
-    await beginStep("anonymize_shop_status_history");
-      report.records.barbershop_status_history_shop = {
-        affected_count: await updateCount("barbershop_status_history", {
-          actor_user_id: null, reason: null,
-        }, (query) => query.eq("barbershop_id", shop.id)),
-      };
-      await markStep("shop_status_history_anonymized");
-    }
+      const userAttachments = await fetchAllRows<{ object_path: string }>((from, to) =>
+        admin.from("support_attachments").select("object_path").eq("uploaded_by", userId).range(from, to));
+      const ticketAttachments = allTicketIds.length
+        ? await fetchAllRows<{ object_path: string }>((from, to) =>
+          admin.from("support_attachments").select("object_path").in("ticket_id", allTicketIds).range(from, to))
+        : [];
+      attachmentPaths = [...new Set([
+        ...userAttachments.map((row) => row.object_path),
+        ...ticketAttachments.map((row) => row.object_path),
+      ].filter(Boolean))];
+    });
 
-    currentStep = "anonymize_user_appointment_history";
-    await beginStep("anonymize_user_appointment_history");
-    report.records.appointment_history_user = {
-      affected_count: await updateCount("appointment_history", {
+    await runStep("remove_support_files", async () => {
+      await removeFiles(admin, "support-attachments", attachmentPaths);
+    });
+
+    await runStep("remove_barbershop_files", async () => {
+      for (const bucket of ["barber-photos", "service-photos", "barbershop-logos"]) {
+        await removeFiles(admin, bucket, await listFiles(admin, bucket, deletionRequest.barbershop_id));
+      }
+    });
+
+    await runStep("anonymize_shop_appointment_history", async () => {
+      await updateCount("appointment_history", {
         actor_user_id: null, actor_name: "Usuário removido", old_values: null, new_values: null,
-      }, (query) => query.eq("actor_user_id", userId)),
-    };
-    await markStep("user_appointment_history_anonymized");
+      }, (query) => query.eq("barbershop_id", deletionRequest.barbershop_id));
+    });
 
-    currentStep = "anonymize_user_status_history";
-    await beginStep("anonymize_user_status_history");
-    report.records.barbershop_status_history_user = {
-      affected_count: await updateCount("barbershop_status_history", {
+    await runStep("anonymize_shop_status_history", async () => {
+      await updateCount("barbershop_status_history", {
         actor_user_id: null, reason: null,
-      }, (query) => query.eq("actor_user_id", userId)),
-    };
-    await markStep("user_status_history_anonymized");
+      }, (query) => query.eq("barbershop_id", deletionRequest.barbershop_id));
+    });
+
+    await runStep("anonymize_user_appointment_history", async () => {
+      await updateCount("appointment_history", {
+        actor_user_id: null, actor_name: "Usuário removido", old_values: null, new_values: null,
+      }, (query) => query.eq("actor_user_id", userId));
+    });
+
+    await runStep("anonymize_user_status_history", async () => {
+      await updateCount("barbershop_status_history", {
+        actor_user_id: null, reason: null,
+      }, (query) => query.eq("actor_user_id", userId));
+    });
 
     if (allTicketIds.length) {
-      currentStep = "anonymize_ticket_messages";
-    await beginStep("anonymize_ticket_messages");
-      report.records.support_messages_by_ticket = {
-        affected_count: await updateCount("support_messages", {
+      await runStep("anonymize_ticket_messages", async () => {
+        await updateCount("support_messages", {
           sender_user_id: null, body: "Conteúdo removido conforme solicitação de exclusão.",
-        }, (query) => query.in("ticket_id", allTicketIds)),
-      };
-      await markStep("ticket_messages_anonymized");
+        }, (query) => query.in("ticket_id", allTicketIds));
+      });
 
-      currentStep = "anonymize_support_tickets";
-    await beginStep("anonymize_support_tickets");
-      report.records.support_tickets = {
-        affected_count: await updateCount("support_tickets", {
+      await runStep("anonymize_support_tickets", async () => {
+        await updateCount("support_tickets", {
           requester_user_id: null,
           subject: "Solicitação de suporte encerrada",
           description: "Dados pessoais removidos conforme solicitação de exclusão.",
-        }, (query) => query.in("id", allTicketIds)),
-      };
-      await markStep("support_tickets_anonymized");
+        }, (query) => query.in("id", allTicketIds));
+      });
 
-      currentStep = "delete_ticket_attachment_rows";
-    await beginStep("delete_ticket_attachment_rows");
-      report.records.support_attachments_by_ticket = {
-        affected_count: await deleteCount("support_attachments", (query) => query.in("ticket_id", allTicketIds)),
-      };
-      await markStep("ticket_attachment_rows_deleted");
+      await runStep("delete_ticket_attachment_rows", async () => {
+        await deleteCount("support_attachments", (query) => query.in("ticket_id", allTicketIds));
+      });
     }
 
-    currentStep = "anonymize_user_support_messages";
-    await beginStep("anonymize_user_support_messages");
-    report.records.support_messages_by_sender = {
-      affected_count: await updateCount("support_messages", {
+    await runStep("anonymize_user_support_messages", async () => {
+      await updateCount("support_messages", {
         sender_user_id: null, body: "Conteúdo removido conforme solicitação de exclusão.",
-      }, (query) => query.eq("sender_user_id", userId)),
-    };
-    await markStep("user_support_messages_anonymized");
+      }, (query) => query.eq("sender_user_id", userId));
+    });
 
-    currentStep = "delete_user_attachment_rows";
-    await beginStep("delete_user_attachment_rows");
-    report.records.support_attachments_by_uploader = {
-      affected_count: await deleteCount("support_attachments", (query) => query.eq("uploaded_by", userId)),
-    };
-    await markStep("user_attachment_rows_deleted");
+    await runStep("delete_user_attachment_rows", async () => {
+      await deleteCount("support_attachments", (query) => query.eq("uploaded_by", userId));
+    });
 
-    if (shop) {
-      currentStep = "delete_barbershop";
-    await beginStep("delete_barbershop");
-      const { count, error: shopDeleteError } = await admin.from("barbershops")
-        .delete({ count: "exact" }).eq("id", shop.id).eq("owner_user_id", userId).select("id");
-      if (shopDeleteError) throw new Error(`Could not delete barbershop data: ${shopDeleteError.message}`);
-      if (count !== 1) {
-        throw new Error("The owned barbershop was not deleted; account deletion cannot continue.");
-      }
-      report.records.barbershops = { affected_count: count };
-      await markStep("barbershop_deleted");
-    }
+    await runStep("delete_barbershop", async () => {
+      const { count, error } = await admin.from("barbershops")
+        .delete({ count: "exact" }).eq("id", deletionRequest.barbershop_id).eq("owner_user_id", userId).select("id");
+      if (error) throw new Error(`Could not delete barbershop data: ${error.message}`);
+      if (count !== 1) throw new Error("The owned barbershop was not deleted; account deletion cannot continue.");
+    });
 
-    currentStep = "delete_auth_user";
-    await beginStep("delete_auth_user");
-    const { error: authDeleteError } = await admin.auth.admin.deleteUser(userId);
-    if (authDeleteError) throw new Error(`Could not delete authentication account: ${authDeleteError.message}`);
-    await markStep("auth_user_deleted");
+    await runStep("delete_auth_user", async () => {
+      const { error } = await admin.auth.admin.deleteUser(userId);
+      if (error) throw new Error(`Could not delete authentication account: ${error.message}`);
+    });
 
     currentStep = "complete_audit";
-    await beginStep("complete_audit");
-    const completedAt = new Date().toISOString();
-    report.steps.complete_audit = true;
-    report.step_details.complete_audit = {
-      ...report.step_details.complete_audit,
-      status: "completed",
-      started_at: report.step_details.complete_audit?.started_at ?? completedAt,
-      completed_at: completedAt,
-    };
-    delete report.current_step;
     report.execution_status = "completed";
-    report.finished_at = completedAt;
+    report.finished_at = new Date().toISOString();
+    report.completed_steps.push("complete_audit");
     await saveReport("completed");
     return json({ success: true });
   } catch (error) {
-    const failureCode = error && typeof error === "object" && "code" in error
+    report.execution_status = "failed";
+    report.failure_step = currentStep;
+    report.failure_code = error && typeof error === "object" && "code" in error
       ? String((error as { code: unknown }).code).slice(0, 80)
       : "EXECUTION_STEP_FAILED";
-    report.execution_status = "paused";
-    report.failure_step = currentStep;
-    report.failure_code = failureCode;
     report.finished_at = new Date().toISOString();
     try {
-      await saveReport("under_review");
+      await saveReport("under_review", "Deletion stopped and requires manual review. Automatic retries are disabled.");
     } catch (auditError) {
       console.error("Could not persist deletion audit failure state:", auditError);
     }
-    console.error("Account deletion paused at step:", currentStep, "code:", failureCode);
+    console.error("Account deletion failed at step:", currentStep, "code:", report.failure_code);
     return json({
-      error: "Deletion stopped and requires administrative review before it can continue.",
+      error: "Deletion stopped and requires administrative review. Automatic retries are disabled.",
       status: "under_review",
       failure_step: currentStep,
     }, 500);

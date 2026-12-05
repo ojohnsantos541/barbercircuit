@@ -24,7 +24,13 @@ function jsonResponse(body: unknown, status = 200, headers: HeadersInit = {}) {
   });
 }
 
-function configureMock(options: { failOnBarberPhotos?: boolean; failOnShopDelete?: boolean; manySupportRecords?: boolean } = {}) {
+function configureMock(options: {
+  failOnBarberPhotos?: boolean;
+  failOnShopDelete?: boolean;
+  claimResult?: boolean;
+  manyTickets?: boolean;
+  manyAttachments?: boolean;
+} = {}) {
   const calls: Array<{ path: string; method: string; body?: Record<string, unknown>; range?: string; search?: string }> = [];
   const originalEnv = {
     url: Deno.env.get("SUPABASE_URL"),
@@ -52,7 +58,8 @@ function configureMock(options: { failOnBarberPhotos?: boolean; failOnShopDelete
     if (url.pathname === "/auth/v1/user" && method === "GET") {
       return jsonResponse({ id: userId, aud: "authenticated", role: "authenticated", email: "synthetic@example.test" });
     }
-    if (url.pathname.startsWith("/auth/v1/admin/users/")) {
+    if (url.pathname.includes("/admin/users")) {
+      console.log("Synthetic auth-admin request:", method, url.pathname);
       return jsonResponse({ user: null });
     }
     if (url.pathname === "/rest/v1/account_deletion_requests" && method === "GET") {
@@ -67,30 +74,26 @@ function configureMock(options: { failOnBarberPhotos?: boolean; failOnShopDelete
       return jsonResponse([]);
     }
     if (url.pathname === "/rest/v1/rpc/claim_account_deletion_execution" && method === "POST") {
-      return jsonResponse(true);
+      return jsonResponse(options.claimResult ?? true);
     }
     if (url.pathname === "/rest/v1/barbershops" && method === "GET") {
       return jsonResponse({ id: shopId, owner_user_id: userId });
     }
-    if (
-      options.manySupportRecords &&
-      method === "GET" &&
-      (url.pathname === "/rest/v1/support_tickets" || url.pathname === "/rest/v1/support_attachments")
-    ) {
+    if (method === "GET" && url.pathname === "/rest/v1/support_tickets" && options.manyTickets) {
       const from = Number(url.searchParams.get("offset") ?? 0);
       const limit = Number(url.searchParams.get("limit") ?? 1000);
       const count = Math.max(0, Math.min(1001 - from, limit));
-      const rows = Array.from({ length: count }, (_, index) =>
-        url.pathname.endsWith("support_tickets")
-          ? { id: `ticket-${from + index}` }
-          : { object_path: `ticket-${from + index}/attachment.png` }
-      );
+      const rows = Array.from({ length: count }, (_, index) => ({ id: `ticket-${from + index}` }));
       return jsonResponse(rows, 200, { "Content-Range": `${from}-${from + count - 1}/1001` });
     }
-    if (
-      url.pathname === "/rest/v1/support_tickets" ||
-      url.pathname === "/rest/v1/support_attachments"
-    ) {
+    if (method === "GET" && url.pathname === "/rest/v1/support_attachments" && options.manyAttachments) {
+      const from = Number(url.searchParams.get("offset") ?? 0);
+      const limit = Number(url.searchParams.get("limit") ?? 1000);
+      const count = Math.max(0, Math.min(250 - from, limit));
+      const rows = Array.from({ length: count }, (_, index) => ({ object_path: `attachment-${from + index}.png` }));
+      return jsonResponse(rows, 200, { "Content-Range": `${from}-${from + count - 1}/250` });
+    }
+    if (url.pathname === "/rest/v1/support_tickets" || url.pathname === "/rest/v1/support_attachments") {
       return jsonResponse([]);
     }
     if (url.pathname.startsWith("/storage/v1/object/list/")) {
@@ -111,6 +114,7 @@ function configureMock(options: { failOnBarberPhotos?: boolean; failOnShopDelete
     if (url.pathname.startsWith("/rest/v1/") && ["PATCH", "DELETE"].includes(method)) {
       return jsonResponse([], 200, { "Content-Range": "*/0" });
     }
+    console.log("Unexpected synthetic request:", method, url.pathname);
     return jsonResponse({ message: `Unexpected mock request: ${method} ${url.pathname}` }, 404);
   };
 
@@ -130,13 +134,17 @@ function configureMock(options: { failOnBarberPhotos?: boolean; failOnShopDelete
   };
 }
 
-Deno.test("Edge Function completes the synthetic deletion and persists the audit report", async () => {
+function deletionRequest() {
+  return new Request("http://localhost/functions/v1/execute-account-deletion", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${makeToken()}` },
+  });
+}
+
+Deno.test("Edge Function completes and saves only the simple execution report", async () => {
   const mock = configureMock();
   try {
-    const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${makeToken()}` },
-    }));
+    const response = await handleRequest(deletionRequest());
     const result = await response.json() as { success?: boolean };
     assert(response.status === 200, `Expected 200, received ${response.status}`);
     assert(result.success === true, "Expected successful deletion response");
@@ -144,53 +152,46 @@ Deno.test("Edge Function completes the synthetic deletion and persists the audit
       mock.calls.some((call) => call.path.startsWith("/auth/v1/admin/users/") && call.method === "DELETE"),
       "Expected the synthetic auth user to be deleted",
     );
-    const completedReport = mock.calls.some((call) =>
-      call.path === "/rest/v1/account_deletion_requests" &&
-      call.method === "PATCH" &&
-      (call.body?.deletion_report as { execution_status?: string } | undefined)?.execution_status === "completed"
-    );
-    assert(completedReport, "Expected a completed audit report to be persisted");
-    const checkpointReport = mock.calls
+    const completedReport = mock.calls
       .filter((call) => call.path === "/rest/v1/account_deletion_requests" && call.method === "PATCH")
       .map((call) => call.body?.deletion_report as {
+        execution_status?: string;
+        completed_steps?: string[];
         heartbeat_at?: string;
-        step_details?: Record<string, { status?: string }>;
+        step_details?: unknown;
+        files?: unknown;
+        records?: unknown;
       } | undefined)
-      .find((report) => report?.step_details?.["verify_barbershop"]?.status === "completed");
-    assert(typeof checkpointReport?.heartbeat_at === "string", "Expected heartbeat timestamp in checkpoint report");
+      .find((report) => report?.execution_status === "completed");
+    assert(completedReport?.completed_steps?.includes("delete_auth_user"), "Expected completed auth deletion step");
+    assert(completedReport?.completed_steps?.includes("complete_audit"), "Expected completed audit step");
+    assert(completedReport?.heartbeat_at === undefined, "Heartbeat checkpoints should not be stored");
+    assert(completedReport?.step_details === undefined, "Detailed per-step checkpoints should not be stored");
+    assert(completedReport?.files === undefined && completedReport?.records === undefined,
+      "File and row-level inventories should not be stored");
   } finally {
     mock.restore();
   }
 });
 
-Deno.test("Edge Function pauses and records the failure when Storage returns an error", async () => {
+Deno.test("Edge Function records the failed step and never retries after a Storage error", async () => {
   const mock = configureMock({ failOnBarberPhotos: true });
   try {
-    const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${makeToken()}` },
-    }));
+    const response = await handleRequest(deletionRequest());
     const result = await response.json() as { status?: string; failure_step?: string };
     assert(response.status === 500, `Expected 500, received ${response.status}`);
-    assert(result.status === "under_review", "Expected the deletion to require administrative review");
-    assert(result.failure_step === "remove_barbershop_files", "Expected the Storage step to be identified");
-    const pausedReport = mock.calls.some((call) =>
-      call.path === "/rest/v1/account_deletion_requests" &&
-      call.method === "PATCH" &&
-      (call.body?.deletion_report as { execution_status?: string } | undefined)?.execution_status === "paused"
-    );
-    assert(pausedReport, "Expected a paused audit report to be persisted");
-    const failureReport = mock.calls
+    assert(result.status === "under_review", "Expected manual review");
+    assert(result.failure_step === "remove_barbershop_files", "Expected the failing step to be identified");
+    const failedReport = mock.calls
       .filter((call) => call.path === "/rest/v1/account_deletion_requests" && call.method === "PATCH")
       .map((call) => call.body?.deletion_report as {
         execution_status?: string;
-        heartbeat_at?: string;
-        step_details?: Record<string, { status?: string }>;
+        failure_step?: string;
+        completed_steps?: string[];
       } | undefined)
-      .find((report) => report?.execution_status === "paused");
-    assert(failureReport?.step_details?.["remove_barbershop_files"]?.status === "started",
-      "Expected the interrupted step to remain marked as started");
-    assert(typeof failureReport?.heartbeat_at === "string", "Expected heartbeat timestamp after failure");
+      .find((report) => report?.execution_status === "failed");
+    assert(failedReport?.failure_step === "remove_barbershop_files", "Expected failure step in the report");
+    assert(failedReport.completed_steps?.includes("remove_support_files"), "Expected completed steps in the report");
     assert(
       !mock.calls.some((call) => call.path.startsWith("/auth/v1/admin/users/") && call.method === "DELETE"),
       "The auth user must not be deleted after a partial failure",
@@ -201,58 +202,56 @@ Deno.test("Edge Function pauses and records the failure when Storage returns an 
 });
 
 Deno.test("Edge Function rejects unsupported methods before accessing Supabase", async () => {
-  const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
-    method: "GET",
-  }));
+  const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", { method: "GET" }));
   assert(response.status === 405, `Expected 405, received ${response.status}`);
 });
 
 Deno.test("Edge Function rejects requests without a bearer token", async () => {
-  const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
-    method: "POST",
-  }));
+  const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", { method: "POST" }));
   assert(response.status === 401, `Expected 401, received ${response.status}`);
 });
 
-Deno.test("Edge Function paginates support tickets and attachments beyond 1000 rows", async () => {
-  const mock = configureMock({ manySupportRecords: true });
+Deno.test("Edge Function paginates support records beyond 1000 rows", async () => {
+  const mock = configureMock({ manyTickets: true });
   try {
-    const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${makeToken()}` },
-    }));
+    const response = await handleRequest(deletionRequest());
     assert(response.status === 200, `Expected 200, received ${response.status}`);
-    for (const table of ["support_tickets", "support_attachments"]) {
-      assert(
-        mock.calls.some((call) => call.path === `/rest/v1/${table}` && call.search?.includes("offset=1000")),
-        `Expected ${table} to fetch the second page; observed: ${JSON.stringify(mock.calls.filter((call) => call.path === `/rest/v1/${table}`))}`,
-      );
-    }
+    assert(
+      mock.calls.some((call) => call.path === "/rest/v1/support_tickets" && call.search?.includes("offset=1000")),
+      "Expected support tickets to fetch a second page",
+    );
   } finally {
     mock.restore();
   }
 });
 
-Deno.test("Edge Function checkpoints Storage batches before and after each removal", async () => {
-  const mock = configureMock({ manySupportRecords: true });
+Deno.test("Edge Function removes Storage files in bounded batches without per-batch checkpoints", async () => {
+  const mock = configureMock({ manyAttachments: true });
   try {
-    const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${makeToken()}` },
-    }));
+    const response = await handleRequest(deletionRequest());
     assert(response.status === 200, `Expected 200, received ${response.status}`);
+    const removals = mock.calls.filter((call) =>
+      call.path === "/storage/v1/object/support-attachments" && call.method === "DELETE"
+    );
+    assert(removals.length === 3, `Expected 3 bounded Storage removals, received ${removals.length}`);
     const reports = mock.calls
       .filter((call) => call.path === "/rest/v1/account_deletion_requests" && call.method === "PATCH")
-      .map((call) => call.body?.deletion_report as {
-        step_details?: Record<string, { status?: string; planned_count?: number }>;
-      } | undefined);
+      .map((call) => call.body?.deletion_report as Record<string, unknown> | undefined);
+    assert(!reports.some((report) => report && "step_details" in report),
+      "Storage batches must not create detailed checkpoints");
+  } finally {
+    mock.restore();
+  }
+});
+
+Deno.test("Edge Function refuses a second execution when the atomic claim is unavailable", async () => {
+  const mock = configureMock({ claimResult: false });
+  try {
+    const response = await handleRequest(deletionRequest());
+    assert(response.status === 409, `Expected 409, received ${response.status}`);
     assert(
-      reports.some((report) => report?.step_details?.["storage:support-attachments:batch:1"]?.status === "started"),
-      "Expected a persisted checkpoint before the first Storage batch",
-    );
-    assert(
-      reports.some((report) => report?.step_details?.["storage:support-attachments:batch:1"]?.status === "completed"),
-      "Expected a persisted checkpoint after the first Storage batch",
+      !mock.calls.some((call) => call.path.startsWith("/auth/v1/admin/users/") && call.method === "DELETE"),
+      "A rejected claim must not delete the auth user",
     );
   } finally {
     mock.restore();
@@ -262,10 +261,7 @@ Deno.test("Edge Function checkpoints Storage batches before and after each remov
 Deno.test("Edge Function does not delete the auth user if the barbershop deletion affects no row", async () => {
   const mock = configureMock({ failOnShopDelete: true });
   try {
-    const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${makeToken()}` },
-    }));
+    const response = await handleRequest(deletionRequest());
     const result = await response.json() as { status?: string; failure_step?: string };
     assert(response.status === 500, `Expected 500, received ${response.status}`);
     assert(result.status === "under_review", "Expected administrative review");

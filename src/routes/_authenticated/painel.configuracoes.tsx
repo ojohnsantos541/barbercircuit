@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { FunctionsHttpError } from "@supabase/supabase-js";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { AlertTriangle, ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -30,6 +31,7 @@ function Config() {
   const [logoInputKey, setLogoInputKey] = useState(0);
   const [deletionPassword, setDeletionPassword] = useState("");
   const [showDeletionPassword, setShowDeletionPassword] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deletionAuth, setDeletionAuth] = useState<{ email: string; googleOnly: boolean } | null>(null);
   const [otpCode, setOtpCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -422,18 +424,7 @@ function Config() {
                   type="button"
                   variant="destructive"
                   disabled={executeDeletionMutation.isPending}
-                  onClick={() => {
-                    const confirmed = window.confirm(
-                      `CONFIRMAÇÃO FINAL: deseja excluir permanentemente sua conta e a barbearia "${shop.name}"? Essa ação não pode ser desfeita. Os registros necessários de auditoria serão preservados conforme a política de retenção. Deseja continuar?`,
-                    );
-                    if (confirmed) {
-                      setDeletionPassword("");
-                      setOtpCode("");
-                      setOtpSent(false);
-                      setOtpResendSeconds(0);
-                      setShowDeletionPassword(true);
-                    }
-                  }}
+                  onClick={() => setDeleteConfirmOpen(true)}
                 >
                   Excluir conta e barbearia definitivamente
                 </Button>
@@ -543,6 +534,39 @@ function Config() {
           </div>
         </Panel>
       </div>
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-xl">
+          <AlertDialogHeader className="items-center text-center sm:items-start sm:text-left">
+            <div className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <AlertDialogTitle>Excluir conta e barbearia?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Você está prestes a iniciar a exclusão permanente da sua conta e da barbearia
+              <strong className="text-foreground"> {shop.name}</strong>. Essa ação não pode ser desfeita.
+              Os registros necessários de auditoria serão preservados conforme a política de retenção.
+              Na próxima etapa, será necessário confirmar sua identidade.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:gap-2">
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => {
+                event.preventDefault();
+                setDeletionPassword("");
+                setOtpCode("");
+                setOtpSent(false);
+                setOtpResendSeconds(0);
+                setShowDeletionPassword(true);
+                setDeleteConfirmOpen(false);
+              }}
+            >
+              Continuar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   </>;
 }

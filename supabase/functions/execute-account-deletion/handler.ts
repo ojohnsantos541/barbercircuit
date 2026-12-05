@@ -321,7 +321,10 @@ export async function handleRequest(request: Request) {
       const { count, error: shopDeleteError } = await admin.from("barbershops")
         .delete({ count: "exact" }).eq("id", shop.id).eq("owner_user_id", userId).select("id");
       if (shopDeleteError) throw new Error(`Could not delete barbershop data: ${shopDeleteError.message}`);
-      report.records.barbershops = { affected_count: count ?? 0 };
+      if (count !== 1) {
+        throw new Error("The owned barbershop was not deleted; account deletion cannot continue.");
+      }
+      report.records.barbershops = { affected_count: count };
       await markStep("barbershop_deleted");
     }
 

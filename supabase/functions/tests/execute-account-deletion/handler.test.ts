@@ -150,6 +150,14 @@ Deno.test("Edge Function completes the synthetic deletion and persists the audit
       (call.body?.deletion_report as { execution_status?: string } | undefined)?.execution_status === "completed"
     );
     assert(completedReport, "Expected a completed audit report to be persisted");
+    const checkpointReport = mock.calls
+      .filter((call) => call.path === "/rest/v1/account_deletion_requests" && call.method === "PATCH")
+      .map((call) => call.body?.deletion_report as {
+        heartbeat_at?: string;
+        step_details?: Record<string, { status?: string }>;
+      } | undefined)
+      .find((report) => report?.step_details?.["verify_barbershop"]?.status === "completed");
+    assert(typeof checkpointReport?.heartbeat_at === "string", "Expected heartbeat timestamp in checkpoint report");
   } finally {
     mock.restore();
   }
@@ -172,6 +180,16 @@ Deno.test("Edge Function pauses and records the failure when Storage returns an 
       (call.body?.deletion_report as { execution_status?: string } | undefined)?.execution_status === "paused"
     );
     assert(pausedReport, "Expected a paused audit report to be persisted");
+    const failureReport = mock.calls
+      .filter((call) => call.path === "/rest/v1/account_deletion_requests" && call.method === "PATCH")
+      .map((call) => call.body?.deletion_report as {
+        heartbeat_at?: string;
+        step_details?: Record<string, { status?: string }>;
+      } | undefined)
+      .find((report) => report?.execution_status === "paused");
+    assert(failureReport?.step_details?.["remove_barbershop_files"]?.status === "started",
+      "Expected the interrupted step to remain marked as started");
+    assert(typeof failureReport?.heartbeat_at === "string", "Expected heartbeat timestamp after failure");
     assert(
       !mock.calls.some((call) => call.path.startsWith("/auth/v1/admin/users/") && call.method === "DELETE"),
       "The auth user must not be deleted after a partial failure",
@@ -209,6 +227,32 @@ Deno.test("Edge Function paginates support tickets and attachments beyond 1000 r
         `Expected ${table} to fetch the second page; observed: ${JSON.stringify(mock.calls.filter((call) => call.path === `/rest/v1/${table}`))}`,
       );
     }
+  } finally {
+    mock.restore();
+  }
+});
+
+Deno.test("Edge Function checkpoints Storage batches before and after each removal", async () => {
+  const mock = configureMock({ manySupportRecords: true });
+  try {
+    const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${makeToken()}` },
+    }));
+    assert(response.status === 200, `Expected 200, received ${response.status}`);
+    const reports = mock.calls
+      .filter((call) => call.path === "/rest/v1/account_deletion_requests" && call.method === "PATCH")
+      .map((call) => call.body?.deletion_report as {
+        step_details?: Record<string, { status?: string; planned_count?: number }>;
+      } | undefined);
+    assert(
+      reports.some((report) => report?.step_details?.["storage:support-attachments:batch:1"]?.status === "started"),
+      "Expected a persisted checkpoint before the first Storage batch",
+    );
+    assert(
+      reports.some((report) => report?.step_details?.["storage:support-attachments:batch:1"]?.status === "completed"),
+      "Expected a persisted checkpoint after the first Storage batch",
+    );
   } finally {
     mock.restore();
   }

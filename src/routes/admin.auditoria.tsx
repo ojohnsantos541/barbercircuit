@@ -13,7 +13,7 @@ export const Route = createFileRoute("/admin/auditoria")({
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 const statusLabels: Record<string, string> = {
-  pending: "Pendente", under_review: "Em revisão manual", approved: "Aprovada",
+  pending: "Pendente", under_review: "Em processamento / revisão manual", approved: "Aprovada",
   rejected: "Recusada", completed: "Concluída", cancelled: "Cancelada",
 };
 

@@ -2,7 +2,7 @@ name: Supabase local database tests
 
 on:
   push:
-    branches: ["test/**", "fix/**"]
+    branches: ["test/**", "fix/**", "feature/**"]
     paths:
       - "supabase/migrations/**"
       - "supabase/tests/**"

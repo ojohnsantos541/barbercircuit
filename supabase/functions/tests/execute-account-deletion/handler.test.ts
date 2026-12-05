@@ -58,7 +58,8 @@ function configureMock(options: {
     if (url.pathname === "/auth/v1/user" && method === "GET") {
       return jsonResponse({ id: userId, aud: "authenticated", role: "authenticated", email: "synthetic@example.test" });
     }
-    if (url.pathname.startsWith("/auth/v1/admin/users/")) {
+    if (url.pathname.includes("/admin/users")) {
+      console.log("Synthetic auth-admin request:", method, url.pathname);
       return jsonResponse({ user: null });
     }
     if (url.pathname === "/rest/v1/account_deletion_requests" && method === "GET") {
@@ -111,6 +112,7 @@ function configureMock(options: {
     if (url.pathname.startsWith("/rest/v1/") && ["PATCH", "DELETE"].includes(method)) {
       return jsonResponse([], 200, { "Content-Range": "*/0" });
     }
+    console.log("Unexpected synthetic request:", method, url.pathname);
     return jsonResponse({ message: `Unexpected mock request: ${method} ${url.pathname}` }, 404);
   };
 

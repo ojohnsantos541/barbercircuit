@@ -59,7 +59,7 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
   const authorization = request.headers.get("Authorization") ?? "";
-  const token = authorization.replace(/^Bearer\\s+/i, "");
+  const token = authorization.replace(/^Bearer\s+/i, "");
   if (!token || token === authorization) return json({ error: "Authentication required.", code: "INVALID_SESSION" }, 401);
 
   const url = Deno.env.get("SUPABASE_URL");

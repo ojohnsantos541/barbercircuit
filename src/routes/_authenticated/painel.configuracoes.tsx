@@ -30,6 +30,11 @@ function Config() {
   const [logoInputKey, setLogoInputKey] = useState(0);
   const [deletionPassword, setDeletionPassword] = useState("");
   const [showDeletionPassword, setShowDeletionPassword] = useState(false);
+  const [deletionAuth, setDeletionAuth] = useState<{ email: string; googleOnly: boolean } | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpResendSeconds, setOtpResendSeconds] = useState(0);
   const qc = useQueryClient();
   const save = useServerFn(updateMyShop);
   const createShop = useServerFn(createMyShop);
@@ -47,32 +52,110 @@ function Config() {
   }, [shop]);
 
   const publicUrl = useMemo(() => typeof window !== "undefined" ? `${window.location.origin}/b/${form.slug}` : `/b/${form.slug}`, [form.slug]);
+  useEffect(() => {
+    let active = true;
+
+    async function loadDeletionAuth() {
+      const { data, error } = await supabase.auth.getUser();
+      if (!active || error || !data.user?.email) return;
+
+      const providers = new Set<string>([
+        ...(data.user.app_metadata?.providers ?? []),
+        ...(data.user.identities ?? []).map((identity) => identity.provider),
+      ]);
+
+      setDeletionAuth({
+        email: data.user.email,
+        googleOnly: providers.has("google") && !providers.has("email"),
+      });
+    }
+
+    void loadDeletionAuth();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (otpResendSeconds <= 0) return;
+    const timer = window.setTimeout(() => {
+      setOtpResendSeconds((seconds) => Math.max(0, seconds - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [otpResendSeconds]);
+
+  async function sendDeletionOtp() {
+    if (!deletionAuth?.email || otpSending || otpResendSeconds > 0) return;
+
+    setOtpSending(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: deletionAuth.email,
+        options: { shouldCreateUser: false },
+      });
+
+      if (error) {
+        toast.error("Não foi possível enviar o código. Confira seu e-mail e tente novamente.");
+        return;
+      }
+
+      setOtpSent(true);
+      setOtpCode("");
+      setOtpResendSeconds(60);
+      toast.success("Código de confirmação enviado para seu e-mail.");
+    } catch {
+      toast.error("Não foi possível enviar o código. Tente novamente.");
+    } finally {
+      setOtpSending(false);
+    }
+  }
+
   const executeDeletionMutation = useMutation({
     retry: false,
-    mutationFn: async (password: string) => {
+    mutationFn: async (credentials: { method: "password" | "otp"; value: string }) => {
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user?.email) {
         throw new Error("Não foi possível confirmar sua conta. Entre novamente e tente mais uma vez.");
       }
-      const { data: reauthData, error: reauthError } = await supabase.auth.signInWithPassword({
-        email: userData.user.email,
-        password,
-      });
-      if (reauthError || !reauthData.session || reauthData.user?.id !== userData.user.id) {
-        throw new Error("Senha incorreta ou não foi possível confirmar sua identidade. Nenhum dado foi excluído.");
+
+      const originalUserId = userData.user.id;
+      let freshSession;
+
+      if (credentials.method === "password") {
+        const { data: reauthData, error: reauthError } = await supabase.auth.signInWithPassword({
+          email: userData.user.email,
+          password: credentials.value,
+        });
+
+        if (reauthError || !reauthData.session || reauthData.user?.id !== originalUserId) {
+          throw new Error("Senha incorreta ou não foi possível confirmar sua identidade. Nenhum dado foi excluído.");
+        }
+        freshSession = reauthData.session;
+      } else {
+        const { data: otpData, error: otpError } = await supabase.auth.verifyOtp({
+          email: userData.user.email,
+          token: credentials.value,
+          type: "email",
+        });
+
+        if (otpError || !otpData.session || otpData.user?.id !== originalUserId) {
+          throw new Error("Código incorreto ou expirado. Confira o código enviado ao seu e-mail e tente novamente.");
+        }
+        freshSession = otpData.session;
       }
+
       // Create or reuse the authenticated owner's open request before invoking
       // the server-side deletion. This keeps retries safe if the network drops.
       const { data: openRequest, error: openRequestError } = await supabase
         .from("account_deletion_requests")
         .select("id")
-        .eq("requester_user_id", userData.user.id)
+        .eq("requester_user_id", originalUserId)
         .in("status", ["pending", "under_review"])
         .limit(1)
         .maybeSingle();
+
       if (openRequestError) {
         throw new Error("Não foi possível preparar a exclusão. Nenhum dado foi removido.");
       }
+
       if (!openRequest) {
         const { error: createRequestError } = await supabase.rpc("request_my_barbershop_deletion");
         if (createRequestError) {
@@ -82,12 +165,14 @@ function Config() {
 
       const { data, error } = await supabase.functions.invoke("execute-account-deletion", {
         body: {},
-        headers: { Authorization: `Bearer ${reauthData.session.access_token}` },
+        headers: { Authorization: `Bearer ${freshSession.access_token}` },
       });
+
       if (error) {
         let serverError = "";
         let code = "";
         let status = 0;
+
         if (error instanceof FunctionsHttpError && error.context instanceof Response) {
           status = error.context.status;
           try {
@@ -100,12 +185,14 @@ function Config() {
             // Respostas vazias ou não JSON usam a mensagem segura pelo status.
           }
         }
+
         if (code === "RECENT_AUTH_REQUIRED") {
-          throw new Error("Não foi possível validar sua senha. Entre novamente e tente mais uma vez.");
+          throw new Error("Não foi possível validar sua identidade. Entre novamente e confirme a operação.");
         }
         if (code === "INVALID_SESSION" || status === 401) {
           throw new Error("Sua sessão é inválida ou expirou. Entre novamente antes de confirmar a exclusão.");
         }
+
         const knownMessages: Record<string, string> = {
           "No open deletion request was found.": "Nenhuma solicitação de exclusão aberta foi encontrada. Registre a solicitação antes de confirmar a exclusão.",
           "Could not start the deletion request.": "Não foi possível iniciar a exclusão. Tente novamente mais tarde.",
@@ -113,13 +200,20 @@ function Config() {
           "Server configuration is incomplete.": "O serviço de exclusão está indisponível. Entre em contato com o suporte.",
           "Method not allowed.": "Não foi possível enviar a confirmação de exclusão. Tente novamente mais tarde.",
         };
-        const safeServerError = serverError.length <= 300 && !/bearer|token|jwt|secret|eyJ[a-zA-Z0-9_-]*\./i.test(serverError) ? serverError : "";
-        const fallback = status === 403 ? "Você não tem permissão para concluir esta exclusão. Entre em contato com o suporte."
-          : status === 429 ? "Muitas tentativas de exclusão. Aguarde alguns minutos antes de tentar novamente."
-          : "Não foi possível concluir a exclusão. Tente novamente mais tarde ou entre em contato com o suporte.";
+
+        const safeServerError = serverError.length <= 300 && !/bearer|token|jwt|secret|eyJ[a-zA-Z0-9_-]*\\./i.test(serverError) ? serverError : "";
+        const fallback = status === 403
+          ? "Você não tem permissão para concluir esta exclusão. Entre em contato com o suporte."
+          : status === 429
+            ? "Muitas tentativas de exclusão. Aguarde alguns minutos antes de tentar novamente."
+            : "Não foi possível concluir a exclusão. Tente novamente mais tarde ou entre em contato com o suporte.";
+
         throw new Error(knownMessages[serverError] || safeServerError || fallback);
       }
-      if (data?.success !== true) throw new Error("Não foi possível confirmar a conclusão da exclusão. Entre em contato com o suporte antes de tentar novamente.");
+
+      if (data?.success !== true) {
+        throw new Error("Não foi possível confirmar a conclusão da exclusão. Entre em contato com o suporte antes de tentar novamente.");
+      }
       return data;
     },
     onSuccess: async () => {
@@ -128,7 +222,10 @@ function Config() {
       window.location.assign("/");
     },
     onError: (cause) => toast.error(cause instanceof Error ? cause.message : "Não foi possível concluir a exclusão."),
-    onSettled: () => setDeletionPassword(""),
+    onSettled: () => {
+      setDeletionPassword("");
+      setOtpCode("");
+    },
   });
 
   const saveMutation = useMutation({
@@ -314,50 +411,134 @@ function Config() {
           <div className="space-y-4">
             <div className="border-t border-border pt-4">
               <div className="mb-4 space-y-2 text-sm text-muted-foreground">
-                <p>Para excluir sua conta e sua barbearia imediatamente, confirme a operação e informe sua senha. Não há etapa de solicitação nem fila de aprovação. A senha é obrigatória mesmo que você já esteja conectado.</p>
+                <p>
+                  Para excluir sua conta e sua barbearia permanentemente, confirme a operação e valide sua identidade.
+                  Os registros necessários de auditoria serão preservados conforme a política de retenção.
+                </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {!showDeletionPassword ? (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={executeDeletionMutation.isPending}
-                    onClick={() => {
-                      const confirmed = window.confirm(`CONFIRMAÇÃO FINAL: deseja excluir permanentemente sua conta e a barbearia "${shop.name}"? Essa ação não pode ser desfeita. Os registros necessários de auditoria serão preservados anonimizados. Na próxima etapa, você deverá informar sua senha. Deseja continuar?`);
-                      if (confirmed) setShowDeletionPassword(true);
-                    }}
-                  >
-                    Excluir conta e barbearia definitivamente
-                  </Button>
-                ) : (
-                  <div className="w-full max-w-sm space-y-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="deletion-password">Digite sua senha para confirmar</Label>
-                      <Input id="deletion-password" type="password" autoComplete="current-password" value={deletionPassword} disabled={executeDeletionMutation.isPending} onChange={(event) => setDeletionPassword(event.target.value)} placeholder="Digite sua senha atual" autoFocus />
-                    </div>
-                    <div className="flex flex-wrap gap-2">
+
+              {!showDeletionPassword ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={executeDeletionMutation.isPending}
+                  onClick={() => {
+                    const confirmed = window.confirm(
+                      `CONFIRMAÇÃO FINAL: deseja excluir permanentemente sua conta e a barbearia "${shop.name}"? Essa ação não pode ser desfeita. Os registros necessários de auditoria serão preservados conforme a política de retenção. Deseja continuar?`,
+                    );
+                    if (confirmed) {
+                      setDeletionPassword("");
+                      setOtpCode("");
+                      setOtpSent(false);
+                      setOtpResendSeconds(0);
+                      setShowDeletionPassword(true);
+                    }
+                  }}
+                >
+                  Excluir conta e barbearia definitivamente
+                </Button>
+              ) : (
+                <div className="w-full max-w-sm space-y-4">
+                  {!deletionAuth ? (
+                    <p className="text-sm text-muted-foreground">Verificando os dados da sua conta...</p>
+                  ) : deletionAuth.googleOnly ? (
+                    <>
+                      <div className="rounded-lg border border-border bg-secondary p-3">
+                        <p className="text-sm font-medium">Sua conta foi criada via Google.</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Para confirmar a exclusão com segurança, enviaremos um código de 6 dígitos para seu e-mail:
+                        </p>
+                        <p className="mt-2 break-all text-sm font-medium">{deletionAuth.email}</p>
+                      </div>
+
+                      {!otpSent ? (
+                        <Button type="button" variant="outline" disabled={otpSending} onClick={sendDeletionOtp}>
+                          {otpSending ? "Enviando código..." : "Enviar código de confirmação"}
+                        </Button>
+                      ) : (
+                        <>
+                          <div className="space-y-1.5">
+                            <Label htmlFor="deletion-otp">Código de confirmação</Label>
+                            <Input
+                              id="deletion-otp"
+                              type="text"
+                              inputMode="numeric"
+                              autoComplete="one-time-code"
+                              maxLength={6}
+                              pattern="[0-9]{6}"
+                              placeholder="Digite os 6 dígitos"
+                              value={otpCode}
+                              disabled={executeDeletionMutation.isPending}
+                              onChange={(event) => setOtpCode(event.target.value.replace(/\\D/g, "").slice(0, 6))}
+                              autoFocus
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              disabled={executeDeletionMutation.isPending || otpCode.length !== 6}
+                              onClick={() => executeDeletionMutation.mutate({ method: "otp", value: otpCode })}
+                            >
+                              {executeDeletionMutation.isPending ? "Excluindo dados..." : "Confirmar exclusão definitivamente"}
+                            </Button>
+
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={otpSending || otpResendSeconds > 0 || executeDeletionMutation.isPending}
+                              onClick={sendDeletionOtp}
+                            >
+                              {otpResendSeconds > 0 ? `Reenviar em ${otpResendSeconds}s` : "Reenviar código"}
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="deletion-password">Digite sua senha para confirmar</Label>
+                        <Input
+                          id="deletion-password"
+                          type="password"
+                          autoComplete="current-password"
+                          value={deletionPassword}
+                          disabled={executeDeletionMutation.isPending}
+                          onChange={(event) => setDeletionPassword(event.target.value)}
+                          placeholder="Digite sua senha atual"
+                          autoFocus
+                        />
+                      </div>
+
                       <Button
                         type="button"
                         variant="destructive"
-                        disabled={executeDeletionMutation.isPending}
-                        onClick={() => {
-                          if (deletionPassword.length === 0) {
-                            toast.error("Digite sua senha para concluir a exclusão.");
-                            return;
-                          }
-                          executeDeletionMutation.mutate(deletionPassword);
-                        }}
+                        disabled={executeDeletionMutation.isPending || deletionPassword.length === 0}
+                        onClick={() => executeDeletionMutation.mutate({ method: "password", value: deletionPassword })}
                       >
                         {executeDeletionMutation.isPending ? "Excluindo dados..." : "Confirmar exclusão definitivamente"}
                       </Button>
-                      <Button type="button" variant="outline" disabled={executeDeletionMutation.isPending} onClick={() => { setShowDeletionPassword(false); setDeletionPassword(""); }}>
-                        Cancelar
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
+                    </>
+                  )}
 
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={executeDeletionMutation.isPending || otpSending}
+                    onClick={() => {
+                      setShowDeletionPassword(false);
+                      setDeletionPassword("");
+                      setOtpCode("");
+                      setOtpSent(false);
+                      setOtpResendSeconds(0);
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </Panel>

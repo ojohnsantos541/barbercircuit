@@ -82,6 +82,9 @@ function configureMock(options: { failOnBarberPhotos?: boolean } = {}) {
       }
       return jsonResponse([]);
     }
+    if (url.pathname.startsWith("/rest/v1/") && ["PATCH", "DELETE"].includes(method)) {
+      return jsonResponse([], 200, { "Content-Range": "*/0" });
+    }
     return jsonResponse({ message: `Unexpected mock request: ${method} ${url.pathname}` }, 404);
   };
 

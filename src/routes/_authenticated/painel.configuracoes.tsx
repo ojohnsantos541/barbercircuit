@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -81,8 +82,40 @@ function Config() {
     mutationFn: async () => {
       const { data, error } = await supabase.functions.invoke("execute-account-deletion", { body: {} });
       if (error) {
-        const details = error instanceof Error ? error.message : "Falha ao chamar a exclusão.";
-        throw new Error(details);
+        let serverError = "";
+        let code = "";
+        let status = 0;
+        if (error instanceof FunctionsHttpError && error.context instanceof Response) {
+          status = error.context.status;
+          try {
+            const body: unknown = await error.context.clone().json();
+            if (body && typeof body === "object") {
+              if ("error" in body && typeof body.error === "string") serverError = body.error.trim();
+              if ("code" in body && typeof body.code === "string") code = body.code;
+            }
+          } catch {
+            // Respostas vazias ou não JSON usam a mensagem segura pelo status.
+          }
+        }
+        if (code === "RECENT_AUTH_REQUIRED") {
+          throw new Error("Para confirmar a exclusão, saia da conta e entre novamente. Depois, confirme a exclusão em até 10 minutos após entrar.");
+        }
+        if (code === "INVALID_SESSION" || status === 401) {
+          throw new Error("Sua sessão é inválida ou expirou. Saia da conta e entre novamente antes de confirmar a exclusão.");
+        }
+        const knownMessages: Record<string, string> = {
+          "No open deletion request was found.": "Nenhuma solicitação de exclusão aberta foi encontrada. Registre a solicitação antes de confirmar a exclusão.",
+          "Could not start the deletion request.": "Não foi possível iniciar a exclusão. Tente novamente mais tarde.",
+          "Deletion stopped safely and requires review before it can continue.": "A exclusão foi interrompida e precisa de revisão pela equipe antes de continuar. Entre em contato com o suporte.",
+          "Server configuration is incomplete.": "O serviço de exclusão está indisponível. Entre em contato com o suporte.",
+          "Method not allowed.": "Não foi possível enviar a confirmação de exclusão. Tente novamente mais tarde.",
+        };
+        // Não exibe mensagens que possam conter credenciais ou tokens.
+        const safeServerError = serverError.length <= 300 && !/bearer|token|jwt|secret|eyJ[a-zA-Z0-9_-]*\./i.test(serverError) ? serverError : "";
+        const fallback = status === 403 ? "Você não tem permissão para concluir esta exclusão. Entre em contato com o suporte."
+          : status === 429 ? "Muitas tentativas de exclusão. Aguarde alguns minutos antes de tentar novamente."
+          : "Não foi possível concluir a exclusão. Tente novamente mais tarde ou entre em contato com o suporte.";
+        throw new Error(knownMessages[serverError] || safeServerError || fallback);
       }
       if (data?.error) throw new Error(String(data.error));
       return data;

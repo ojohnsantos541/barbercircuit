@@ -151,3 +151,17 @@ Deno.test("Edge Function pauses and records the failure when Storage returns an 
     mock.restore();
   }
 });
+
+Deno.test("Edge Function rejects unsupported methods before accessing Supabase", async () => {
+  const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
+    method: "GET",
+  }));
+  assert(response.status === 405, `Expected 405, received ${response.status}`);
+});
+
+Deno.test("Edge Function rejects requests without a bearer token", async () => {
+  const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
+    method: "POST",
+  }));
+  assert(response.status === 401, `Expected 401, received ${response.status}`);
+});

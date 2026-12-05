@@ -34,7 +34,7 @@ Esses achados descrevem o schema e o comportamento observados atualmente. Eles n
 
 ## Esclarecimento sobre a consulta pública autenticada
 
-O nome da versão `20261128022113_limit_public_shop_lookup_to_anon` pode sugerir que a consulta pública deveria ser exclusiva ao papel `anon`. Porém, o histórico versionado contém uma migration posterior, `20261130040000_authenticated_customer_booking.sql`, que volta a conceder acesso ao papel `authenticated` para a função `get_public_barbershop_by_slug` e para a consulta de horários públicos.
+O nome da versão `20261128022113_limit_public_shop_lookup_to_anon` pode sugerir que a consulta pública deveria ser exclusiva ao papel `anon`. Porém, o histórico versionado contém uma migration posterior, `20261130151901_authenticated_customer_booking.sql`, que volta a conceder acesso ao papel `authenticated` para a função `get_public_barbershop_by_slug` e para a consulta de horários públicos.
 
 Essa migration posterior explica que a página de agendamento continua pública e que clientes autenticados também precisam consultar esses dados. Portanto, a permissão atual de `authenticated` não foi classificada isoladamente como vulnerabilidade nem como evidência de regressão.
 

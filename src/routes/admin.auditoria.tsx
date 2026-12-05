@@ -17,6 +17,36 @@ const statusLabels: Record<string, string> = {
   rejected: "Recusada", completed: "Concluída", cancelled: "Cancelada",
 };
 
+const stepLabels: Record<string, string> = {
+  initialization: "Preparação da exclusão",
+  verify_barbershop: "Verificação da barbearia",
+  read_support_records: "Leitura dos registros de suporte",
+  remove_support_files: "Remoção dos arquivos de suporte",
+  remove_barbershop_files: "Remoção dos arquivos da barbearia",
+  anonymize_shop_appointment_history: "Anonimização do histórico de agendamentos da barbearia",
+  anonymize_shop_status_history: "Anonimização do histórico de status da barbearia",
+  anonymize_user_appointment_history: "Anonimização do histórico de agendamentos do usuário",
+  anonymize_user_status_history: "Anonimização do histórico de status do usuário",
+  anonymize_ticket_messages: "Anonimização das mensagens dos chamados",
+  anonymize_support_tickets: "Anonimização dos chamados de suporte",
+  delete_ticket_attachment_rows: "Remoção dos registros de anexos dos chamados",
+  anonymize_user_support_messages: "Anonimização das mensagens de suporte do usuário",
+  delete_user_attachment_rows: "Remoção dos registros de anexos do usuário",
+  delete_barbershop: "Exclusão da barbearia",
+  delete_auth_user: "Exclusão do usuário",
+  complete_audit: "Finalização do registro de auditoria",
+};
+
+const resolutionLabels: Record<string, string> = {
+  "Account deleted; the report lists completed steps.": "Conta excluída. O relatório apresenta as etapas concluídas.",
+  "Deletion execution is in progress.": "A exclusão está em andamento.",
+  "Deletion execution started; automatic retries are disabled.": "A execução da exclusão foi iniciada. Novas tentativas automáticas estão desativadas.",
+};
+
+function translateStep(step: string): string {
+  return stepLabels[step] ?? step.replaceAll("_", " ");
+}
+
 function isJsonObject(value: Json | null | undefined): value is { [key: string]: Json | undefined } {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -117,7 +147,7 @@ function DeletionAuditPage() {
                         <p className="font-medium">Detalhes técnicos removidos pela política de retenção</p>
                         <p className="mt-1 text-muted-foreground">Após 6 meses, os identificadores e o relatório detalhado foram eliminados automaticamente. O comprovante mínimo da solicitação permanece disponível.</p>
                       </div>
-                    ) : row.resolution_note && <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs font-medium text-muted-foreground">Resultado registrado</p><p className="mt-1 text-sm">{row.resolution_note}</p></div>}
+                    ) : row.resolution_note && <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs font-medium text-muted-foreground">Resultado registrado</p><p className="mt-1 text-sm">{resolutionLabels[row.resolution_note] ?? row.resolution_note}</p></div>}
                     {!detailsPurged && isJsonObject(row.deletion_report) && (
                       <details className="rounded-xl border border-border p-3">
                         <summary className="cursor-pointer text-sm font-medium">Relatório da execução</summary>
@@ -127,11 +157,11 @@ function DeletionAuditPage() {
                             <div><p className="text-xs text-muted-foreground">Início</p><p className="mt-1">{row.deletion_started_at ? dateTime.format(new Date(row.deletion_started_at)) : "—"}</p></div>
                             <div><p className="text-xs text-muted-foreground">Término</p><p className="mt-1">{typeof row.deletion_report["finished_at"] === "string" ? dateTime.format(new Date(row.deletion_report["finished_at"] as string)) : "—"}</p></div>
                           </div>
-                          {typeof row.deletion_report["failure_step"] === "string" && <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm"><p className="font-medium text-destructive">Ponto da falha</p><p className="mt-1">{String(row.deletion_report["failure_step"]).replaceAll("_", " ")}</p><p className="mt-1 text-xs text-muted-foreground">Código: {String(row.deletion_report["failure_code"] ?? "não informado")}</p><p className="mt-2 text-xs text-muted-foreground">Não repita a execução. Confira o estado real dos dados antes de qualquer ação manual.</p></div>}
+                          {typeof row.deletion_report["failure_step"] === "string" && <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm"><p className="font-medium text-destructive">Ponto da falha</p><p className="mt-1">{translateStep(String(row.deletion_report["failure_step"]))}</p><p className="mt-1 text-xs text-muted-foreground">Código: {String(row.deletion_report["failure_code"] ?? "não informado")}</p><p className="mt-2 text-xs text-muted-foreground">Não repita a execução. Confira o estado real dos dados antes de qualquer ação manual.</p></div>}
                           <div>
                             <p className="text-xs font-semibold text-muted-foreground">Etapas concluídas</p>
                             {Array.isArray(row.deletion_report["completed_steps"]) && row.deletion_report["completed_steps"].length > 0
-                              ? <ul className="mt-2 grid gap-2 sm:grid-cols-2">{row.deletion_report["completed_steps"].filter((step): step is string => typeof step === "string").map((step) => <li key={step} className="flex items-center gap-2 text-xs"><span className="text-emerald-600">✓</span><span>{step.replaceAll("_", " ")}</span></li>)}</ul>
+                              ? <ul className="mt-2 grid gap-2 sm:grid-cols-2">{row.deletion_report["completed_steps"].filter((step): step is string => typeof step === "string").map((step) => <li key={step} className="flex items-center gap-2 text-xs"><span className="text-emerald-600">✓</span><span>{translateStep(step)}</span></li>)}</ul>
                               : <p className="mt-2 text-xs text-muted-foreground">Nenhuma etapa concluída foi registrada.</p>}
                           </div>
                         </div>

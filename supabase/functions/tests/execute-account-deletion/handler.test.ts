@@ -58,7 +58,7 @@ function configureMock(options: {
     if (url.pathname === "/auth/v1/user" && method === "GET") {
       return jsonResponse({ id: userId, aud: "authenticated", role: "authenticated", email: "synthetic@example.test" });
     }
-    if (url.pathname.startsWith("/auth/v1/admin/users/") && method === "DELETE") {
+    if (url.pathname.startsWith("/auth/v1/admin/users/")) {
       return jsonResponse({ user: null });
     }
     if (url.pathname === "/rest/v1/account_deletion_requests" && method === "GET") {

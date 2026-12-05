@@ -1,0 +1,153 @@
+import { handleRequest } from "../execute-account-deletion/handler.ts";
+
+const userId = "91000000-0000-4000-8000-000000000001";
+const shopId = "92000000-0000-4000-8000-000000000001";
+const requestId = "93000000-0000-4000-8000-000000000001";
+const originalFetch = globalThis.fetch;
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+function makeToken() {
+  const payload = btoa(JSON.stringify({
+    sub: userId,
+    auth_time: Math.floor(Date.now() / 1000),
+  }));
+  return `test.${payload}.signature`;
+}
+
+function jsonResponse(body: unknown, status = 200, headers: HeadersInit = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...Object.fromEntries(new Headers(headers).entries()) },
+  });
+}
+
+function configureMock(options: { failOnBarberPhotos?: boolean } = {}) {
+  const calls: Array<{ path: string; method: string; body?: Record<string, unknown> }> = [];
+  const originalEnv = {
+    url: Deno.env.get("SUPABASE_URL"),
+    anon: Deno.env.get("SUPABASE_ANON_KEY"),
+    service: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+  };
+  Deno.env.set("SUPABASE_URL", "http://mock-supabase.local");
+  Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
+  Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
+
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : undefined;
+    const url = new URL(request ? request.url : String(input));
+    const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+    let body: Record<string, unknown> | undefined;
+    const rawBody = init?.body ?? request?.body;
+    if (typeof rawBody === "string") {
+      try { body = JSON.parse(rawBody) as Record<string, unknown>; } catch { body = undefined; }
+    }
+    calls.push({ path: url.pathname, method, body });
+
+    if (url.pathname === "/auth/v1/user" && method === "GET") {
+      return jsonResponse({ id: userId, aud: "authenticated", role: "authenticated", email: "synthetic@example.test" });
+    }
+    if (url.pathname.startsWith("/auth/v1/admin/users/") && method === "DELETE") {
+      return jsonResponse({ id: userId });
+    }
+    if (url.pathname === "/rest/v1/account_deletion_requests" && method === "GET") {
+      return jsonResponse({
+        id: requestId,
+        barbershop_id: shopId,
+        status: "pending",
+        deletion_report: null,
+      });
+    }
+    if (url.pathname === "/rest/v1/account_deletion_requests" && method === "PATCH") {
+      return jsonResponse([]);
+    }
+    if (url.pathname === "/rest/v1/rpc/claim_account_deletion_execution" && method === "POST") {
+      return jsonResponse(true);
+    }
+    if (url.pathname === "/rest/v1/barbershops" && method === "GET") {
+      return jsonResponse({ id: shopId, owner_user_id: userId });
+    }
+    if (
+      url.pathname === "/rest/v1/support_tickets" ||
+      url.pathname === "/rest/v1/support_attachments"
+    ) {
+      return jsonResponse([]);
+    }
+    if (url.pathname.startsWith("/storage/v1/object/list/")) {
+      const bucket = url.pathname.split("/").at(-1);
+      if (options.failOnBarberPhotos && bucket === "barber-photos") {
+        return jsonResponse({ message: "Synthetic storage failure" }, 400);
+      }
+      return jsonResponse([]);
+    }
+    return jsonResponse({ message: `Unexpected mock request: ${method} ${url.pathname}` }, 404);
+  };
+
+  return {
+    calls,
+    restore() {
+      globalThis.fetch = originalFetch;
+      for (const [key, value] of Object.entries({
+        SUPABASE_URL: originalEnv.url,
+        SUPABASE_ANON_KEY: originalEnv.anon,
+        SUPABASE_SERVICE_ROLE_KEY: originalEnv.service,
+      })) {
+        if (value === undefined) Deno.env.delete(key);
+        else Deno.env.set(key, value);
+      }
+    },
+  };
+}
+
+Deno.test("Edge Function completes the synthetic deletion and persists the audit report", async () => {
+  const mock = configureMock();
+  try {
+    const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${makeToken()}` },
+    }));
+    const result = await response.json() as { success?: boolean };
+    assert(response.status === 200, `Expected 200, received ${response.status}`);
+    assert(result.success === true, "Expected successful deletion response");
+    assert(
+      mock.calls.some((call) => call.path.startsWith("/auth/v1/admin/users/") && call.method === "DELETE"),
+      "Expected the synthetic auth user to be deleted",
+    );
+    const completedReport = mock.calls.some((call) =>
+      call.path === "/rest/v1/account_deletion_requests" &&
+      call.method === "PATCH" &&
+      (call.body?.deletion_report as { execution_status?: string } | undefined)?.execution_status === "completed"
+    );
+    assert(completedReport, "Expected a completed audit report to be persisted");
+  } finally {
+    mock.restore();
+  }
+});
+
+Deno.test("Edge Function pauses and records the failure when Storage returns an error", async () => {
+  const mock = configureMock({ failOnBarberPhotos: true });
+  try {
+    const response = await handleRequest(new Request("http://localhost/functions/v1/execute-account-deletion", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${makeToken()}` },
+    }));
+    const result = await response.json() as { status?: string; failure_step?: string };
+    assert(response.status === 500, `Expected 500, received ${response.status}`);
+    assert(result.status === "under_review", "Expected the deletion to require administrative review");
+    assert(result.failure_step === "remove_barbershop_files", "Expected the Storage step to be identified");
+    const pausedReport = mock.calls.some((call) =>
+      call.path === "/rest/v1/account_deletion_requests" &&
+      call.method === "PATCH" &&
+      (call.body?.deletion_report as { execution_status?: string } | undefined)?.execution_status === "paused"
+    );
+    assert(pausedReport, "Expected a paused audit report to be persisted");
+    assert(
+      !mock.calls.some((call) => call.path.startsWith("/auth/v1/admin/users/") && call.method === "DELETE"),
+      "The auth user must not be deleted after a partial failure",
+    );
+  } finally {
+    mock.restore();
+  }
+});

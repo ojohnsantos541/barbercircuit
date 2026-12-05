@@ -437,7 +437,7 @@ function Config() {
                       <div className="rounded-lg border border-border bg-secondary p-3">
                         <p className="text-sm font-medium">Sua conta foi criada via Google.</p>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          Para confirmar a exclusão com segurança, enviaremos um código de 6 dígitos para seu e-mail:
+                          Para confirmar a exclusão com segurança, enviaremos um código de 8 dígitos para seu e-mail:
                         </p>
                         <p className="mt-2 break-all text-sm font-medium">{deletionAuth.email}</p>
                       </div>
@@ -455,12 +455,12 @@ function Config() {
                               type="text"
                               inputMode="numeric"
                               autoComplete="one-time-code"
-                              maxLength={6}
-                              pattern="[0-9]{6}"
-                              placeholder="Digite os 6 dígitos"
+                              maxLength={8}
+                              pattern="[0-9]{8}"
+                              placeholder="Digite os 8 dígitos"
                               value={otpCode}
                               disabled={executeDeletionMutation.isPending}
-                              onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                              onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
                               autoFocus
                             />
                           </div>
@@ -469,7 +469,7 @@ function Config() {
                             <Button
                               type="button"
                               variant="destructive"
-                              disabled={executeDeletionMutation.isPending || otpCode.length !== 6}
+                              disabled={executeDeletionMutation.isPending || otpCode.length !== 8}
                               onClick={() => executeDeletionMutation.mutate({ method: "otp", value: otpCode })}
                             >
                               {executeDeletionMutation.isPending ? "Excluindo dados..." : "Confirmar exclusão definitivamente"}

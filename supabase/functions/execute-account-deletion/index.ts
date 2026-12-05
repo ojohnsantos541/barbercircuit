@@ -151,6 +151,8 @@ Deno.serve(async (request) => {
   };
 
   try {
+    currentStep = "initialization";
+    await saveReport();
     currentStep = "verify_barbershop";
     const { data: shop, error: shopError } = await admin.from("barbershops")
       .select("id, owner_user_id").eq("id", deletionRequest.barbershop_id).maybeSingle();

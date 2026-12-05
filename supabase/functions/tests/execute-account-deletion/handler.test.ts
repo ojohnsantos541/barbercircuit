@@ -183,6 +183,7 @@ Deno.test("Edge Function pauses and records the failure when Storage returns an 
     const failureReport = mock.calls
       .filter((call) => call.path === "/rest/v1/account_deletion_requests" && call.method === "PATCH")
       .map((call) => call.body?.deletion_report as {
+        execution_status?: string;
         heartbeat_at?: string;
         step_details?: Record<string, { status?: string }>;
       } | undefined)

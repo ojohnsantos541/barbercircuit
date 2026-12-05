@@ -100,6 +100,9 @@ function configureMock(options: { failOnBarberPhotos?: boolean; failOnShopDelete
       }
       return jsonResponse([]);
     }
+    if (url.pathname.startsWith("/storage/v1/object/") && method === "DELETE") {
+      return jsonResponse([]);
+    }
     if (url.pathname === "/rest/v1/barbershops" && method === "DELETE") {
       return options.failOnShopDelete
         ? jsonResponse([], 200, { "Content-Range": "*/0" })

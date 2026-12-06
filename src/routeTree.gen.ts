@@ -37,6 +37,7 @@ import { Route as AuthenticatedPainelRelatoriosRouteImport } from './routes/_aut
 import { Route as AuthenticatedPainelServicosRouteImport } from './routes/_authenticated/painel.servicos'
 import { Route as AuthenticatedPainelSuporteRouteImport } from './routes/_authenticated/painel.suporte'
 import { Route as ApiSupportAttachmentsAttachmentIdRouteImport } from './routes/api/support-attachments.$attachmentId'
+import { Route as ApiPublicBarbershopBrandShopIdKindRouteImport } from './routes/api/public/barbershop-brand.$shopId.$kind'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -188,6 +189,12 @@ const ApiSupportAttachmentsAttachmentIdRoute =
     path: '/api/support-attachments/$attachmentId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicBarbershopBrandShopIdKindRoute =
+  ApiPublicBarbershopBrandShopIdKindRouteImport.update({
+    id: '/api/public/barbershop-brand/$shopId/$kind',
+    path: '/api/public/barbershop-brand/$shopId/$kind',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -217,6 +224,7 @@ export interface FileRoutesByFullPath {
   '/painel/suporte': typeof AuthenticatedPainelSuporteRoute
   '/api/support-attachments/$attachmentId': typeof ApiSupportAttachmentsAttachmentIdRoute
   '/painel/': typeof AuthenticatedPainelIndexRoute
+  '/api/public/barbershop-brand/$shopId/$kind': typeof ApiPublicBarbershopBrandShopIdKindRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -244,6 +252,7 @@ export interface FileRoutesByTo {
   '/painel/suporte': typeof AuthenticatedPainelSuporteRoute
   '/api/support-attachments/$attachmentId': typeof ApiSupportAttachmentsAttachmentIdRoute
   '/painel': typeof AuthenticatedPainelIndexRoute
+  '/api/public/barbershop-brand/$shopId/$kind': typeof ApiPublicBarbershopBrandShopIdKindRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -275,6 +284,7 @@ export interface FileRoutesById {
   '/_authenticated/painel/suporte': typeof AuthenticatedPainelSuporteRoute
   '/api/support-attachments/$attachmentId': typeof ApiSupportAttachmentsAttachmentIdRoute
   '/_authenticated/painel/': typeof AuthenticatedPainelIndexRoute
+  '/api/public/barbershop-brand/$shopId/$kind': typeof ApiPublicBarbershopBrandShopIdKindRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -306,6 +316,7 @@ export interface FileRouteTypes {
     | '/painel/suporte'
     | '/api/support-attachments/$attachmentId'
     | '/painel/'
+    | '/api/public/barbershop-brand/$shopId/$kind'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -333,6 +344,7 @@ export interface FileRouteTypes {
     | '/painel/suporte'
     | '/api/support-attachments/$attachmentId'
     | '/painel'
+    | '/api/public/barbershop-brand/$shopId/$kind'
   id:
     | '__root__'
     | '/'
@@ -363,6 +375,7 @@ export interface FileRouteTypes {
     | '/_authenticated/painel/suporte'
     | '/api/support-attachments/$attachmentId'
     | '/_authenticated/painel/'
+    | '/api/public/barbershop-brand/$shopId/$kind'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -380,6 +393,7 @@ export interface RootRouteChildren {
   BSlugRoute: typeof BSlugRoute
   ClienteEntrarRoute: typeof ClienteEntrarRoute
   ApiSupportAttachmentsAttachmentIdRoute: typeof ApiSupportAttachmentsAttachmentIdRoute
+  ApiPublicBarbershopBrandShopIdKindRoute: typeof ApiPublicBarbershopBrandShopIdKindRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -580,6 +594,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSupportAttachmentsAttachmentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/barbershop-brand/$shopId/$kind': {
+      id: '/api/public/barbershop-brand/$shopId/$kind'
+      path: '/api/public/barbershop-brand/$shopId/$kind'
+      fullPath: '/api/public/barbershop-brand/$shopId/$kind'
+      preLoaderRoute: typeof ApiPublicBarbershopBrandShopIdKindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -654,6 +675,8 @@ const rootRouteChildren: RootRouteChildren = {
   ClienteEntrarRoute: ClienteEntrarRoute,
   ApiSupportAttachmentsAttachmentIdRoute:
     ApiSupportAttachmentsAttachmentIdRoute,
+  ApiPublicBarbershopBrandShopIdKindRoute:
+    ApiPublicBarbershopBrandShopIdKindRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

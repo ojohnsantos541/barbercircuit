@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { brl } from "@/lib/format";
+import { getBarbershopBrandUrl } from "@/lib/barbershop-brand";
 
 export const Route = createFileRoute("/b/$slug")({
   head: ({ params }) => ({
@@ -243,6 +244,8 @@ function PublicBarbershop() {
   if (shopInactive) return <main className="grid min-h-screen place-items-center p-6"><div className="panel max-w-lg p-8 text-center"><h1 className="text-2xl font-semibold">Barbearia temporariamente indisponível</h1><p className="mt-2 text-sm text-muted-foreground">Este estabelecimento não está recebendo agendamentos no momento.</p></div></main>;
 
   const { shop, coverImageUrl, services, barbers } = data;
+  const logoUrl = getBarbershopBrandUrl(shop.logo_url, shop.id, "logo");
+  const protectedCoverImageUrl = getBarbershopBrandUrl(coverImageUrl, shop.id, "cover");
   const weekdays = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
   const selectedService = services.find((service) => service.id === serviceId);
   const selectedBarber = barbers.find((barber) => barber.id === barberId);
@@ -255,10 +258,10 @@ function PublicBarbershop() {
             {customerUser && <Button asChild size="sm" className="bg-gold text-zinc-950 font-semibold shadow-sm hover:bg-gold/90"><Link to="/minha-conta">Acessar minha conta</Link></Button>}
           </div>
           <div className="relative isolate flex min-h-64 items-end overflow-hidden rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-800 to-primary/40 p-6 text-white shadow-sm sm:min-h-80 sm:p-9">
-            {coverImageUrl && <img src={coverImageUrl} alt={`Ambiente da ${shop.name}`} className="absolute inset-0 -z-20 h-full w-full object-cover" />}
+            {protectedCoverImageUrl && <img src={protectedCoverImageUrl} alt={`Ambiente da ${shop.name}`} className="absolute inset-0 -z-20 h-full w-full object-cover" />}
             <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/35 to-black/10" />
             <div className="max-w-3xl">
-              {shop.logo_url && <img src={shop.logo_url} alt={`Logotipo de ${shop.name}`} className="mb-4 h-14 w-14 rounded-xl border border-white/30 bg-white object-contain p-1.5 shadow" />}
+              {logoUrl && <img src={logoUrl} alt={`Logotipo de ${shop.name}`} className="mb-4 h-14 w-14 rounded-xl border border-white/30 bg-white object-contain p-1.5 shadow" />}
               <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">{shop.name}</h1>
               {shop.slogan && <p className="mt-2 max-w-2xl text-base text-white/85 sm:text-lg">{shop.slogan}</p>}
               <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/90">

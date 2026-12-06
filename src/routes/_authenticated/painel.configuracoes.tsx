@@ -15,6 +15,7 @@ import { myShopQuery, slugify } from "@/lib/my-shop";
 import { updateMyShop } from "@/lib/shop-settings.functions";
 import { createMyShop } from "@/lib/barbershop-onboarding.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { getBarbershopBrandUrl } from "@/lib/barbershop-brand";
 
 export const Route = createFileRoute("/_authenticated/painel/configuracoes")({
   head: () => ({ meta: [{ title: "Configurações — BarberCircuit" }, { name: "description", content: "Dados oficiais, identidade visual e funcionamento da barbearia." }, { property: "og:title", content: "Configurações — BarberCircuit" }, { property: "og:description", content: "Dados oficiais, identidade visual e funcionamento da barbearia." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -253,10 +254,9 @@ function Config() {
       const path = `${shop.id}/logo`;
       const { error: uploadError } = await supabase.storage.from("barbershop-logos").upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
       if (uploadError) throw uploadError;
-      const { data } = supabase.storage.from("barbershop-logos").getPublicUrl(path);
-      const logoUrl = `${data.publicUrl}?v=${Date.now()}`;
-      await save({ data: { ...form, logo_url: logoUrl } });
-      setForm((current) => ({ ...current, logo_url: logoUrl }));
+      const logoPath = `${shop.id}/logo`;
+      await save({ data: { ...form, logo_url: logoPath } });
+      setForm((current) => ({ ...current, logo_url: logoPath }));
       await qc.invalidateQueries({ queryKey: ["my-shop"] });
       toast.success("Logotipo atualizado.");
     } catch (cause) {
@@ -276,10 +276,9 @@ function Config() {
       const path = `${shop.id}/cover`;
       const { error: uploadError } = await supabase.storage.from("barbershop-logos").upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
       if (uploadError) throw uploadError;
-      const { data } = supabase.storage.from("barbershop-logos").getPublicUrl(path);
-      const coverUrl = `${data.publicUrl}?v=${Date.now()}`;
-      await save({ data: { ...form, cover_image_url: coverUrl } });
-      setForm((current) => ({ ...current, cover_image_url: coverUrl }));
+      const coverPath = `${shop.id}/cover`;
+      await save({ data: { ...form, cover_image_url: coverPath } });
+      setForm((current) => ({ ...current, cover_image_url: coverPath }));
       await qc.invalidateQueries({ queryKey: ["my-shop"] });
       toast.success("Foto da barbearia atualizada.");
     } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Não foi possível enviar a foto de capa."); }
@@ -354,6 +353,9 @@ function Config() {
     </div>
   </>;
 
+  const logoPreviewUrl = getBarbershopBrandUrl(form.logo_url, shop.id, "logo");
+  const coverPreviewUrl = getBarbershopBrandUrl(form.cover_image_url, shop.id, "cover");
+
   return <>
     <PageHeader demo={false} title="Configurações" subtitle="Identidade, contato e horários gerais da sua barbearia" />
     <div className="grid gap-4 lg:grid-cols-2">
@@ -370,7 +372,7 @@ function Config() {
       </Panel>
       <Panel title="Foto da barbearia">
         <div className="space-y-4">
-          {form.cover_image_url ? <img src={form.cover_image_url} alt="Foto de capa da barbearia" className="h-44 w-full rounded-xl border object-cover" /> : <div className="grid h-44 w-full place-items-center rounded-xl border border-dashed text-muted-foreground"><ImagePlus className="h-8 w-8" /></div>}
+          {coverPreviewUrl ? <img src={coverPreviewUrl} alt="Foto de capa da barbearia" className="h-44 w-full rounded-xl border object-cover" /> : <div className="grid h-44 w-full place-items-center rounded-xl border border-dashed text-muted-foreground"><ImagePlus className="h-8 w-8" /></div>}
           <p className="text-sm text-muted-foreground">Escolha uma foto horizontal que mostre o ambiente da barbearia. PNG, JPG ou WebP, até 2 MB.</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" disabled={logoBusy} onClick={() => document.getElementById("shop-cover-file")?.click()}>{logoBusy ? "Enviando..." : "Escolher foto"}</Button>
@@ -381,7 +383,7 @@ function Config() {
       </Panel>
       <Panel title="Logotipo da barbearia">
         <div className="space-y-4">
-          {form.logo_url ? <img src={form.logo_url} alt="Logotipo da barbearia" className="h-28 w-28 rounded-xl border bg-white object-contain p-2" /> : <div className="grid h-28 w-28 place-items-center rounded-xl border border-dashed text-muted-foreground"><ImagePlus className="h-8 w-8" /></div>}
+          {logoPreviewUrl ? <img src={logoPreviewUrl} alt="Logotipo da barbearia" className="h-28 w-28 rounded-xl border bg-white object-contain p-2" /> : <div className="grid h-28 w-28 place-items-center rounded-xl border border-dashed text-muted-foreground"><ImagePlus className="h-8 w-8" /></div>}
           <p className="text-sm text-muted-foreground">PNG, JPG ou WebP. Tamanho máximo de 2 MB. O logotipo será exibido no link público.</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" disabled={logoBusy} onClick={() => document.getElementById("shop-logo-file")?.click()}>{logoBusy ? "Enviando..." : "Escolher imagem"}</Button>

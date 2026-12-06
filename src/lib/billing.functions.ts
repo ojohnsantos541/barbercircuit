@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { requirePlatformAdmin } from './admin-middleware';
 import { billingDb } from './billing-db';
 import { billingAccess, billingPlans, planSchema, safeAsaasUrl, validTaxId } from './billing-rules';
+import { assertAsaasEnvironment } from './asaas.server';
 
 export const getMyBilling = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data: shop, error: shopError } = await context.supabase.from('barbershops').select('id,name,is_active').eq('owner_user_id', context.userId).maybeSingle();
@@ -29,6 +30,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
   .inputValidator((input: unknown) => z.object({ plan: planSchema, cpfCnpj: z.string().max(20).transform(s=>s.replace(/\D/g,'')).refine(validTaxId,'Informe um CPF ou CNPJ válido.') }).parse(input))
   .handler(async ({ data, context }) => {
     const { shop, row } = await ownedBilling(context);
+    assertAsaasEnvironment(row.environment);
     if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');
@@ -108,6 +110,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
 
 export const checkMyBilling = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context})=>{
   const { row } = await ownedBilling(context);
+  assertAsaasEnvironment(row.environment);
   if (!row.asaas_subscription_id) return { checked:false };
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const db = billingDb(supabaseAdmin);
@@ -125,6 +128,7 @@ export const getMyPixCode = createServerFn({method:'POST'}).middleware([requireS
   .inputValidator((input:unknown)=>z.object({paymentId:z.string().startsWith('pay_').max(100)}).parse(input))
   .handler(async ({context,data})=>{
     const {row}=await ownedBilling(context);
+    assertAsaasEnvironment(row.environment);
     const payment=await billingDb(context.supabase).from('billing_payments').select('id,status').eq('subscription_id',row.id).eq('asaas_payment_id',data.paymentId).maybeSingle();
     if (payment.error || !payment.data || !['PENDING','OVERDUE'].includes(payment.data.status)) throw new Error('Pagamento Pix indisponível.');
     const {asaasRequest}=await import('./asaas.server');
@@ -133,6 +137,7 @@ export const getMyPixCode = createServerFn({method:'POST'}).middleware([requireS
 
 export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context})=>{
   const {row}=await ownedBilling(context);
+  assertAsaasEnvironment(row.environment);
   if (!row.asaas_subscription_id || row.status==='cancelled') return {cancelled:true};
   const {asaasRequest}=await import('./asaas.server');
   await asaasRequest(`subscriptions/${row.asaas_subscription_id}`,'DELETE');
@@ -165,6 +170,7 @@ export const setAdminCourtesy = createServerFn({method:'POST'}).middleware([requ
     const result=await db.from('billing_subscriptions').select('*').eq('id',data.subscriptionId).maybeSingle();
     if(result.error||!result.data) throw new Error('Assinatura não encontrada.');
     const row=result.data;
+    assertAsaasEnvironment(row.environment);
     if(row.creation_started_at && Date.parse(row.creation_started_at) > Date.now() - 120_000) {
       throw new Error('Existe uma assinatura em preparação neste momento. Aguarde até dois minutos e tente conceder a cortesia novamente.');
     }

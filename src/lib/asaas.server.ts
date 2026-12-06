@@ -12,12 +12,22 @@ const ASAAS_API_BASE_URLS = {
   production: 'https://api.asaas.com/v3',
 } as const;
 
-function getAsaasApiBaseUrl() {
+export function getAsaasEnvironment(): 'sandbox' | 'production' {
   const environment = process.env['ASAAS_ENVIRONMENT'];
   if (environment !== 'sandbox' && environment !== 'production') {
     throw new Error('Configure ASAAS_ENVIRONMENT como sandbox ou production no servidor.');
   }
-  return ASAAS_API_BASE_URLS[environment];
+  return environment;
+}
+
+export function assertAsaasEnvironment(recordEnvironment: string) {
+  if (recordEnvironment !== getAsaasEnvironment()) {
+    throw new Error('Esta assinatura pertence a outro ambiente do Asaas e não pode ser processada nesta configuração.');
+  }
+}
+
+function getAsaasApiBaseUrl() {
+  return ASAAS_API_BASE_URLS[getAsaasEnvironment()];
 }
 
 export async function asaasRequest(path: string, method = 'GET', body?: unknown) {

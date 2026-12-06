@@ -6,8 +6,8 @@ const now = 1_800_000_000;
 function tokenWithClaims(claims: Record<string, unknown>): string {
   const payload = btoa(JSON.stringify(claims))
     .replace(/=/g, "")
-    .replace(/\\+/g, "-")
-    .replace(/\\//g, "_");
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
   return `header.${payload}.signature`;
 }
 

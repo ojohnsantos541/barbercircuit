@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { catalogQuery, type Barber, type Service, type Catalog } from "@/lib/catalog-query";
+import { getCatalogPhotoPath, getCatalogPhotoUrl } from "@/lib/catalog-photo";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteCatalogItem, saveBarber, saveService, rotateBarberAgendaToken } from "@/lib/catalog.functions";
 
@@ -59,7 +60,7 @@ export function ServiceDialog({ service, trigger }: { service?: Service; trigger
   const [photoZoom, setPhotoZoom] = useState(1);
   const [photoX, setPhotoX] = useState(50);
   const [photoY, setPhotoY] = useState(50);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(service?.photo_url ?? null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>((service ? getCatalogPhotoUrl(service.photo_url, service.barbershop_id, "service", service.id) : null));
   const gesturePointers = useRef(new Map<number, { x: number; y: number }>());
   const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
   function handlePhotoPointerDown(event: React.PointerEvent<HTMLDivElement>) {
@@ -93,11 +94,11 @@ export function ServiceDialog({ service, trigger }: { service?: Service; trigger
   const save = useServerFn(saveService); const invalidate = useInvalidate();
   const queryClient = useQueryClient();
   useEffect(() => {
-    if (!photoFile) { setPhotoPreview(f.photo_url); return; }
+    if (!photoFile) { setPhotoPreview(service ? getCatalogPhotoUrl(f.photo_url, service.barbershop_id, "service", service.id) : null); return; }
     const url = URL.createObjectURL(photoFile);
     setPhotoPreview(url);
     return () => URL.revokeObjectURL(url);
-  }, [photoFile, f.photo_url]);
+  }, [photoFile, f.photo_url, service]);
   const m = useMutation({
     mutationFn: async ({ data, file }: { data: Omit<typeof f, "price" | "duration"> & { id?: string; price: number; duration_minutes: number }; file: File | null }) => {
       const catalog = queryClient.getQueryData<Catalog>(catalogQuery.queryKey);
@@ -108,10 +109,9 @@ export function ServiceDialog({ service, trigger }: { service?: Service; trigger
       const path = catalog.shopId + "/" + saved.id + "/" + crypto.randomUUID() + ".jpg";
       const { error: uploadError } = await supabase.storage.from("service-photos").upload(path, croppedFile, { contentType: croppedFile.type, upsert: false });
       if (uploadError) throw new Error("Não foi possível enviar a imagem. Tente novamente.");
-      const { data: publicData } = supabase.storage.from("service-photos").getPublicUrl(path);
-      const updated = await save({ data: { ...data, id: saved.id, photo_url: publicData.publicUrl } });
-      const oldPath = service?.photo_url?.split("/service-photos/")[1];
-      if (oldPath) await supabase.storage.from("service-photos").remove([decodeURIComponent(oldPath)]);
+      const updated = await save({ data: { ...data, id: saved.id, photo_url: `storage://service-photos/${path}` } });
+      const oldPath = service ? getCatalogPhotoPath(service.photo_url, catalog.shopId, "service", service.id) : null;
+      if (oldPath) await supabase.storage.from("service-photos").remove([oldPath]);
       return updated;
     },
     onSuccess: async () => { await invalidate(); toast.success(service ? "Serviço atualizado." : "Serviço cadastrado."); setOpen(false); setPhotoFile(null); },
@@ -177,7 +177,7 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
   const [photoZoom, setPhotoZoom] = useState(1);
   const [photoX, setPhotoX] = useState(50);
   const [photoY, setPhotoY] = useState(50);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(barber?.photo_url ?? null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>((barber ? getCatalogPhotoUrl(barber.photo_url, barber.barbershop_id, "barber", barber.id) : null));
   const gesturePointers = useRef(new Map<number, { x: number; y: number }>());
   const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
   function handlePhotoPointerDown(event: React.PointerEvent<HTMLDivElement>) {
@@ -213,11 +213,11 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
   const save = useServerFn(saveBarber); const invalidate = useInvalidate();
   const queryClient = useQueryClient();
   useEffect(() => {
-    if (!photoFile) { setPhotoPreview(f.photo_url); return; }
+    if (!photoFile) { setPhotoPreview(barber ? getCatalogPhotoUrl(f.photo_url, barber.barbershop_id, "barber", barber.id) : null); return; }
     const url = URL.createObjectURL(photoFile);
     setPhotoPreview(url);
     return () => URL.revokeObjectURL(url);
-  }, [photoFile, f.photo_url]);
+  }, [photoFile, f.photo_url, barber]);
   const m = useMutation({
     mutationFn: async ({ data, file }: { data: typeof f & { id?: string }; file: File | null }) => {
       const catalog = queryClient.getQueryData<Catalog>(catalogQuery.queryKey);
@@ -229,11 +229,10 @@ export function BarberDialog({ barber, trigger }: { barber?: Barber; trigger: Re
       const path = `${catalog.shopId}/${saved.id}/${crypto.randomUUID()}.${extension}`;
       const { error: uploadError } = await supabase.storage.from("barber-photos").upload(path, croppedFile, { contentType: croppedFile.type, upsert: false });
       if (uploadError) throw new Error("Não foi possível enviar a foto. Tente novamente.");
-      const { data: publicData } = supabase.storage.from("barber-photos").getPublicUrl(path);
-      const updated = await save({ data: { ...data, id: saved.id, photo_url: publicData.publicUrl } });
-      const oldPath = barber?.photo_url?.split("/barber-photos/")[1];
+      const updated = await save({ data: { ...data, id: saved.id, photo_url: `storage://barber-photos/${path}` } });
+      const oldPath = barber ? getCatalogPhotoPath(barber.photo_url, catalog.shopId, "barber", barber.id) : null;
       if (oldPath) {
-        await supabase.storage.from("barber-photos").remove([decodeURIComponent(oldPath)]);
+        await supabase.storage.from("barber-photos").remove([oldPath]);
       }
       return updated;
     },

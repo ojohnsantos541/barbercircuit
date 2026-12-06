@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { brl } from "@/lib/format";
+import { getCatalogPhotoUrl } from "@/lib/catalog-photo";
 import { getBarbershopBrandUrl } from "@/lib/barbershop-brand";
 
 export const Route = createFileRoute("/b/$slug")({
@@ -408,7 +409,7 @@ function PublicBarbershop() {
                   <div className="flex min-h-24 flex-col">
                     <div className="mb-4 flex justify-center">
                       <div className="grid h-28 w-28 place-items-center overflow-hidden rounded-full border-2 border-border bg-muted shadow-sm">
-                        {service.photo_url ? <img src={service.photo_url} alt={`Foto do serviço ${service.name}`} className="h-full w-full rounded-full object-cover" loading="lazy" /> : <div className="grid h-full w-full place-items-center rounded-full bg-gold text-2xl font-bold text-primary-foreground"><Scissors className="h-8 w-8" /></div>}
+                        {getCatalogPhotoUrl(service.photo_url, shop.id, "service", service.id) ? <img src={getCatalogPhotoUrl(service.photo_url, shop.id, "service", service.id) ?? undefined} alt={`Foto do serviço ${service.name}`} className="h-full w-full rounded-full object-cover" loading="lazy" /> : <div className="grid h-full w-full place-items-center rounded-full bg-gold text-2xl font-bold text-primary-foreground"><Scissors className="h-8 w-8" /></div>}
                       </div>
                     </div>
                     <h3 className="font-semibold">{service.name}</h3>
@@ -436,7 +437,7 @@ function PublicBarbershop() {
                   <div className="flex min-h-24 flex-col">
                     <div className="mb-4 flex justify-center">
                       <div className="grid h-28 w-28 place-items-center overflow-hidden rounded-full border-2 border-border bg-muted shadow-sm">
-                        {barber.photo_url ? <img src={barber.photo_url} alt={`Foto de ${barber.name}`} className="h-full w-full rounded-full object-cover" loading="lazy" /> : <div className="grid h-full w-full place-items-center rounded-full bg-gold text-2xl font-bold text-primary-foreground">{barber.name.split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("")}</div>}
+                        {getCatalogPhotoUrl(barber.photo_url, shop.id, "barber", barber.id) ? <img src={getCatalogPhotoUrl(barber.photo_url, shop.id, "barber", barber.id) ?? undefined} alt={`Foto de ${barber.name}`} className="h-full w-full rounded-full object-cover" loading="lazy" /> : <div className="grid h-full w-full place-items-center rounded-full bg-gold text-2xl font-bold text-primary-foreground">{barber.name.split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("")}</div>}
                       </div>
                     </div>
                     <h3 className="font-semibold">{barber.name}</h3>

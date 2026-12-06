@@ -4,6 +4,7 @@ import { Pencil, Phone, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/barber/ui";
 import { BarberDialog, BarberAgendaLink, DeleteButton } from "@/components/barber/CatalogForms";
+import { getCatalogPhotoUrl } from "@/lib/catalog-photo";
 import { catalogQuery } from "@/lib/catalog-query";
 
 export const Route = createFileRoute("/_authenticated/painel/barbeiros")({
@@ -25,7 +26,7 @@ function Barbeiros() {
         {barbers.map((b) => (
           <div key={b.id} className={`panel p-6 ${b.active ? "" : "opacity-60"}`}>
             <div className="flex items-center gap-4">
-              <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-gold font-display text-xl font-bold text-primary-foreground">{b.photo_url ? <img src={b.photo_url} alt={`Foto de ${b.name}`} className="h-full w-full object-cover" /> : initials(b.name)}</span>
+              <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-gold font-display text-xl font-bold text-primary-foreground">{getCatalogPhotoUrl(b.photo_url, b.barbershop_id, "barber", b.id) ? <img src={getCatalogPhotoUrl(b.photo_url, b.barbershop_id, "barber", b.id) ?? undefined} alt={`Foto de ${b.name}`} className="h-full w-full object-cover" /> : initials(b.name)}</span>
               <div className="min-w-0 flex-1"><h3 className="truncate text-2xl font-semibold">{b.name}</h3><p className="text-sm text-muted-foreground">{b.specialty || "Barbeiro"}</p></div>
               <BarberDialog barber={b} trigger={<Button aria-label={`Editar ${b.name}`} size="icon" variant="ghost"><Pencil className="h-4 w-4" /></Button>} /><DeleteButton id={b.id} kind="barbers" name={b.name} />
             </div>

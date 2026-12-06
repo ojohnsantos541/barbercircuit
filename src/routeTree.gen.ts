@@ -38,6 +38,7 @@ import { Route as AuthenticatedPainelServicosRouteImport } from './routes/_authe
 import { Route as AuthenticatedPainelSuporteRouteImport } from './routes/_authenticated/painel.suporte'
 import { Route as ApiSupportAttachmentsAttachmentIdRouteImport } from './routes/api/support-attachments.$attachmentId'
 import { Route as ApiPublicBarbershopBrandShopIdKindRouteImport } from './routes/api/public/barbershop-brand.$shopId.$kind'
+import { Route as ApiPublicCatalogPhotoShopIdKindItemIdRouteImport } from './routes/api/public/catalog-photo.$shopId.$kind.$itemId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -195,6 +196,12 @@ const ApiPublicBarbershopBrandShopIdKindRoute =
     path: '/api/public/barbershop-brand/$shopId/$kind',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCatalogPhotoShopIdKindItemIdRoute =
+  ApiPublicCatalogPhotoShopIdKindItemIdRouteImport.update({
+    id: '/api/public/catalog-photo/$shopId/$kind/$itemId',
+    path: '/api/public/catalog-photo/$shopId/$kind/$itemId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -225,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/api/support-attachments/$attachmentId': typeof ApiSupportAttachmentsAttachmentIdRoute
   '/painel/': typeof AuthenticatedPainelIndexRoute
   '/api/public/barbershop-brand/$shopId/$kind': typeof ApiPublicBarbershopBrandShopIdKindRoute
+  '/api/public/catalog-photo/$shopId/$kind/$itemId': typeof ApiPublicCatalogPhotoShopIdKindItemIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -253,6 +261,7 @@ export interface FileRoutesByTo {
   '/api/support-attachments/$attachmentId': typeof ApiSupportAttachmentsAttachmentIdRoute
   '/painel': typeof AuthenticatedPainelIndexRoute
   '/api/public/barbershop-brand/$shopId/$kind': typeof ApiPublicBarbershopBrandShopIdKindRoute
+  '/api/public/catalog-photo/$shopId/$kind/$itemId': typeof ApiPublicCatalogPhotoShopIdKindItemIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -285,6 +294,7 @@ export interface FileRoutesById {
   '/api/support-attachments/$attachmentId': typeof ApiSupportAttachmentsAttachmentIdRoute
   '/_authenticated/painel/': typeof AuthenticatedPainelIndexRoute
   '/api/public/barbershop-brand/$shopId/$kind': typeof ApiPublicBarbershopBrandShopIdKindRoute
+  '/api/public/catalog-photo/$shopId/$kind/$itemId': typeof ApiPublicCatalogPhotoShopIdKindItemIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/api/support-attachments/$attachmentId'
     | '/painel/'
     | '/api/public/barbershop-brand/$shopId/$kind'
+    | '/api/public/catalog-photo/$shopId/$kind/$itemId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -345,6 +356,7 @@ export interface FileRouteTypes {
     | '/api/support-attachments/$attachmentId'
     | '/painel'
     | '/api/public/barbershop-brand/$shopId/$kind'
+    | '/api/public/catalog-photo/$shopId/$kind/$itemId'
   id:
     | '__root__'
     | '/'
@@ -376,6 +388,7 @@ export interface FileRouteTypes {
     | '/api/support-attachments/$attachmentId'
     | '/_authenticated/painel/'
     | '/api/public/barbershop-brand/$shopId/$kind'
+    | '/api/public/catalog-photo/$shopId/$kind/$itemId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -394,6 +407,7 @@ export interface RootRouteChildren {
   ClienteEntrarRoute: typeof ClienteEntrarRoute
   ApiSupportAttachmentsAttachmentIdRoute: typeof ApiSupportAttachmentsAttachmentIdRoute
   ApiPublicBarbershopBrandShopIdKindRoute: typeof ApiPublicBarbershopBrandShopIdKindRoute
+  ApiPublicCatalogPhotoShopIdKindItemIdRoute: typeof ApiPublicCatalogPhotoShopIdKindItemIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -601,6 +615,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBarbershopBrandShopIdKindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/catalog-photo/$shopId/$kind/$itemId': {
+      id: '/api/public/catalog-photo/$shopId/$kind/$itemId'
+      path: '/api/public/catalog-photo/$shopId/$kind/$itemId'
+      fullPath: '/api/public/catalog-photo/$shopId/$kind/$itemId'
+      preLoaderRoute: typeof ApiPublicCatalogPhotoShopIdKindItemIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -677,6 +698,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiSupportAttachmentsAttachmentIdRoute,
   ApiPublicBarbershopBrandShopIdKindRoute:
     ApiPublicBarbershopBrandShopIdKindRoute,
+  ApiPublicCatalogPhotoShopIdKindItemIdRoute:
+    ApiPublicCatalogPhotoShopIdKindItemIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

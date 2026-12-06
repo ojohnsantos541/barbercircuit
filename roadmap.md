@@ -98,5 +98,5 @@
 
 - [x] Preservar mensagens, chamados e anexos de outros usuários na exclusão da conta do proprietário (testes locais aprovados e função atualizada sem execução).
 - [x] Confirmar no Supabase que a leitura de logotipos exige proprietário ativo.
-- [ ] Retirar acesso por links públicos antigos às imagens de barbearias suspensas (depende da aprovação para tornar privados os três repositórios de imagens e substituir seus links sem interromper as fotos).
+- [x] Restringir fotos de serviços e barbeiros a barbearias ativas: repositórios privados, verificação a cada acesso e testes de revogação; validar fotos reais e bloqueio dos links antigos sem alterar registros.
 - [x] Restringir apenas logotipos e capas: armazenamento privado e endereço que verifica barbearia ativa em cada acesso, mantendo fotos de serviços e barbeiros fora desta alteração.

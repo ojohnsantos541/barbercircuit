@@ -30,7 +30,6 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
   .handler(async ({ data, context }) => {
     const { shop, row } = await ownedBilling(context);
     if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
-    if (row.plan && row.plan !== data.plan && row.asaas_subscription_id) throw new Error('Uma assinatura deste plano já foi iniciada. Conclua a conferência antes de trocar.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');
     const db = billingDb(supabaseAdmin);

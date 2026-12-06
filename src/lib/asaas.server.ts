@@ -7,7 +7,18 @@ const paymentSchema = z.object({
 export type AsaasPayment = z.infer<typeof paymentSchema>;
 export const asaasPaymentSchema = paymentSchema;
 export const asaasSubscriptionSchema = z.object({ id: z.string().startsWith('sub_'), externalReference: z.string().nullable().optional(), status: z.string().optional(), customer: z.string().optional() });
-const ASAAS_SANDBOX_API = 'https://api-sandbox.asaas.com/v3';
+const ASAAS_API_BASE_URLS = {
+  sandbox: 'https://api-sandbox.asaas.com/v3',
+  production: 'https://api.asaas.com/v3',
+} as const;
+
+function getAsaasApiBaseUrl() {
+  const environment = process.env['ASAAS_ENVIRONMENT'];
+  if (environment !== 'sandbox' && environment !== 'production') {
+    throw new Error('Configure ASAAS_ENVIRONMENT como sandbox ou production no servidor.');
+  }
+  return ASAAS_API_BASE_URLS[environment];
+}
 
 export async function asaasRequest(path: string, method = 'GET', body?: unknown) {
   const apiKey = process.env['ASAAS_API_KEY'];

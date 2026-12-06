@@ -162,17 +162,43 @@ export const setAdminCourtesy = createServerFn({method:'POST'}).middleware([requ
     const result=await db.from('billing_subscriptions').select('*').eq('id',data.subscriptionId).maybeSingle();
     if(result.error||!result.data) throw new Error('Assinatura não encontrada.');
     const row=result.data;
-    if(row.creation_started_at) throw new Error('Existe uma assinatura em preparação. Confira-a antes de conceder cortesia.');
-    if(data.enabled&&row.asaas_subscription_id&&row.status!=='cancelled') {
-      const {asaasRequest}=await import('./asaas.server');
-      await asaasRequest(`subscriptions/${row.asaas_subscription_id}`,'DELETE');
+    if(row.creation_started_at && Date.parse(row.creation_started_at) > Date.now() - 120_000) {
+      throw new Error('Existe uma assinatura em preparação neste momento. Aguarde até dois minutos e tente conceder a cortesia novamente.');
+    }
+    let cancelledRemoteSubscription = false;
+    if(data.enabled && (row.asaas_subscription_id || row.creation_started_at)) {
+      const {asaasRequest,asaasSubscriptionSchema,listAsaasPayments}=await import('./asaas.server');
+      const remote = z.object({data:z.array(asaasSubscriptionSchema)}).parse(
+        await asaasRequest(`subscriptions?externalReference=${encodeURIComponent(row.id)}&limit=100`)
+      ).data;
+      const candidates = [...remote];
+      if(row.asaas_subscription_id && !candidates.some(item=>item.id===row.asaas_subscription_id)) {
+        candidates.push(asaasSubscriptionSchema.parse(
+          await asaasRequest(`subscriptions/${encodeURIComponent(row.asaas_subscription_id)}`)
+        ));
+      }
+      const active = candidates.filter(item=>item.status!=='INACTIVE' && item.status!=='DELETED');
+      for(const subscription of active) {
+        await asaasRequest(`subscriptions/${encodeURIComponent(subscription.id)}`,'DELETE');
+        for(const payment of await listAsaasPayments(subscription.id)) {
+          if(['PENDING','OVERDUE'].includes(payment.status)) {
+            await asaasRequest(`payments/${encodeURIComponent(payment.id)}`,'DELETE');
+          }
+        }
+      }
+      cancelledRemoteSubscription = active.length>0;
     }
     const saved=await db.from('billing_subscriptions').update({
       courtesy:data.enabled,
       courtesy_until:data.enabled?data.until:null,
       courtesy_reason:data.reason,
       courtesy_by:context.adminUserId,
-      ...(data.enabled&&row.asaas_subscription_id?{status:'cancelled',asaas_subscription_id:null}:{})
+      ...(data.enabled ? {
+        creation_started_at:null,
+        ...(row.asaas_subscription_id || cancelledRemoteSubscription
+          ? {asaas_subscription_id:null,...(row.status==='disputed'?{}:{status:'cancelled'})}
+          : {})
+      } : {})
     }).eq('id',row.id);
     if(saved.error) throw new Error('Não foi possível registrar a cortesia.');
     return {saved:true};

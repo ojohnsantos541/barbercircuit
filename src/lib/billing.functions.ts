@@ -179,12 +179,12 @@ export const setAdminCourtesy = createServerFn({method:'POST'}).middleware([requ
       }
       const active = candidates.filter(item=>item.status!=='INACTIVE' && item.status!=='DELETED');
       for(const subscription of active) {
-        await asaasRequest(`subscriptions/${encodeURIComponent(subscription.id)}`,'DELETE');
         for(const payment of await listAsaasPayments(subscription.id)) {
           if(['PENDING','OVERDUE'].includes(payment.status)) {
             await asaasRequest(`payments/${encodeURIComponent(payment.id)}`,'DELETE');
           }
         }
+        await asaasRequest(`subscriptions/${encodeURIComponent(subscription.id)}`,'DELETE');
       }
       cancelledRemoteSubscription = active.length>0;
     }

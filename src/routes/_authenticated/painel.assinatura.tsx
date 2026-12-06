@@ -71,7 +71,7 @@ function SubscriptionPage() {
     ? "Plano Cortesia / Isento"
     : access === "paid"
       ? "Ativo"
-      : subscription?.status === "pending" && pendingPayment
+      : subscription?.status === "pending" && subscription.asaas_subscription_id
         ? "Pendente"
         : access === "trial"
           ? `Trial — ${daysRemaining} ${daysRemaining === 1 ? "dia restante" : "dias restantes"}`
@@ -131,7 +131,7 @@ function SubscriptionPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => void billingQuery.refetch()} disabled={billingQuery.isFetching}><RefreshCw className="mr-2 size-4" />Atualizar</Button>
-                {pendingPayment && <Button onClick={() => checkMutation.mutate()} disabled={checkMutation.isPending}><CheckCircle2 className="mr-2 size-4" />{checkMutation.isPending ? "Conferindo..." : "Já paguei / Verificar status"}</Button>}
+                {subscription.asaas_subscription_id && access !== "paid" && access !== "courtesy" && <Button onClick={() => checkMutation.mutate()} disabled={checkMutation.isPending}><CheckCircle2 className="mr-2 size-4" />{checkMutation.isPending ? "Conferindo..." : "Já paguei / Verificar status"}</Button>}
               </div>
             </CardContent>
           </Card>

@@ -25,6 +25,7 @@ describe("planos BarberCircuit", () => {
     expect(billingAccess(base, now)).toBe("trial");
     expect(billingAccess({ ...base, paid_until: "2026-12-30T12:00:00.000Z" }, now)).toBe("paid");
     expect(billingAccess({ ...base, courtesy: true }, now)).toBe("courtesy");
+    expect(billingAccess({ ...base, courtesy: true, status: "disputed" }, now)).toBe("courtesy");
     expect(billingAccess({ ...base, courtesy: true, courtesy_until: "2026-12-05T12:00:00.000Z" }, now)).toBe("trial");
   });
 

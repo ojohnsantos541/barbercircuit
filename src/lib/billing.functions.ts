@@ -56,7 +56,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
     let customerId = row.asaas_customer_id;
     if (!subscription) {
       // Pix cannot be displayed without an Asaas Pix key; fail before creating a charge.
-      const pixKeys = z.object({ data:z.array(z.unknown()) }).parse(await asaasRequest('pix/addressKeys?limit=1'));
+      const pixKeys = z.object({ data:z.array(z.unknown()) }).parse(await asaasRequest('pix/addressKeys?status=ACTIVE&limit=1'));
       if (!pixKeys.data.length) throw new Error('Cadastre uma chave Pix na conta Sandbox do Asaas antes de gerar cobranças.');
       if (!customerId) {
         const customers = z.object({ data:z.array(z.object({ id:z.string().startsWith('cus_') })) }).parse(await asaasRequest(`customers?cpfCnpj=${data.cpfCnpj}&limit=1`));
@@ -73,6 +73,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
       const dueDate = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       subscription = asaasSubscriptionSchema.parse(await asaasRequest('subscriptions','POST',{
         customer:customerId,billingType:'PIX',value:billingPlans[data.plan].cents/100,nextDueDate:dueDate,cycle:billingPlans[data.plan].cycle,
+        pixAutomaticAuthorizationMode:'DISABLED',
         description:`BarberCircuit — Plano ${billingPlans[data.plan].label}`,externalReference:row.id,
       }));
     }

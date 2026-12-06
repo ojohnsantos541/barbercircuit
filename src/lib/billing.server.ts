@@ -12,6 +12,14 @@ export function secureTokenEqual(actual: string | null, expected: string | undef
 }
 
 export async function confirmAsaasPayment(paymentId: string, eventId?: string) {
+  const db = billingDb(supabaseAdmin);
+  const localPayment = await db.from('billing_payments').select('subscription_id').eq('asaas_payment_id', paymentId).maybeSingle();
+  if (localPayment.error) throw new Error('Não foi possível localizar o pagamento.');
+  if (!localPayment.data) return false;
+  const localSubscription = await db.from('billing_subscriptions').select('id')
+    .eq('id', localPayment.data.subscription_id).eq('environment', getAsaasEnvironment()).maybeSingle();
+  if (localSubscription.error) throw new Error('Não foi possível conferir o ambiente do pagamento.');
+  if (!localSubscription.data) return false;
   const payment = asaasPaymentSchema.parse(await asaasRequest(`payments/${encodeURIComponent(paymentId)}`));
   return applyVerifiedPayment(payment, eventId);
 }

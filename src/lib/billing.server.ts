@@ -27,9 +27,15 @@ export async function applyVerifiedPayment(payment: AsaasPayment, eventId?: stri
     result = await db.from('billing_subscriptions').select('*').eq('id', remote.externalReference).maybeSingle();
     if (result.error) throw new Error('Não foi possível conferir a assinatura.');
     if (!result.data) return false;
-    if (result.data.asaas_subscription_id && result.data.asaas_subscription_id !== payment.subscription) throw new Error('Assinatura divergente.');
-    const save = await db.from('billing_subscriptions').update({ asaas_subscription_id: payment.subscription }).eq('id', result.data.id).is('asaas_subscription_id', null);
-    if (save.error) throw new Error('Não foi possível vincular a assinatura.');
+    if (result.data.asaas_subscription_id && result.data.asaas_subscription_id !== payment.subscription) {
+      // Late events from a previously cancelled subscription must not overwrite a newer subscription.
+      return false;
+    }
+    if (remote.status === 'ACTIVE' && !result.data.asaas_subscription_id) {
+      const save = await db.from('billing_subscriptions').update({ asaas_subscription_id: payment.subscription })
+        .eq('id', result.data.id).is('asaas_subscription_id', null);
+      if (save.error) throw new Error('Não foi possível vincular a assinatura.');
+    }
   }
   const row = result.data;
   if (!row.plan) throw new Error('Plano ainda não registrado.');

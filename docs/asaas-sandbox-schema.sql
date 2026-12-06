@@ -49,14 +49,14 @@ CREATE TABLE public.billing_events (
 GRANT ALL ON public.billing_events TO service_role;
 ALTER TABLE public.billing_events ENABLE ROW LEVEL SECURITY;
 
-CREATE FUNCTION public.initialize_shop_billing() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+CREATE FUNCTION public.initialize_shop_billing() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
 BEGIN INSERT INTO public.billing_subscriptions(barbershop_id) VALUES(NEW.id) ON CONFLICT(barbershop_id) DO NOTHING; RETURN NEW; END $$;
 REVOKE ALL ON FUNCTION public.initialize_shop_billing() FROM PUBLIC,anon,authenticated;
 CREATE TRIGGER initialize_shop_billing AFTER INSERT ON public.barbershops FOR EACH ROW EXECUTE FUNCTION public.initialize_shop_billing();
 INSERT INTO public.billing_subscriptions(barbershop_id) SELECT id FROM public.barbershops ON CONFLICT(barbershop_id) DO NOTHING;
 
 -- Lease serializes customer/subscription creation; stale requests reconcile externalReference before retrying.
-CREATE FUNCTION public.claim_billing_creation(p_id uuid) RETURNS boolean LANGUAGE plpgsql SET search_path=public AS $$
+CREATE FUNCTION public.claim_billing_creation(p_id uuid) RETURNS boolean LANGUAGE plpgsql SET search_path='' AS $
 BEGIN
  UPDATE public.billing_subscriptions SET creation_started_at=now() WHERE id=p_id AND asaas_subscription_id IS NULL AND NOT courtesy AND (creation_started_at IS NULL OR creation_started_at < now()-interval '2 minutes');
  RETURN FOUND;
@@ -71,10 +71,10 @@ BEGIN
  PERFORM 1 FROM public.billing_subscriptions WHERE id=p_subscription_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Unknown subscription'; END IF;
  IF p_event_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.billing_events WHERE event_id=p_event_id) THEN RETURN false; END IF;
- INSERT INTO public.billing_payments(subscription_id,asaas_payment_id,status,value_cents,due_date,invoice_url,coverage_until)
+ INSERT INTO public.billing_payments AS bp(subscription_id,asaas_payment_id,status,value_cents,due_date,invoice_url,coverage_until)
  VALUES(p_subscription_id,p_payment_id,p_status,p_value_cents,p_due_date,p_invoice_url,p_coverage_until)
  ON CONFLICT(asaas_payment_id) DO UPDATE SET status=EXCLUDED.status,value_cents=EXCLUDED.value_cents,invoice_url=EXCLUDED.invoice_url,coverage_until=EXCLUDED.coverage_until
- WHERE billing_payments.subscription_id=EXCLUDED.subscription_id;
+ WHERE bp.subscription_id=EXCLUDED.subscription_id;
  IF NOT FOUND THEN RAISE EXCEPTION 'Payment subscription mismatch'; END IF;
  SELECT max(coverage_until) INTO v_max FROM public.billing_payments WHERE subscription_id=p_subscription_id AND status IN ('RECEIVED','CONFIRMED','RECEIVED_IN_CASH','AWAITING_CHARGEBACK_REVERSAL');
  UPDATE public.billing_subscriptions SET paid_until=v_max,status=CASE WHEN status='cancelled' THEN 'cancelled' WHEN p_status IN ('CHARGEBACK_REQUESTED','CHARGEBACK_DISPUTE') THEN 'disputed' WHEN v_max>now() THEN 'active' ELSE 'pending' END WHERE id=p_subscription_id;

@@ -20,8 +20,8 @@ export type Database = {
           barbershop_name: string | null
           barbershop_slug: string | null
           completed_at: string | null
+          deletion_report: NonNullable<Json>
           deletion_started_at: string | null
-          deletion_report: Json
           details_expires_at: string | null
           details_purged_at: string | null
           id: string
@@ -39,8 +39,8 @@ export type Database = {
           barbershop_name?: string | null
           barbershop_slug?: string | null
           completed_at?: string | null
+          deletion_report?: NonNullable<Json>
           deletion_started_at?: string | null
-          deletion_report?: Json
           details_expires_at?: string | null
           details_purged_at?: string | null
           id?: string
@@ -57,8 +57,8 @@ export type Database = {
           barbershop_name?: string | null
           barbershop_slug?: string | null
           completed_at?: string | null
+          deletion_report?: NonNullable<Json>
           deletion_started_at?: string | null
-          deletion_report?: Json
           details_expires_at?: string | null
           details_purged_at?: string | null
           id?: string
@@ -964,6 +964,14 @@ export type Database = {
       cancel_my_customer_appointment: {
         Args: { _appointment_id: string }
         Returns: undefined
+      }
+      claim_account_deletion_execution: {
+        Args: {
+          p_request_id: string
+          p_requester_user_id: string
+          p_started_at: string
+        }
+        Returns: boolean
       }
       claim_my_customer_profile: {
         Args: { _slug: string }

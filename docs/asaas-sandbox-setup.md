@@ -1,4 +1,7 @@
-# Configuração do Asaas Sandbox
+# Histórico: configuração do Asaas Sandbox
+
+> Documento histórico da etapa de testes. Para preparar a conta oficial, siga [asaas-production-setup.md](./asaas-production-setup.md). Não use as credenciais descritas aqui em Produção.
+
 
 ## Variáveis do servidor
 

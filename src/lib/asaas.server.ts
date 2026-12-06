@@ -39,7 +39,7 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
     let code = 'UNKNOWN';
     try { const parsed = z.object({ errors: z.array(z.object({ code: z.string() })) }).safeParse(JSON.parse(text)); if (parsed.success) code = parsed.data.errors[0]?.code ?? code; } catch { /* non-JSON gateway response */ }
     console.error('[Asaas]', response.status, code);
-    throw new Error(`Asaas recusou a solicitação (${response.status}, ${code}). Verifique a conta de testes ou tente novamente.`);
+    throw new Error(`Asaas recusou a solicitação (${response.status}, ${code}). Verifique a configuração da conta ou tente novamente.`);
   }
   return await response.json() as unknown;
 }

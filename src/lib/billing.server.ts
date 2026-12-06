@@ -32,7 +32,8 @@ export async function applyVerifiedPayment(payment: AsaasPayment, eventId?: stri
   if (!result.data) {
     const remote = asaasSubscriptionSchema.parse(await asaasRequest(`subscriptions/${encodeURIComponent(payment.subscription)}`));
     if (!remote.externalReference || !z.string().uuid().safeParse(remote.externalReference).success) return false;
-    result = await db.from('billing_subscriptions').select('*').eq('id', remote.externalReference).maybeSingle();
+    result = await db.from('billing_subscriptions').select('*').eq('id', remote.externalReference)
+      .eq('environment', getAsaasEnvironment()).maybeSingle();
     if (result.error) throw new Error('Não foi possível conferir a assinatura.');
     if (!result.data) return false;
     if (result.data.asaas_subscription_id && result.data.asaas_subscription_id !== payment.subscription) {

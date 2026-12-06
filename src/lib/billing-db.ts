@@ -1,0 +1,26 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/integrations/supabase/types';
+
+// Additive schema contract while the reviewed migration awaits approval.
+export type BillingSubscription = {
+  id: string; barbershop_id: string; environment: string; plan: 'monthly' | 'yearly' | null; status: string;
+  trial_ends_at: string; paid_until: string | null; courtesy: boolean; courtesy_until: string | null;
+  courtesy_reason: string | null; courtesy_by: string | null; asaas_customer_id: string | null;
+  asaas_subscription_id: string | null; creation_started_at: string | null; last_checked_at: string | null;
+  created_at: string; updated_at: string;
+};
+export type BillingPayment = {
+  id: string; subscription_id: string; asaas_payment_id: string; value_cents: number; due_date: string;
+  status: string; invoice_url: string | null; coverage_until: string; created_at: string; updated_at: string;
+};
+type Table<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
+type BillingDatabase = Database & { public: {
+  Tables: { billing_subscriptions: Table<BillingSubscription>; billing_payments: Table<BillingPayment>; billing_events: Table<{ event_id: string; created_at: string }> };
+  Functions: {
+    claim_billing_creation: { Args: { p_id: string }; Returns: boolean };
+    apply_billing_payment: { Args: { p_subscription_id: string; p_payment_id: string; p_status: string; p_value_cents: number; p_due_date: string; p_invoice_url: string | null; p_coverage_until: string; p_event_id?: string }; Returns: boolean };
+  };
+} };
+export function billingDb(client: SupabaseClient<Database>) {
+  return client as unknown as SupabaseClient<BillingDatabase>;
+}

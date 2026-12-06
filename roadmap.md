@@ -1,5 +1,12 @@
 # BarberCircuit — Roadmap de produção
 
+## Assinaturas Asaas Sandbox
+
+- [ ] Preparar tabelas de assinatura e pagamentos com revisão e autorização de aplicação.
+- [ ] Implementar criação de assinatura Pix, conferência de pagamento e webhook seguro.
+- [ ] Adicionar planos mensal/anual, histórico e cortesia administrativa.
+- [ ] Validar testes e fluxo real; registrar webhook somente após publicação autorizada.
+
 ## Apresentação comercial
 
 - [x] Landing page pública na rota `/`, responsiva e conectada ao cadastro de proprietários.

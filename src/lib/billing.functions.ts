@@ -1,0 +1,144 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { requirePlatformAdmin } from './admin-middleware';
+import { billingDb } from './billing-db';
+import { billingAccess, billingPlans, planSchema, safeAsaasUrl, validTaxId } from './billing-rules';
+
+export const getMyBilling = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data: shop, error: shopError } = await context.supabase.from('barbershops').select('id,name,is_active').eq('owner_user_id', context.userId).maybeSingle();
+  if (shopError || !shop) throw new Error('Cadastre sua barbearia para consultar a assinatura.');
+  const db = billingDb(context.supabase);
+  const { data: row, error } = await db.from('billing_subscriptions').select('*').eq('barbershop_id', shop.id).maybeSingle();
+  if (error?.code === 'PGRST205' || error?.code === '42P01' || (!error && !row)) return { ready: false as const, subscription: null, access: null, payments: [], shopName: shop.name };
+  if (error || !row) throw new Error('Não foi possível consultar a assinatura.');
+  const history = await db.from('billing_payments').select('*').eq('subscription_id', row.id).order('due_date', { ascending: false }).limit(20);
+  if (history.error) throw new Error('Não foi possível consultar os pagamentos.');
+  return { ready: true as const, subscription: row, access: billingAccess(row), payments: history.data ?? [], shopName: shop.name };
+});
+
+async function ownedBilling(context: { supabase: Parameters<typeof billingDb>[0]; userId: string }) {
+  const shop = await context.supabase.from('barbershops').select('id,name,is_active').eq('owner_user_id',context.userId).maybeSingle();
+  if (shop.error || !shop.data?.is_active) throw new Error('Barbearia indisponível para cobrança.');
+  const row = await billingDb(context.supabase).from('billing_subscriptions').select('*').eq('barbershop_id',shop.data.id).maybeSingle();
+  if (row.error || !row.data) throw new Error('A estrutura de assinaturas ainda aguarda implantação autorizada.');
+  return { shop: shop.data, row: row.data };
+}
+
+export const createMyPixSubscription = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ plan: planSchema, cpfCnpj: z.string().max(20).transform(s=>s.replace(/\D/g,'')).refine(validTaxId,'Informe um CPF ou CNPJ válido.') }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { shop, row } = await ownedBilling(context);
+    if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
+    if (row.asaas_subscription_id) throw new Error('Já existe uma assinatura. Consulte o pagamento atual ou cancele a renovação antes de trocar o plano.');
+    if (row.plan && row.plan !== data.plan) throw new Error('Uma assinatura deste plano já foi iniciada. Conclua a conferência antes de trocar.');
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');
+    const db = billingDb(supabaseAdmin);
+    const claimed = await db.rpc('claim_billing_creation',{ p_id: row.id });
+    if (claimed.error || !claimed.data) throw new Error('Uma solicitação está em andamento. Aguarde dois minutos antes de conferir novamente.');
+    // Retain the lease after errors: ambiguous timeouts must be reconciled, never blindly retried.
+    const savedPlan = await db.from('billing_subscriptions').update({ plan:data.plan, status:'pending' }).eq('id',row.id);
+    if (savedPlan.error) throw new Error('Não foi possível preparar a assinatura.');
+    const existing = z.object({ data:z.array(asaasSubscriptionSchema) }).parse(await asaasRequest(`subscriptions?externalReference=${row.id}&limit=100`)).data;
+    if (existing.length>1) throw new Error('Mais de uma assinatura foi localizada. Solicite a conferência ao administrador.');
+    let subscription = existing[0];
+    let customerId = row.asaas_customer_id;
+    if (!subscription) {
+      // Pix cannot be displayed without an Asaas Pix key; fail before creating a charge.
+      const pixKeys = z.object({ data:z.array(z.unknown()) }).parse(await asaasRequest('pix/addressKeys?limit=1'));
+      if (!pixKeys.data.length) throw new Error('Cadastre uma chave Pix na conta Sandbox do Asaas antes de gerar cobranças.');
+      if (!customerId) {
+        const customers = z.object({ data:z.array(z.object({ id:z.string().startsWith('cus_') })) }).parse(await asaasRequest(`customers?cpfCnpj=${data.cpfCnpj}&limit=1`));
+        customerId = customers.data[0]?.id ?? null;
+        if (!customerId) {
+          const user = await context.supabase.auth.getUser();
+          if (user.error || !user.data.user?.email) throw new Error('Não foi possível conferir seu e-mail.');
+          customerId = z.object({ id:z.string().startsWith('cus_') }).parse(await asaasRequest('customers','POST',{ name:shop.name,cpfCnpj:data.cpfCnpj,email:user.data.user.email,notificationDisabled:false })).id;
+        }
+        const customerSave = await db.from('billing_subscriptions').update({ asaas_customer_id:customerId }).eq('id',row.id);
+        if (customerSave.error) throw new Error('Não foi possível registrar o cliente de cobrança.');
+      }
+      await asaasRequest(`customers/${customerId}`,'PUT',{notificationDisabled:false});
+      const dueDate = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      subscription = asaasSubscriptionSchema.parse(await asaasRequest('subscriptions','POST',{
+        customer:customerId,billingType:'PIX',value:billingPlans[data.plan].cents/100,nextDueDate:dueDate,cycle:billingPlans[data.plan].cycle,
+        description:`BarberCircuit — Plano ${billingPlans[data.plan].label}`,externalReference:row.id,
+      }));
+    }
+    const saved = await db.from('billing_subscriptions').update({asaas_subscription_id:subscription.id,creation_started_at:null}).eq('id',row.id);
+    if (saved.error) throw new Error('Assinatura criada no Asaas; aguarde a conferência antes de tentar novamente.');
+    const payments = await listAsaasPayments(subscription.id);
+    const { applyVerifiedPayment } = await import('./billing.server');
+    for (const payment of payments) await applyVerifiedPayment(payment);
+    return { created:true };
+  });
+
+export const checkMyBilling = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context})=>{
+  const { row } = await ownedBilling(context);
+  if (!row.asaas_subscription_id) return { checked:false };
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const db = billingDb(supabaseAdmin);
+  const check = await db.from('billing_subscriptions').update({last_checked_at:new Date().toISOString()}).eq('id',row.id)
+    .or(`last_checked_at.is.null,last_checked_at.lt.${new Date(Date.now()-20000).toISOString()}`).select('id');
+  if (check.error) throw new Error('Não foi possível conferir o pagamento.');
+  if (!check.data?.length) return {checked:false};
+  const { listAsaasPayments } = await import('./asaas.server');
+  const { applyVerifiedPayment } = await import('./billing.server');
+  for (const payment of await listAsaasPayments(row.asaas_subscription_id)) await applyVerifiedPayment(payment);
+  return {checked:true};
+});
+
+export const getMyPixCode = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+  .inputValidator((input:unknown)=>z.object({paymentId:z.string().startsWith('pay_').max(100)}).parse(input))
+  .handler(async ({context,data})=>{
+    const {row}=await ownedBilling(context);
+    const payment=await billingDb(context.supabase).from('billing_payments').select('id,status').eq('subscription_id',row.id).eq('asaas_payment_id',data.paymentId).maybeSingle();
+    if (payment.error || !payment.data || !['PENDING','OVERDUE'].includes(payment.data.status)) throw new Error('Pagamento Pix indisponível.');
+    const {asaasRequest}=await import('./asaas.server');
+    return z.object({payload:z.string().max(20000),encodedImage:z.string().regex(/^[A-Za-z0-9+/=]+$/).max(300000),expirationDate:z.string().optional()}).parse(await asaasRequest(`payments/${data.paymentId}/pixQrCode`));
+  });
+
+export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context})=>{
+  const {row}=await ownedBilling(context);
+  if (!row.asaas_subscription_id || row.status==='cancelled') return {cancelled:true};
+  const {asaasRequest}=await import('./asaas.server');
+  await asaasRequest(`subscriptions/${row.asaas_subscription_id}`,'DELETE');
+  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+  const result=await billingDb(supabaseAdmin).from('billing_subscriptions').update({status:'cancelled'}).eq('id',row.id);
+  if(result.error) throw new Error('Renovação cancelada no Asaas; não foi possível atualizar a tela. Solicite uma conferência.');
+  return {cancelled:true};
+});
+
+export const getAdminBilling = createServerFn({method:'GET'}).middleware([requirePlatformAdmin])
+  .inputValidator((input:unknown)=>z.object({page:z.number().int().min(1).default(1)}).parse(input))
+  .handler(async ({data})=>{
+    const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+    const db=billingDb(supabaseAdmin);
+    const result=await db.from('billing_subscriptions').select('*',{count:'exact'}).order('created_at',{ascending:false}).range((data.page-1)*20,data.page*20-1);
+    if (result.error?.code==='PGRST205'||result.error?.code==='42P01') return {ready:false,rows:[],total:0};
+    if(result.error) throw new Error('Não foi possível consultar as assinaturas.');
+    const ids=(result.data??[]).map(r=>r.barbershop_id);
+    const shops=ids.length?await supabaseAdmin.from('barbershops').select('id,name').in('id',ids):{data:[],error:null};
+    if(shops.error) throw new Error('Não foi possível consultar as barbearias.');
+    return {ready:true,rows:(result.data??[]).map(r=>({...r,shopName:shops.data?.find(s=>s.id===r.barbershop_id)?.name??'Barbearia'})),total:result.count??0};
+  });
+
+export const setAdminCourtesy = createServerFn({method:'POST'}).middleware([requirePlatformAdmin])
+  .inputValidator((input:unknown)=>z.object({subscriptionId:z.string().uuid(),enabled:z.boolean(),until:z.string().datetime().nullable(),reason:z.string().trim().min(3).max(300)}).parse(input))
+  .handler(async ({context,data})=>{
+    if(data.enabled&&data.until&&Date.parse(data.until)<=Date.now()) throw new Error('A cortesia deve terminar em uma data futura.');
+    const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+    const db=billingDb(supabaseAdmin);
+    const result=await db.from('billing_subscriptions').select('*').eq('id',data.subscriptionId).maybeSingle();
+    if(result.error||!result.data) throw new Error('Assinatura não encontrada.');
+    const row=result.data;
+    if(row.creation_started_at) throw new Error('Existe uma assinatura em preparação. Confira-a antes de conceder cortesia.');
+    if(data.enabled&&row.asaas_subscription_id&&row.status!=='cancelled') {
+      const {asaasRequest}=await import('./asaas.server');
+      await asaasRequest(`subscriptions/${row.asaas_subscription_id}`,'DELETE');
+    }
+    const saved=await db.from('billing_subscriptions').update({courtesy:data.enabled,courtesy_until:data.enabled?data.until:null,courtesy_reason:data.reason,courtesy_by:context.adminUserId,...(data.enabled&&row.asaas_subscription_id?{status:'cancelled'}:{})}).eq('id',row.id);
+    if(saved.error) throw new Error('Não foi possível registrar a cortesia.');
+    return {saved:true};
+  });

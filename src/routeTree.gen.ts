@@ -36,6 +36,8 @@ import { Route as AuthenticatedPainelFinanceiroRouteImport } from './routes/_aut
 import { Route as AuthenticatedPainelRelatoriosRouteImport } from './routes/_authenticated/painel.relatorios'
 import { Route as AuthenticatedPainelServicosRouteImport } from './routes/_authenticated/painel.servicos'
 import { Route as AuthenticatedPainelSuporteRouteImport } from './routes/_authenticated/painel.suporte'
+import { Route as ApiPublicAsaasReconcileRouteImport } from './routes/api/public/asaas-reconcile'
+import { Route as ApiPublicAsaasWebhookRouteImport } from './routes/api/public/asaas-webhook'
 import { Route as ApiSupportAttachmentsAttachmentIdRouteImport } from './routes/api/support-attachments.$attachmentId'
 import { Route as ApiPublicBarbershopBrandShopIdKindRouteImport } from './routes/api/public/barbershop-brand.$shopId.$kind'
 import { Route as ApiPublicCatalogPhotoShopIdKindItemIdRouteImport } from './routes/api/public/catalog-photo.$shopId.$kind.$itemId'
@@ -184,6 +186,16 @@ const AuthenticatedPainelSuporteRoute =
     path: '/suporte',
     getParentRoute: () => AuthenticatedPainelRoute,
   } as any)
+const ApiPublicAsaasReconcileRoute = ApiPublicAsaasReconcileRouteImport.update({
+  id: '/api/public/asaas-reconcile',
+  path: '/api/public/asaas-reconcile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAsaasWebhookRoute = ApiPublicAsaasWebhookRouteImport.update({
+  id: '/api/public/asaas-webhook',
+  path: '/api/public/asaas-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSupportAttachmentsAttachmentIdRoute =
   ApiSupportAttachmentsAttachmentIdRouteImport.update({
     id: '/api/support-attachments/$attachmentId',
@@ -229,6 +241,8 @@ export interface FileRoutesByFullPath {
   '/painel/relatorios': typeof AuthenticatedPainelRelatoriosRoute
   '/painel/servicos': typeof AuthenticatedPainelServicosRoute
   '/painel/suporte': typeof AuthenticatedPainelSuporteRoute
+  '/api/public/asaas-reconcile': typeof ApiPublicAsaasReconcileRoute
+  '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/api/support-attachments/$attachmentId': typeof ApiSupportAttachmentsAttachmentIdRoute
   '/painel/': typeof AuthenticatedPainelIndexRoute
   '/api/public/barbershop-brand/$shopId/$kind': typeof ApiPublicBarbershopBrandShopIdKindRoute
@@ -258,6 +272,8 @@ export interface FileRoutesByTo {
   '/painel/relatorios': typeof AuthenticatedPainelRelatoriosRoute
   '/painel/servicos': typeof AuthenticatedPainelServicosRoute
   '/painel/suporte': typeof AuthenticatedPainelSuporteRoute
+  '/api/public/asaas-reconcile': typeof ApiPublicAsaasReconcileRoute
+  '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/api/support-attachments/$attachmentId': typeof ApiSupportAttachmentsAttachmentIdRoute
   '/painel': typeof AuthenticatedPainelIndexRoute
   '/api/public/barbershop-brand/$shopId/$kind': typeof ApiPublicBarbershopBrandShopIdKindRoute
@@ -291,6 +307,8 @@ export interface FileRoutesById {
   '/_authenticated/painel/relatorios': typeof AuthenticatedPainelRelatoriosRoute
   '/_authenticated/painel/servicos': typeof AuthenticatedPainelServicosRoute
   '/_authenticated/painel/suporte': typeof AuthenticatedPainelSuporteRoute
+  '/api/public/asaas-reconcile': typeof ApiPublicAsaasReconcileRoute
+  '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/api/support-attachments/$attachmentId': typeof ApiSupportAttachmentsAttachmentIdRoute
   '/_authenticated/painel/': typeof AuthenticatedPainelIndexRoute
   '/api/public/barbershop-brand/$shopId/$kind': typeof ApiPublicBarbershopBrandShopIdKindRoute
@@ -324,6 +342,8 @@ export interface FileRouteTypes {
     | '/painel/relatorios'
     | '/painel/servicos'
     | '/painel/suporte'
+    | '/api/public/asaas-reconcile'
+    | '/api/public/asaas-webhook'
     | '/api/support-attachments/$attachmentId'
     | '/painel/'
     | '/api/public/barbershop-brand/$shopId/$kind'
@@ -353,6 +373,8 @@ export interface FileRouteTypes {
     | '/painel/relatorios'
     | '/painel/servicos'
     | '/painel/suporte'
+    | '/api/public/asaas-reconcile'
+    | '/api/public/asaas-webhook'
     | '/api/support-attachments/$attachmentId'
     | '/painel'
     | '/api/public/barbershop-brand/$shopId/$kind'
@@ -385,6 +407,8 @@ export interface FileRouteTypes {
     | '/_authenticated/painel/relatorios'
     | '/_authenticated/painel/servicos'
     | '/_authenticated/painel/suporte'
+    | '/api/public/asaas-reconcile'
+    | '/api/public/asaas-webhook'
     | '/api/support-attachments/$attachmentId'
     | '/_authenticated/painel/'
     | '/api/public/barbershop-brand/$shopId/$kind'
@@ -405,6 +429,8 @@ export interface RootRouteChildren {
   AuthOwnerGoogleRoute: typeof AuthOwnerGoogleRoute
   BSlugRoute: typeof BSlugRoute
   ClienteEntrarRoute: typeof ClienteEntrarRoute
+  ApiPublicAsaasReconcileRoute: typeof ApiPublicAsaasReconcileRoute
+  ApiPublicAsaasWebhookRoute: typeof ApiPublicAsaasWebhookRoute
   ApiSupportAttachmentsAttachmentIdRoute: typeof ApiSupportAttachmentsAttachmentIdRoute
   ApiPublicBarbershopBrandShopIdKindRoute: typeof ApiPublicBarbershopBrandShopIdKindRoute
   ApiPublicCatalogPhotoShopIdKindItemIdRoute: typeof ApiPublicCatalogPhotoShopIdKindItemIdRoute
@@ -601,6 +627,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPainelSuporteRouteImport
       parentRoute: typeof AuthenticatedPainelRoute
     }
+    '/api/public/asaas-reconcile': {
+      id: '/api/public/asaas-reconcile'
+      path: '/api/public/asaas-reconcile'
+      fullPath: '/api/public/asaas-reconcile'
+      preLoaderRoute: typeof ApiPublicAsaasReconcileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/asaas-webhook': {
+      id: '/api/public/asaas-webhook'
+      path: '/api/public/asaas-webhook'
+      fullPath: '/api/public/asaas-webhook'
+      preLoaderRoute: typeof ApiPublicAsaasWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/support-attachments/$attachmentId': {
       id: '/api/support-attachments/$attachmentId'
       path: '/api/support-attachments/$attachmentId'
@@ -694,6 +734,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthOwnerGoogleRoute: AuthOwnerGoogleRoute,
   BSlugRoute: BSlugRoute,
   ClienteEntrarRoute: ClienteEntrarRoute,
+  ApiPublicAsaasReconcileRoute: ApiPublicAsaasReconcileRoute,
+  ApiPublicAsaasWebhookRoute: ApiPublicAsaasWebhookRoute,
   ApiSupportAttachmentsAttachmentIdRoute:
     ApiSupportAttachmentsAttachmentIdRoute,
   ApiPublicBarbershopBrandShopIdKindRoute:

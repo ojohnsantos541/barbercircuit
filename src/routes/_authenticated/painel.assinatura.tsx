@@ -48,7 +48,7 @@ function SubscriptionPage() {
   const createMutation = useMutation({
     mutationFn: () => createPayment({ data: { plan, cpfCnpj } }),
     onSuccess: async (result) => {
-      if (result.courtesy) toast.info("A cortesia está ativa. Nenhuma cobrança será mantida.");
+      if ("courtesy" in result && result.courtesy) toast.info("A cortesia está ativa. Nenhuma cobrança será mantida.");
       else toast.success("Solicitação enviada ao Asaas Sandbox.");
       await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
     },

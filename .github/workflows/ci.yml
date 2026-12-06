@@ -23,7 +23,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Test account deletion Edge Function
-        run: deno test --allow-env --allow-net supabase/functions/tests/execute-account-deletion/handler.test.ts
+        run: deno test --allow-env --allow-net supabase/functions/tests/execute-account-deletion/
       - name: Production build (generates TanStack routes)
         run: bun run build
       - name: TypeScript typecheck

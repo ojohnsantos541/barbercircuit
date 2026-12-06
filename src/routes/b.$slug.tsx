@@ -232,7 +232,12 @@ function PublicBarbershop() {
       setTime("");
       await slotsQuery.refetch();
     } catch (cause) {
-      setBookingError(cause instanceof Error ? cause.message : "Não foi possível concluir o agendamento. Tente novamente.");
+      const message = cause instanceof Error ? cause.message : "";
+      setBookingError(
+        message.includes("BILLING_ACCESS_EXPIRED")
+          ? "Esta barbearia está temporariamente sem receber novos agendamentos. Entre em contato diretamente com o estabelecimento."
+          : message || "Não foi possível concluir o agendamento. Tente novamente.",
+      );
       await slotsQuery.refetch();
     } finally {
       setSubmitting(false);

@@ -12,7 +12,7 @@ const ASAAS_SANDBOX_API = 'https://sandbox.asaas.com/api/v3';
 export async function asaasRequest(path: string, method = 'GET', body?: unknown) {
   const apiKey = process.env['ASAAS_API_KEY'];
   if (!apiKey) throw new Error('A chave ASAAS_API_KEY não está configurada no servidor.');
-  const normalizedPath = path.replace(/^\\/+/, '');
+  const normalizedPath = path.replace(/^\/+/, '');
   const response = await fetch(`${ASAAS_SANDBOX_API}/${normalizedPath}`, {
     method,
     headers: { access_token: apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },

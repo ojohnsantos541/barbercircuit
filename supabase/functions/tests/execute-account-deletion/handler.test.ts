@@ -84,9 +84,12 @@ function configureMock(options: {
       if (!url.searchParams.has("uploaded_by") || options.attachmentCount === undefined) {
         return jsonResponse([]);
       }
-      const match = range.match(/^(\d+)-(\d+)$/);
-      const from = match ? Number(match[1]) : 0;
-      const to = match ? Number(match[2]) : from + 999;
+      const match = range.match(/(\d+)-(\d+)$/);
+      const ownedPage = calls.filter((call) =>
+        call.path === "/rest/v1/support_attachments" && call.search?.includes("uploaded_by=eq.")
+      ).length - 1;
+      const from = match ? Number(match[1]) : Number(url.searchParams.get("offset") ?? Math.max(0, ownedPage) * 1000);
+      const to = match ? Number(match[2]) : from + Number(url.searchParams.get("limit") ?? 1000) - 1;
       const count = Math.max(0, Math.min(options.attachmentCount - from, to - from + 1));
       const rows = Array.from({ length: count }, (_, index) => ({ object_path: `attachment-${from + index}.png` }));
       return jsonResponse(rows, 200, { "Content-Range": count ? `${from}-${from + count - 1}/${options.attachmentCount}` : `*/${options.attachmentCount}` });
@@ -215,7 +218,7 @@ Deno.test("Edge Function paginates support records beyond 1000 rows", async () =
     const response = await handleRequest(deletionRequest());
     assert(response.status === 200, `Expected 200, received ${response.status}`);
     assert(
-      mock.calls.some((call) => call.path === "/rest/v1/support_attachments" && call.range === "1000-1999"),
+      mock.calls.some((call) => call.path === "/rest/v1/support_attachments" && (call.range.endsWith("1000-1999") || call.search?.includes("offset=1000"))),
       "Expected owned support attachments to fetch a second page",
     );
   } finally {

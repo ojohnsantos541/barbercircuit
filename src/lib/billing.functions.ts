@@ -57,7 +57,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
     if (!subscription) {
       // Pix cannot be displayed without an Asaas Pix key; fail before creating a charge.
       const pixKeys = z.object({ data:z.array(z.unknown()) }).parse(await asaasRequest('pix/addressKeys?status=ACTIVE&limit=1'));
-      if (!pixKeys.data.length) throw new Error('Cadastre uma chave Pix na conta Sandbox do Asaas antes de gerar cobranças.');
+      if (!pixKeys.data.length) throw new Error('Cadastre uma chave Pix na conta Asaas antes de gerar cobranças.');
       if (!customerId) {
         const customers = z.object({ data:z.array(z.object({ id:z.string().startsWith('cus_') })) }).parse(await asaasRequest(`customers?cpfCnpj=${data.cpfCnpj}&limit=1`));
         customerId = customers.data[0]?.id ?? null;
@@ -94,7 +94,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
         await asaasRequest(`subscriptions/${encodeURIComponent(subscription.id)}`,'DELETE');
       } catch {
         console.error('[Asaas] Could not cancel subscription after billing state changed', subscription.id);
-        throw new Error('A cortesia foi concedida durante a criação, mas o cancelamento automático no Asaas falhou. Suspenda essa assinatura no Sandbox e contate o suporte.');
+        throw new Error('A cortesia foi concedida durante a criação, mas o cancelamento automático no Asaas falhou. Suspenda essa assinatura e contate o suporte.');
       }
       await db.from('billing_subscriptions').update({asaas_subscription_id:null,creation_started_at:null}).eq('id',row.id);
       if (saved.error) throw new Error('Não foi possível salvar a assinatura; a cobrança foi cancelada no Asaas. Atualize a página antes de tentar novamente.');

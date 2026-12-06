@@ -47,8 +47,9 @@ function SubscriptionPage() {
 
   const createMutation = useMutation({
     mutationFn: () => createPayment({ data: { plan, cpfCnpj } }),
-    onSuccess: async () => {
-      toast.success("Solicitação enviada ao Asaas Sandbox.");
+    onSuccess: async (result) => {
+      if (result.courtesy) toast.info("A cortesia está ativa. Nenhuma cobrança será mantida.");
+      else toast.success("Solicitação enviada ao Asaas Sandbox.");
       await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Não foi possível iniciar a assinatura."),

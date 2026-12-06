@@ -18,7 +18,7 @@ describe("cliente Asaas Sandbox", () => {
     await expect(asaasRequest("/customers?limit=1")).resolves.toEqual({ id: "cus_test" });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://sandbox.asaas.com/api/v3/customers?limit=1",
+      "https://api-sandbox.asaas.com/v3/customers?limit=1",
       expect.objectContaining({
         method: "GET",
         headers: expect.objectContaining({ access_token: "sandbox-secret" }),

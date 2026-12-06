@@ -13,8 +13,8 @@
 ## Correções de segurança selecionadas
 
 - [ ] Exigir autenticação e autorização atuais a cada abertura de anexos do suporte, sem links temporários compartilháveis.
-- [ ] Bloquear leitura de logotipos quando a barbearia estiver desativada.
-- [ ] Criar novas barbearias como pendentes até ativação pelo administrador, sem alterar os cadastros existentes.
+- [x] Bloquear leitura de logotipos quando a barbearia estiver desativada.
+- [x] Preservar ativação imediata de novas barbearias conforme regra do proprietário.
 - [x] Bloquear envio, alteração e exclusão de capas e logotipos por proprietários suspensos.
 - [x] Impedir atribuição direta de contas a clientes pelo proprietário, preservando os vínculos verificados.
 - [ ] Ativar proteção contra senhas vazadas no painel do Supabase externo (exige acesso do usuário às configurações de autenticação).
@@ -93,3 +93,9 @@
 - [x] Corrigir verificação de autenticação recente com os campos reais do Supabase, mantendo a janela de 10 minutos.
 - [x] Remover a prévia da tela, preservar confirmações explícitas e mensagens seguras.
 - [x] Validar localmente e revisar o diff, sem executar exclusão, alterar registros ou publicar.
+
+## Alertas selecionados em dezembro de 2026
+
+- [x] Preservar mensagens, chamados e anexos de outros usuários na exclusão da conta do proprietário (testes locais aprovados e função atualizada sem execução).
+- [x] Confirmar no Supabase que a leitura de logotipos exige proprietário ativo.
+- [ ] Retirar acesso por links públicos antigos às imagens de barbearias suspensas (depende da aprovação para tornar privados os três repositórios de imagens e substituir seus links sem interromper as fotos).

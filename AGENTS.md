@@ -47,3 +47,4 @@ use the editor.
 
 - `/admin` is an Outlet layout with a shared administrative guard; its dashboard is `admin.index.tsx`, so child pages mount instead of being hidden by the dashboard.
 - Account deletion checks recent authentication only after Supabase validates the bearer, using auth_time or timestamped interactive AMR claims, never token issuance or refresh time; this preserves the ten-minute gate across Supabase login methods.
+- Account deletion scopes support cleanup to the verified user's authorship and preserves objects referenced by others; shop ownership does not authorize erasing customer evidence.

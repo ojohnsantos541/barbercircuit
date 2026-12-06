@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hasRecentAuthentication } from "./auth-recency.ts";
+import { deleteOwnerSupport } from "./support-deletion.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,26 +39,6 @@ async function listFiles(admin: SupabaseClient, bucket: string, folder = "", dep
     offset += 1000;
   }
   return result;
-}
-
-async function fetchAllRows<T>(
-  queryPage: (from: number, to: number) => PromiseLike<{
-    data: T[] | null;
-    error: { message: string } | null;
-  }>,
-): Promise<T[]> {
-  const rows: T[] = [];
-  const pageSize = 1000;
-  let offset = 0;
-  while (true) {
-    const { data, error } = await queryPage(offset, offset + pageSize - 1);
-    if (error) throw new Error(`Could not read deletion records: ${error.message}`);
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < pageSize) break;
-    offset += pageSize;
-  }
-  return rows;
 }
 
 async function removeFiles(admin: SupabaseClient, bucket: string, paths: string[]): Promise<void> {
@@ -177,22 +158,7 @@ export async function handleRequest(request: Request) {
     return count ?? 0;
   };
 
-  const deleteCount = async (
-    table: string,
-    // Dynamic table names require a common filter callback across generated Supabase relation types.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    filters: (query: any) => any,
-  ): Promise<number> => {
-    const query = filters(admin.from(table).delete({ count: "exact" }));
-    const { count, error } = await query.select("id");
-    if (error) throw new Error(`Could not delete ${table}: ${error.message}`);
-    return count ?? 0;
-  };
-
   try {
-    let allTicketIds: string[] = [];
-    let attachmentPaths: string[] = [];
-
     await runStep("verify_barbershop", async () => {
       const { data, error } = await admin.from("barbershops")
         .select("id, owner_user_id").eq("id", deletionRequest.barbershop_id).maybeSingle();
@@ -202,28 +168,8 @@ export async function handleRequest(request: Request) {
       }
     });
 
-    await runStep("read_support_records", async () => {
-      const userTickets = await fetchAllRows<{ id: string }>((from, to) =>
-        admin.from("support_tickets").select("id").eq("requester_user_id", userId).range(from, to));
-      const shopTickets = await fetchAllRows<{ id: string }>((from, to) =>
-        admin.from("support_tickets").select("id").eq("barbershop_id", deletionRequest.barbershop_id).range(from, to));
-      allTicketIds = [...new Set([...userTickets, ...shopTickets].map((ticket) => ticket.id))];
-
-      const userAttachments = await fetchAllRows<{ object_path: string }>((from, to) =>
-        admin.from("support_attachments").select("object_path").eq("uploaded_by", userId).range(from, to));
-      const ticketAttachments = allTicketIds.length
-        ? await fetchAllRows<{ object_path: string }>((from, to) =>
-          admin.from("support_attachments").select("object_path").in("ticket_id", allTicketIds).range(from, to))
-        : [];
-      attachmentPaths = [...new Set([
-        ...userAttachments.map((row) => row.object_path),
-        ...ticketAttachments.map((row) => row.object_path),
-      ].filter(Boolean))];
-    });
-
-    await runStep("remove_support_files", async () => {
-      await removeFiles(admin, "support-attachments", attachmentPaths);
-    });
+    // Narrow the SDK's recursive generic types at the protocol boundary.
+    await deleteOwnerSupport(admin as unknown as Parameters<typeof deleteOwnerSupport>[0], userId, runStep);
 
     await runStep("remove_barbershop_files", async () => {
       for (const bucket of ["barber-photos", "service-photos", "barbershop-logos"]) {
@@ -253,36 +199,6 @@ export async function handleRequest(request: Request) {
       await updateCount("barbershop_status_history", {
         actor_user_id: null, reason: null,
       }, (query) => query.eq("actor_user_id", userId));
-    });
-
-    if (allTicketIds.length) {
-      await runStep("anonymize_ticket_messages", async () => {
-        await updateCount("support_messages", {
-          sender_user_id: null, body: "Conteúdo removido conforme solicitação de exclusão.",
-        }, (query) => query.in("ticket_id", allTicketIds));
-      });
-
-      await runStep("anonymize_support_tickets", async () => {
-        await updateCount("support_tickets", {
-          requester_user_id: null,
-          subject: "Solicitação de suporte encerrada",
-          description: "Dados pessoais removidos conforme solicitação de exclusão.",
-        }, (query) => query.in("id", allTicketIds));
-      });
-
-      await runStep("delete_ticket_attachment_rows", async () => {
-        await deleteCount("support_attachments", (query) => query.in("ticket_id", allTicketIds));
-      });
-    }
-
-    await runStep("anonymize_user_support_messages", async () => {
-      await updateCount("support_messages", {
-        sender_user_id: null, body: "Conteúdo removido conforme solicitação de exclusão.",
-      }, (query) => query.eq("sender_user_id", userId));
-    });
-
-    await runStep("delete_user_attachment_rows", async () => {
-      await deleteCount("support_attachments", (query) => query.eq("uploaded_by", userId));
     });
 
     await runStep("delete_barbershop", async () => {

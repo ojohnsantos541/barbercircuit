@@ -30,18 +30,27 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
   .handler(async ({ data, context }) => {
     const { shop, row } = await ownedBilling(context);
     if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
-    if (row.asaas_subscription_id) throw new Error('Já existe uma assinatura. Consulte o pagamento atual ou cancele a renovação antes de trocar o plano.');
-    if (row.plan && row.plan !== data.plan) throw new Error('Uma assinatura deste plano já foi iniciada. Conclua a conferência antes de trocar.');
+    if (row.plan && row.plan !== data.plan && row.asaas_subscription_id) throw new Error('Uma assinatura deste plano já foi iniciada. Conclua a conferência antes de trocar.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');
     const db = billingDb(supabaseAdmin);
+    if (row.asaas_subscription_id) {
+      const previous = asaasSubscriptionSchema.parse(await asaasRequest(`subscriptions/${encodeURIComponent(row.asaas_subscription_id)}`));
+      if (previous.status !== 'INACTIVE' && previous.status !== 'DELETED') {
+        throw new Error('Já existe uma assinatura ativa. Confira o pagamento antes de iniciar outra.');
+      }
+      const cleared = await db.from('billing_subscriptions').update({ asaas_subscription_id: null, status: 'cancelled' })
+        .eq('id', row.id).eq('asaas_subscription_id', row.asaas_subscription_id);
+      if (cleared.error) throw new Error('Não foi possível liberar uma nova assinatura após o cancelamento anterior.');
+    }
     const claimed = await db.rpc('claim_billing_creation',{ p_id: row.id });
     if (claimed.error || !claimed.data) throw new Error('Uma solicitação está em andamento. Aguarde dois minutos antes de conferir novamente.');
     // Retain the lease after errors: ambiguous timeouts must be reconciled, never blindly retried.
     const savedPlan = await db.from('billing_subscriptions').update({ plan:data.plan, status:'pending' }).eq('id',row.id);
     if (savedPlan.error) throw new Error('Não foi possível preparar a assinatura.');
-    const existing = z.object({ data:z.array(asaasSubscriptionSchema) }).parse(await asaasRequest(`subscriptions?externalReference=${row.id}&limit=100`)).data;
-    if (existing.length>1) throw new Error('Mais de uma assinatura foi localizada. Solicite a conferência ao administrador.');
+    const remoteSubscriptions = z.object({ data:z.array(asaasSubscriptionSchema) }).parse(await asaasRequest(`subscriptions?externalReference=${row.id}&limit=100`)).data;
+    const existing = remoteSubscriptions.filter(item => item.status !== 'INACTIVE' && item.status !== 'DELETED');
+    if (existing.length>1) throw new Error('Mais de uma assinatura ativa foi localizada. Solicite a conferência ao administrador.');
     let subscription = existing[0];
     let customerId = row.asaas_customer_id;
     if (!subscription) {
@@ -138,7 +147,13 @@ export const setAdminCourtesy = createServerFn({method:'POST'}).middleware([requ
       const {asaasRequest}=await import('./asaas.server');
       await asaasRequest(`subscriptions/${row.asaas_subscription_id}`,'DELETE');
     }
-    const saved=await db.from('billing_subscriptions').update({courtesy:data.enabled,courtesy_until:data.enabled?data.until:null,courtesy_reason:data.reason,courtesy_by:context.adminUserId,...(data.enabled&&row.asaas_subscription_id?{status:'cancelled'}:{})}).eq('id',row.id);
+    const saved=await db.from('billing_subscriptions').update({
+      courtesy:data.enabled,
+      courtesy_until:data.enabled?data.until:null,
+      courtesy_reason:data.reason,
+      courtesy_by:context.adminUserId,
+      ...(data.enabled&&row.asaas_subscription_id?{status:'cancelled',asaas_subscription_id:null}:{})
+    }).eq('id',row.id);
     if(saved.error) throw new Error('Não foi possível registrar a cortesia.');
     return {saved:true};
   });

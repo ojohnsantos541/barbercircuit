@@ -24,7 +24,8 @@ BEGIN
     RAISE EXCEPTION 'BILLING_SUBSCRIPTION_MISSING' USING ERRCODE='P0001';
   END IF;
 
-  IF v_status <> 'disputed' AND v_courtesy
+  -- A courtesy that is currently valid always grants access, even during a payment dispute.
+  IF v_courtesy
      AND (v_courtesy_until IS NULL OR v_courtesy_until > now()) THEN
     RETURN NEW;
   END IF;

@@ -84,7 +84,7 @@ function configureMock(options: {
       if (!url.searchParams.has("uploaded_by") || options.attachmentCount === undefined) {
         return jsonResponse([]);
       }
-      const match = range.match(/^(\\d+)-(\\d+)$/);
+      const match = range.match(/^(\d+)-(\d+)$/);
       const from = match ? Number(match[1]) : 0;
       const to = match ? Number(match[2]) : from + 999;
       const count = Math.max(0, Math.min(options.attachmentCount - from, to - from + 1));

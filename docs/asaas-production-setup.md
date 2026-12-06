@@ -42,3 +42,10 @@ Não faça testes repetidos de criação: a operação é idempotente e timeouts
 - A migration proposta altera somente o metadado de ambiente das assinaturas existentes e a restrição/default da coluna; não chama o Asaas nem cria cobranças.
 - A migration ainda precisa ser revisada e aplicada no momento autorizado.
 - Não há publicação, webhook cadastrado ou teste de pagamento real confirmado por este documento.
+
+
+## Isolamento dos registros Sandbox
+
+A migração de Produção preserva o valor `environment='sandbox'` dos registros já existentes e altera apenas o padrão para novas assinaturas. O sistema bloqueia operações em uma assinatura cujo ambiente não corresponda ao `ASAAS_ENVIRONMENT` configurado no servidor.
+
+A configuração atual mantém um único ambiente ativo por implantação. Ao mudar para Produção, registros antigos de Sandbox permanecem no banco como histórico e não são reconciliados, consultados, cancelados ou cobrados pela conta de Produção. Para operar Sandbox e Produção simultaneamente será necessária uma evolução separada com credenciais e roteamento por registro.

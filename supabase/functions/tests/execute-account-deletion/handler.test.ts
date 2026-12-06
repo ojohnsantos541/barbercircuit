@@ -218,7 +218,7 @@ Deno.test("Edge Function paginates support records beyond 1000 rows", async () =
     const response = await handleRequest(deletionRequest());
     assert(response.status === 200, `Expected 200, received ${response.status}`);
     assert(
-      mock.calls.some((call) => call.path === "/rest/v1/support_attachments" && (call.range.endsWith("1000-1999") || call.search?.includes("offset=1000"))),
+      mock.calls.some((call) => call.path === "/rest/v1/support_attachments" && (call.range?.endsWith("1000-1999") || call.search?.includes("offset=1000"))),
       "Expected owned support attachments to fetch a second page",
     );
   } finally {

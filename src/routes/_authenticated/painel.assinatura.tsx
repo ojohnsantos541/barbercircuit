@@ -49,7 +49,7 @@ function SubscriptionPage() {
     mutationFn: () => createPayment({ data: { plan, cpfCnpj } }),
     onSuccess: async (result) => {
       if ("courtesy" in result && result.courtesy) toast.info("A cortesia está ativa. Nenhuma cobrança será mantida.");
-      else toast.success("Solicitação enviada ao Asaas Sandbox.");
+      else toast.success("Solicitação enviada ao Asaas.");
       await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Não foi possível iniciar a assinatura."),
@@ -167,7 +167,7 @@ function SubscriptionPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" />Pagamento seguro via Pix</CardTitle>
-                  <CardDescription>Informe o CPF ou CNPJ do responsável pela cobrança para gerar a assinatura no Asaas Sandbox.</CardDescription>
+                  <CardDescription>Informe o CPF ou CNPJ do responsável pela cobrança para gerar a assinatura no Asaas.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <label htmlFor="billing-tax-id" className="text-sm font-medium">CPF ou CNPJ</label>
@@ -175,7 +175,7 @@ function SubscriptionPage() {
                   <Button className="w-full sm:w-auto" onClick={() => createMutation.mutate()} disabled={!canStart || cpfCnpj.replace(/\D/g, "").length < 11 || createMutation.isPending}>
                     {createMutation.isPending ? "Gerando cobrança..." : `Assinar via Pix · ${brl(billingPlans[plan].cents / 100)}`}
                   </Button>
-                  <p className="text-xs text-muted-foreground">Ambiente de testes (Sandbox). Nenhuma cobrança real será processada.</p>
+                  <p className="text-xs text-muted-foreground">As cobranças são processadas pela conta Asaas configurada pelo administrador.</p>
                 </CardContent>
               </Card>
             </section>

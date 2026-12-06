@@ -39,6 +39,7 @@ use the editor.
 ## Application architecture
 - Customer Google OAuth returns through the public `/auth/google` page, validates the session and completes name/WhatsApp before navigating to an allowlisted customer destination; email/password remains available to preserve existing access and identity boundaries.
 - Storage branding writes require active shop ownership; customer account linkage is writable only through trusted verified-identity functions, not owner Data API grants, to preserve suspension and identity boundaries.
+- Shop logos and covers stay in private storage and use the public brand-image handler, which verifies an active shop and canonical registered object on every request with no caching; this prevents old image links bypassing suspension.
 - Appointment writes rely on PostgreSQL exclusion constraints (including the preparation gap) for concurrency integrity; application prechecks only improve feedback, and all owner write paths share appointmentWriteError.
 - Keep tenant-scoped demonstration data behind getShopData; every entity carries shopId to ease future session-scoped access without implying real security.
 - Panel routes live under src/routes/_authenticated/ (Supabase email/password via /auth); public /b/$slug stays outside the gate; root redirects to /painel.

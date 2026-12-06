@@ -24,6 +24,35 @@ function clientWith(shop: { logo_url: string | null; cover_image_url: string | n
 }
 
 describe("barbershop brand access", () => {
+  it("revokes the same image address on the next request after suspension", async () => {
+    let active = true;
+    const download = vi.fn(async () => ({
+      data: new Blob(["image"], { type: "image/png" }),
+      error: null,
+    }));
+    const dependencies = {
+      getClient: async () => ({
+        findActiveShop: async () => ({
+          data: active ? { id: shopId, logo_url: legacyPublicUrl, cover_image_url: null } : null,
+          error: null,
+        }),
+        download,
+      }),
+    };
+    expect((await handleBarbershopBrandRequest(shopId, "logo", dependencies)).status).toBe(200);
+    active = false;
+    expect((await handleBarbershopBrandRequest(shopId, "logo", dependencies)).status).toBe(404);
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  it("serves covers with the same active-shop check and no caching", async () => {
+    const client = clientWith({ logo_url: null, cover_image_url: `${shopId}/cover` });
+    const response = await handleBarbershopBrandRequest(shopId, "cover", client);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store, max-age=0");
+    expect(client.download).toHaveBeenCalledWith(`${shopId}/cover`);
+  });
+
   it("does not serve a logo when the shop is suspended or absent", async () => {
     const client = clientWith(null);
     const response = await handleBarbershopBrandRequest(shopId, "logo", client);

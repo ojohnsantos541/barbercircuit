@@ -10,6 +10,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   Clock3,
+  CreditCard,
   Headset,
   LayoutDashboard,
   MapPin,
@@ -24,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "@/components/barber/ui";
+import { AdminBillingPanel } from "@/components/admin/AdminBillingPanel";
 import {
   getPlatformAdminDashboard,
   getPlatformAdminShopDetails,
@@ -110,6 +112,7 @@ const adminNavigation = [
   { id: "shops", label: "Barbearias", icon: Store },
   { id: "monitoring", label: "Monitoramento", icon: Activity },
   { id: "growth", label: "Crescimento", icon: TrendingUp },
+  { id: "billing", label: "Assinaturas", icon: CreditCard },
   { id: "attention", label: "Atenção", icon: AlertCircle },
 ] as const;
 
@@ -212,6 +215,7 @@ function PlatformAdminDashboard() {
     shops: "Barbearias",
     monitoring: "Monitoramento individual",
     growth: "Crescimento",
+    billing: "Planos e assinaturas",
     attention: "Atenção",
   };
   const sectionDescriptions: Record<AdminSection, string> = {
@@ -219,6 +223,7 @@ function PlatformAdminDashboard() {
     shops: "Pesquise, filtre e gerencie os estabelecimentos cadastrados.",
     monitoring: "Acompanhe a atividade e consulte os detalhes de cada barbearia.",
     growth: "Acompanhe novos cadastros, ativação e evolução da plataforma.",
+    billing: "Consulte os planos, pagamentos e conceda cortesia às barbearias.",
     attention: "Barbearias ativas sem agendamentos criados nos últimos 30 dias.",
   };
 
@@ -397,7 +402,9 @@ function PlatformAdminDashboard() {
               </section>
             )}
 
-            {isPending ? (
+            {activeSection === "billing" ? (
+              <AdminBillingPanel />
+            ) : isPending ? (
               <div className="panel p-8 text-center text-sm text-muted-foreground">
                 Carregando indicadores da plataforma...
               </div>

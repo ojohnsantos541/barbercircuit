@@ -1,0 +1,36 @@
+CREATE OR REPLACE FUNCTION public.enforce_billing_access_for_new_appointments()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=''
+AS $$
+DECLARE
+  v_courtesy boolean;
+  v_courtesy_until timestamptz;
+  v_paid_until timestamptz;
+  v_trial_ends_at timestamptz;
+  v_status text;
+BEGIN
+  SELECT courtesy,courtesy_until,paid_until,trial_ends_at,status
+    INTO v_courtesy,v_courtesy_until,v_paid_until,v_trial_ends_at,v_status
+  FROM public.billing_subscriptions
+  WHERE barbershop_id=NEW.barbershop_id
+  FOR SHARE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'BILLING_SUBSCRIPTION_MISSING' USING ERRCODE='P0001';
+  END IF;
+
+  -- A valid courtesy always grants access, including when a past payment is disputed.
+  IF v_courtesy AND (v_courtesy_until IS NULL OR v_courtesy_until > now()) THEN
+    RETURN NEW;
+  END IF;
+
+  IF v_status <> 'disputed'
+     AND (v_paid_until > now() OR v_trial_ends_at > now()) THEN
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'BILLING_ACCESS_EXPIRED' USING ERRCODE='P0001';
+END;
+$$;

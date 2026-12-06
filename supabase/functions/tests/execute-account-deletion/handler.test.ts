@@ -28,8 +28,7 @@ function configureMock(options: {
   failOnBarberPhotos?: boolean;
   failOnShopDelete?: boolean;
   claimResult?: boolean;
-  manyTickets?: boolean;
-  manyAttachments?: boolean;
+  attachmentCount?: number;
 } = {}) {
   const calls: Array<{ path: string; method: string; body?: Record<string, unknown>; range?: string; search?: string }> = [];
   const originalEnv = {
@@ -79,19 +78,21 @@ function configureMock(options: {
     if (url.pathname === "/rest/v1/barbershops" && method === "GET") {
       return jsonResponse({ id: shopId, owner_user_id: userId });
     }
-    if (method === "GET" && url.pathname === "/rest/v1/support_tickets" && options.manyTickets) {
-      const from = Number(url.searchParams.get("offset") ?? 0);
-      const limit = Number(url.searchParams.get("limit") ?? 1000);
-      const count = Math.max(0, Math.min(1001 - from, limit));
-      const rows = Array.from({ length: count }, (_, index) => ({ id: `ticket-${from + index}` }));
-      return jsonResponse(rows, 200, { "Content-Range": `${from}-${from + count - 1}/1001` });
-    }
-    if (method === "GET" && url.pathname === "/rest/v1/support_attachments" && options.manyAttachments) {
-      const from = Number(url.searchParams.get("offset") ?? 0);
-      const limit = Number(url.searchParams.get("limit") ?? 1000);
-      const count = Math.max(0, Math.min(250 - from, limit));
+    if (method === "GET" && url.pathname === "/rest/v1/support_attachments") {
+      // Only the initial ownership query returns rows. Shared-reference lookups
+      // use object_path IN (...) and intentionally return no protected files.
+      if (!url.searchParams.has("uploaded_by") || options.attachmentCount === undefined) {
+        return jsonResponse([]);
+      }
+      const match = range.match(/(\d+)-(\d+)$/);
+      const ownedPage = calls.filter((call) =>
+        call.path === "/rest/v1/support_attachments" && call.search?.includes("uploaded_by=eq.")
+      ).length - 1;
+      const from = match ? Number(match[1]) : Number(url.searchParams.get("offset") ?? Math.max(0, ownedPage) * 1000);
+      const to = match ? Number(match[2]) : from + Number(url.searchParams.get("limit") ?? 1000) - 1;
+      const count = Math.max(0, Math.min(options.attachmentCount - from, to - from + 1));
       const rows = Array.from({ length: count }, (_, index) => ({ object_path: `attachment-${from + index}.png` }));
-      return jsonResponse(rows, 200, { "Content-Range": `${from}-${from + count - 1}/250` });
+      return jsonResponse(rows, 200, { "Content-Range": count ? `${from}-${from + count - 1}/${options.attachmentCount}` : `*/${options.attachmentCount}` });
     }
     if (url.pathname === "/rest/v1/support_tickets" || url.pathname === "/rest/v1/support_attachments") {
       return jsonResponse([]);
@@ -212,13 +213,13 @@ Deno.test("Edge Function rejects requests without a bearer token", async () => {
 });
 
 Deno.test("Edge Function paginates support records beyond 1000 rows", async () => {
-  const mock = configureMock({ manyTickets: true });
+  const mock = configureMock({ attachmentCount: 1001 });
   try {
     const response = await handleRequest(deletionRequest());
     assert(response.status === 200, `Expected 200, received ${response.status}`);
     assert(
-      mock.calls.some((call) => call.path === "/rest/v1/support_tickets" && call.search?.includes("offset=1000")),
-      "Expected support tickets to fetch a second page",
+      mock.calls.some((call) => call.path === "/rest/v1/support_attachments" && (call.range?.endsWith("1000-1999") || call.search?.includes("offset=1000"))),
+      "Expected owned support attachments to fetch a second page",
     );
   } finally {
     mock.restore();
@@ -226,7 +227,7 @@ Deno.test("Edge Function paginates support records beyond 1000 rows", async () =
 });
 
 Deno.test("Edge Function removes Storage files in bounded batches without per-batch checkpoints", async () => {
-  const mock = configureMock({ manyAttachments: true });
+  const mock = configureMock({ attachmentCount: 250 });
   try {
     const response = await handleRequest(deletionRequest());
     assert(response.status === 200, `Expected 200, received ${response.status}`);

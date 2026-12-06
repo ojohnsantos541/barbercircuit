@@ -4,7 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { myShopQuery } from "@/lib/my-shop";
 import { ShopOnboarding } from "./ShopOnboarding";
 import { useState } from "react";
-import { BarChart3, Calendar, CalendarClock, LayoutDashboard, LifeBuoy, Menu, Scissors, Settings, Users, UserSquare2, Wallet, X, LogOut } from "lucide-react";
+import { BarChart3, Calendar, CalendarClock, Crown, LayoutDashboard, LifeBuoy, Menu, Scissors, Settings, Users, UserSquare2, Wallet, X, LogOut } from "lucide-react";
+import { getMyBilling } from "@/lib/billing.functions";
+import { billingAccess } from "@/lib/billing-rules";
 import { Button } from "@/components/ui/button";
 import { Logo } from "./ui";
 import { NotificationCenter } from "./NotificationCenter";
@@ -17,6 +19,7 @@ const items = [
   { to: "/painel/barbeiros", label: "Barbeiros", icon: UserSquare2 },
   { to: "/painel/disponibilidade", label: "Disponibilidade", icon: CalendarClock },
   { to: "/painel/financeiro", label: "Financeiro", icon: Wallet },
+  { to: "/painel/assinatura", label: "Assinatura", icon: Crown },
   { to: "/painel/relatorios", label: "Relatórios", icon: BarChart3 },
   { to: "/painel/configuracoes", label: "Configurações", icon: Settings },
   { to: "/painel/suporte", label: "Suporte", icon: LifeBuoy },
@@ -52,6 +55,17 @@ export function AdminShell() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { data: mine, isLoading, error } = useQuery(myShopQuery);
+  const { data: billing } = useQuery({
+    queryKey: ["my-billing"],
+    queryFn: () => getMyBilling(),
+    enabled: Boolean(mine?.id),
+    staleTime: 30_000,
+  });
+  const trialDaysRemaining = billing?.ready && billing.subscription
+    ? Math.max(0, Math.ceil((Date.parse(billing.subscription.trial_ends_at) - Date.now()) / 86_400_000))
+    : null;
+  const trialWarning = billing?.ready && billing.access === "trial" && trialDaysRemaining !== null && trialDaysRemaining <= 3;
+  const billingExpired = billing?.ready && billing.access === "expired";
   async function signOut() {
     await qc.cancelQueries(); qc.clear();
     await supabase.auth.signOut();
@@ -79,6 +93,18 @@ export function AdminShell() {
         </header>
         <div className="hidden items-center justify-between border-b px-8 py-3 lg:flex"><Button title={collapsed ? "Expandir menu" : "Recolher menu"} aria-label={collapsed ? "Expandir menu" : "Recolher menu"} size="icon" variant="ghost" onClick={()=>setCollapsed(!collapsed)}><Menu/></Button><div className="flex items-center gap-3"><span className="text-xs text-muted-foreground">{mine?.name ?? "Administrador"}</span><Button size="sm" variant="ghost" onClick={signOut}><LogOut /> Sair</Button></div></div>
         {mine && <div className="flex justify-end px-3 py-1 sm:px-4 lg:px-8"><NotificationCenter shopId={mine.id} /></div>}
+        {(trialWarning || billingExpired) && (
+          <div className="mx-3 mt-3 flex flex-col gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 sm:mx-4 sm:flex-row sm:items-center sm:justify-between lg:mx-8">
+            <div className="flex items-start gap-2 text-sm">
+              <Crown className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">{billingExpired ? "Seu período de acesso terminou" : `Seu teste grátis termina em ${trialDaysRemaining} ${trialDaysRemaining === 1 ? "dia" : "dias"}`}</p>
+                <p className="text-muted-foreground">{billingExpired ? "Escolha um plano para liberar novos agendamentos." : "Escolha seu plano para continuar usando todos os recursos sem interrupção."}</p>
+              </div>
+            </div>
+            <Link to="/painel/assinatura" className="inline-flex min-h-9 items-center justify-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Ver assinatura</Link>
+          </div>
+        )}
         <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-3 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-4 md:p-8">{isLoading ? null : error ? <div role="alert" className="panel p-6 text-destructive">Não foi possível identificar sua barbearia. Este sistema aceita uma barbearia por conta; solicite a correção de cadastros duplicados antes de continuar.</div> : mine ? <Outlet /> : <ShopOnboarding />}</main>
       </div>
     </div>

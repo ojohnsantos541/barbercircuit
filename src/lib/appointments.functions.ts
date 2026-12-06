@@ -5,6 +5,8 @@ import { overlaps, spInstant } from "./sp-time";
 import { fitsShiftWithBuffer, hasRequiredAppointmentGap } from "./working-shifts";
 import { fetchAllRows } from "./paginated-query";
 import { appointmentWriteError } from "./appointment-errors";
+import { billingDb } from "./billing-db";
+import { billingAccess } from "./billing-rules";
 
 type Ctx = { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string };
 async function shopOf({ supabase, userId }: Ctx) {
@@ -12,6 +14,20 @@ async function shopOf({ supabase, userId }: Ctx) {
   if (error) throw new Error("Não foi possível carregar sua barbearia.");
   if (!data) throw new Error("Cadastre sua barbearia primeiro.");
   return data.id;
+}
+
+async function assertBillingAllowsNewAppointments(supabase: Ctx["supabase"], shopId: string) {
+  const { data, error } = await billingDb(supabase)
+    .from("billing_subscriptions")
+    .select("courtesy,courtesy_until,paid_until,trial_ends_at,status")
+    .eq("barbershop_id", shopId)
+    .maybeSingle();
+  if (error || !data) {
+    throw new Error("Não foi possível validar sua assinatura. Atualize a página ou tente novamente.");
+  }
+  if (billingAccess(data) === "expired") {
+    throw new Error("Seu período de acesso terminou. Acesse Assinatura para escolher um plano e liberar novos agendamentos.");
+  }
 }
 
 export const getAppointments = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => rangeSchema.parse(i)).handler(async ({ data, context }) => {
@@ -28,6 +44,7 @@ export const getAppointments = createServerFn({ method: "POST" }).middleware([re
 
 export const createAppointment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => newAppointmentSchema.parse(i)).handler(async ({ data, context }) => {
   const shopId = await shopOf(context);
+  await assertBillingAllowsNewAppointments(context.supabase, shopId);
   const [serviceResult, barberResult, customerResult] = await Promise.all([
     context.supabase.from("services").select("duration_minutes, price").eq("id", data.service_id).eq("barbershop_id", shopId).eq("active", true).maybeSingle(),
     context.supabase.from("barbers").select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).eq("active", true).maybeSingle(),

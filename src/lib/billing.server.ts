@@ -27,9 +27,15 @@ export async function applyVerifiedPayment(payment: AsaasPayment, eventId?: stri
     result = await db.from('billing_subscriptions').select('*').eq('id', remote.externalReference).maybeSingle();
     if (result.error) throw new Error('Não foi possível conferir a assinatura.');
     if (!result.data) return false;
-    if (result.data.asaas_subscription_id && result.data.asaas_subscription_id !== payment.subscription) throw new Error('Assinatura divergente.');
-    const save = await db.from('billing_subscriptions').update({ asaas_subscription_id: payment.subscription }).eq('id', result.data.id).is('asaas_subscription_id', null);
-    if (save.error) throw new Error('Não foi possível vincular a assinatura.');
+    if (result.data.asaas_subscription_id && result.data.asaas_subscription_id !== payment.subscription) {
+      // Late events from a previously cancelled subscription must not overwrite a newer subscription.
+      return false;
+    }
+    if (remote.status === 'ACTIVE' && !result.data.asaas_subscription_id) {
+      const save = await db.from('billing_subscriptions').update({ asaas_subscription_id: payment.subscription })
+        .eq('id', result.data.id).is('asaas_subscription_id', null);
+      if (save.error) throw new Error('Não foi possível vincular a assinatura.');
+    }
   }
   const row = result.data;
   if (!row.plan) throw new Error('Plano ainda não registrado.');
@@ -51,7 +57,8 @@ const webhookSchema = z.object({
 const paymentEvents = new Set(['PAYMENT_CREATED','PAYMENT_UPDATED','PAYMENT_CONFIRMED','PAYMENT_RECEIVED','PAYMENT_OVERDUE','PAYMENT_REFUNDED','PAYMENT_DELETED','PAYMENT_CHARGEBACK_REQUESTED','PAYMENT_CHARGEBACK_DISPUTE','PAYMENT_AWAITING_CHARGEBACK_REVERSAL']);
 
 export async function handleAsaasWebhook(request: Request) {
-  if (!secureTokenEqual(request.headers.get('asaas-access-token'), process.env['ASAAS_CONNECTION_WEBHOOK_TOKEN'])) return new Response('Unauthorized', { status: 401 });
+  const webhookToken = process.env['ASAAS_WEBHOOK_TOKEN'] ?? process.env['ASAAS_CONNECTION_WEBHOOK_TOKEN'];
+  if (!secureTokenEqual(request.headers.get('asaas-access-token'), webhookToken)) return new Response('Unauthorized', { status: 401 });
   const text = await request.text();
   if (text.length > 262144) return new Response('Too large', { status: 413 });
   let input: unknown;

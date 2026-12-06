@@ -30,23 +30,33 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
   .handler(async ({ data, context }) => {
     const { shop, row } = await ownedBilling(context);
     if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
-    if (row.asaas_subscription_id) throw new Error('Já existe uma assinatura. Consulte o pagamento atual ou cancele a renovação antes de trocar o plano.');
-    if (row.plan && row.plan !== data.plan) throw new Error('Uma assinatura deste plano já foi iniciada. Conclua a conferência antes de trocar.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');
     const db = billingDb(supabaseAdmin);
+    if (row.asaas_subscription_id) {
+      const previous = asaasSubscriptionSchema.parse(await asaasRequest(`subscriptions/${encodeURIComponent(row.asaas_subscription_id)}`));
+      if (previous.status !== 'INACTIVE' && previous.status !== 'DELETED') {
+        throw new Error('Já existe uma assinatura ativa. Confira o pagamento antes de iniciar outra.');
+      }
+      const cleared = await db.from('billing_subscriptions').update({
+        asaas_subscription_id: null,
+        ...(row.status === 'disputed' ? {} : { status: 'cancelled' }),
+      }).eq('id', row.id).eq('asaas_subscription_id', row.asaas_subscription_id);
+      if (cleared.error) throw new Error('Não foi possível liberar uma nova assinatura após o cancelamento anterior.');
+    }
     const claimed = await db.rpc('claim_billing_creation',{ p_id: row.id });
     if (claimed.error || !claimed.data) throw new Error('Uma solicitação está em andamento. Aguarde dois minutos antes de conferir novamente.');
     // Retain the lease after errors: ambiguous timeouts must be reconciled, never blindly retried.
     const savedPlan = await db.from('billing_subscriptions').update({ plan:data.plan, status:'pending' }).eq('id',row.id);
     if (savedPlan.error) throw new Error('Não foi possível preparar a assinatura.');
-    const existing = z.object({ data:z.array(asaasSubscriptionSchema) }).parse(await asaasRequest(`subscriptions?externalReference=${row.id}&limit=100`)).data;
-    if (existing.length>1) throw new Error('Mais de uma assinatura foi localizada. Solicite a conferência ao administrador.');
+    const remoteSubscriptions = z.object({ data:z.array(asaasSubscriptionSchema) }).parse(await asaasRequest(`subscriptions?externalReference=${row.id}&limit=100`)).data;
+    const existing = remoteSubscriptions.filter(item => item.status !== 'INACTIVE' && item.status !== 'DELETED');
+    if (existing.length>1) throw new Error('Mais de uma assinatura ativa foi localizada. Solicite a conferência ao administrador.');
     let subscription = existing[0];
     let customerId = row.asaas_customer_id;
     if (!subscription) {
       // Pix cannot be displayed without an Asaas Pix key; fail before creating a charge.
-      const pixKeys = z.object({ data:z.array(z.unknown()) }).parse(await asaasRequest('pix/addressKeys?limit=1'));
+      const pixKeys = z.object({ data:z.array(z.unknown()) }).parse(await asaasRequest('pix/addressKeys?status=ACTIVE&limit=1'));
       if (!pixKeys.data.length) throw new Error('Cadastre uma chave Pix na conta Sandbox do Asaas antes de gerar cobranças.');
       if (!customerId) {
         const customers = z.object({ data:z.array(z.object({ id:z.string().startsWith('cus_') })) }).parse(await asaasRequest(`customers?cpfCnpj=${data.cpfCnpj}&limit=1`));
@@ -63,11 +73,33 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
       const dueDate = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       subscription = asaasSubscriptionSchema.parse(await asaasRequest('subscriptions','POST',{
         customer:customerId,billingType:'PIX',value:billingPlans[data.plan].cents/100,nextDueDate:dueDate,cycle:billingPlans[data.plan].cycle,
+        pixAutomaticAuthorizationMode:'DISABLED',
         description:`BarberCircuit — Plano ${billingPlans[data.plan].label}`,externalReference:row.id,
       }));
     }
-    const saved = await db.from('billing_subscriptions').update({asaas_subscription_id:subscription.id,creation_started_at:null}).eq('id',row.id);
-    if (saved.error) throw new Error('Assinatura criada no Asaas; aguarde a conferência antes de tentar novamente.');
+    const saved = await db.from('billing_subscriptions')
+      .update({asaas_subscription_id:subscription.id,creation_started_at:null})
+      .eq('id',row.id)
+      .or(`courtesy.eq.false,courtesy_until.lte.${new Date().toISOString()}`)
+      .select('id').maybeSingle();
+    if (saved.error || !saved.data) {
+      try {
+        // A courtesy may have been granted while Asaas was creating the subscription.
+        // Cancel both future renewals and any unpaid Pix invoice before returning.
+        for (const pending of await listAsaasPayments(subscription.id)) {
+          if (['PENDING','OVERDUE'].includes(pending.status)) {
+            await asaasRequest(`payments/${encodeURIComponent(pending.id)}`,'DELETE');
+          }
+        }
+        await asaasRequest(`subscriptions/${encodeURIComponent(subscription.id)}`,'DELETE');
+      } catch {
+        console.error('[Asaas] Could not cancel subscription after billing state changed', subscription.id);
+        throw new Error('A cortesia foi concedida durante a criação, mas o cancelamento automático no Asaas falhou. Suspenda essa assinatura no Sandbox e contate o suporte.');
+      }
+      await db.from('billing_subscriptions').update({asaas_subscription_id:null,creation_started_at:null}).eq('id',row.id);
+      if (saved.error) throw new Error('Não foi possível salvar a assinatura; a cobrança foi cancelada no Asaas. Atualize a página antes de tentar novamente.');
+      return {created:false,courtesy:true};
+    }
     const payments = await listAsaasPayments(subscription.id);
     const { applyVerifiedPayment } = await import('./billing.server');
     for (const payment of payments) await applyVerifiedPayment(payment);
@@ -133,12 +165,44 @@ export const setAdminCourtesy = createServerFn({method:'POST'}).middleware([requ
     const result=await db.from('billing_subscriptions').select('*').eq('id',data.subscriptionId).maybeSingle();
     if(result.error||!result.data) throw new Error('Assinatura não encontrada.');
     const row=result.data;
-    if(row.creation_started_at) throw new Error('Existe uma assinatura em preparação. Confira-a antes de conceder cortesia.');
-    if(data.enabled&&row.asaas_subscription_id&&row.status!=='cancelled') {
-      const {asaasRequest}=await import('./asaas.server');
-      await asaasRequest(`subscriptions/${row.asaas_subscription_id}`,'DELETE');
+    if(row.creation_started_at && Date.parse(row.creation_started_at) > Date.now() - 120_000) {
+      throw new Error('Existe uma assinatura em preparação neste momento. Aguarde até dois minutos e tente conceder a cortesia novamente.');
     }
-    const saved=await db.from('billing_subscriptions').update({courtesy:data.enabled,courtesy_until:data.enabled?data.until:null,courtesy_reason:data.reason,courtesy_by:context.adminUserId,...(data.enabled&&row.asaas_subscription_id?{status:'cancelled'}:{})}).eq('id',row.id);
+    let cancelledRemoteSubscription = false;
+    if(data.enabled && (row.asaas_subscription_id || row.creation_started_at)) {
+      const {asaasRequest,asaasSubscriptionSchema,listAsaasPayments}=await import('./asaas.server');
+      const remote = z.object({data:z.array(asaasSubscriptionSchema)}).parse(
+        await asaasRequest(`subscriptions?externalReference=${encodeURIComponent(row.id)}&limit=100`)
+      ).data;
+      const candidates = [...remote];
+      if(row.asaas_subscription_id && !candidates.some(item=>item.id===row.asaas_subscription_id)) {
+        candidates.push(asaasSubscriptionSchema.parse(
+          await asaasRequest(`subscriptions/${encodeURIComponent(row.asaas_subscription_id)}`)
+        ));
+      }
+      const active = candidates.filter(item=>item.status!=='INACTIVE' && item.status!=='DELETED');
+      for(const subscription of active) {
+        for(const payment of await listAsaasPayments(subscription.id)) {
+          if(['PENDING','OVERDUE'].includes(payment.status)) {
+            await asaasRequest(`payments/${encodeURIComponent(payment.id)}`,'DELETE');
+          }
+        }
+        await asaasRequest(`subscriptions/${encodeURIComponent(subscription.id)}`,'DELETE');
+      }
+      cancelledRemoteSubscription = active.length>0;
+    }
+    const saved=await db.from('billing_subscriptions').update({
+      courtesy:data.enabled,
+      courtesy_until:data.enabled?data.until:null,
+      courtesy_reason:data.reason,
+      courtesy_by:context.adminUserId,
+      ...(data.enabled ? {
+        creation_started_at:null,
+        ...(row.asaas_subscription_id || cancelledRemoteSubscription
+          ? {asaas_subscription_id:null,...(row.status==='disputed'?{}:{status:'cancelled'})}
+          : {})
+      } : {})
+    }).eq('id',row.id);
     if(saved.error) throw new Error('Não foi possível registrar a cortesia.');
     return {saved:true};
   });

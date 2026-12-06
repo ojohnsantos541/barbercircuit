@@ -74,8 +74,29 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
         description:`BarberCircuit — Plano ${billingPlans[data.plan].label}`,externalReference:row.id,
       }));
     }
-    const saved = await db.from('billing_subscriptions').update({asaas_subscription_id:subscription.id,creation_started_at:null}).eq('id',row.id);
-    if (saved.error) throw new Error('Assinatura criada no Asaas; aguarde a conferência antes de tentar novamente.');
+    const saved = await db.from('billing_subscriptions')
+      .update({asaas_subscription_id:subscription.id,creation_started_at:null})
+      .eq('id',row.id)
+      .or(`courtesy.eq.false,courtesy_until.lte.${new Date().toISOString()}`)
+      .select('id').maybeSingle();
+    if (saved.error || !saved.data) {
+      try {
+        // A courtesy may have been granted while Asaas was creating the subscription.
+        // Cancel both future renewals and any unpaid Pix invoice before returning.
+        await asaasRequest(`subscriptions/${encodeURIComponent(subscription.id)}`,'DELETE');
+        for (const pending of await listAsaasPayments(subscription.id)) {
+          if (['PENDING','OVERDUE'].includes(pending.status)) {
+            await asaasRequest(`payments/${encodeURIComponent(pending.id)}`,'DELETE');
+          }
+        }
+      } catch {
+        console.error('[Asaas] Could not cancel subscription after billing state changed', subscription.id);
+        throw new Error('A cortesia foi concedida durante a criação, mas o cancelamento automático no Asaas falhou. Suspenda essa assinatura no Sandbox e contate o suporte.');
+      }
+      await db.from('billing_subscriptions').update({asaas_subscription_id:null,creation_started_at:null,status:'cancelled'}).eq('id',row.id);
+      if (saved.error) throw new Error('Não foi possível salvar a assinatura; a cobrança foi cancelada no Asaas. Atualize a página antes de tentar novamente.');
+      return {created:false,courtesy:true};
+    }
     const payments = await listAsaasPayments(subscription.id);
     const { applyVerifiedPayment } = await import('./billing.server');
     for (const payment of payments) await applyVerifiedPayment(payment);

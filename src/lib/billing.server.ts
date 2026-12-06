@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { billingDb } from './billing-db';
 import { coverageUntil, safeAsaasUrl } from './billing-rules';
-import { asaasRequest, asaasPaymentSchema, asaasSubscriptionSchema, type AsaasPayment } from './asaas.server';
+import { asaasRequest, asaasPaymentSchema, asaasSubscriptionSchema, getAsaasEnvironment, type AsaasPayment } from './asaas.server';
 
 export function secureTokenEqual(actual: string | null, expected: string | undefined) {
   if (!actual || !expected) return false;
@@ -12,6 +12,14 @@ export function secureTokenEqual(actual: string | null, expected: string | undef
 }
 
 export async function confirmAsaasPayment(paymentId: string, eventId?: string) {
+  const db = billingDb(supabaseAdmin);
+  const localPayment = await db.from('billing_payments').select('subscription_id').eq('asaas_payment_id', paymentId).maybeSingle();
+  if (localPayment.error) throw new Error('Não foi possível localizar o pagamento.');
+  if (!localPayment.data) return false;
+  const localSubscription = await db.from('billing_subscriptions').select('id')
+    .eq('id', localPayment.data.subscription_id).eq('environment', getAsaasEnvironment()).maybeSingle();
+  if (localSubscription.error) throw new Error('Não foi possível conferir o ambiente do pagamento.');
+  if (!localSubscription.data) return false;
   const payment = asaasPaymentSchema.parse(await asaasRequest(`payments/${encodeURIComponent(paymentId)}`));
   return applyVerifiedPayment(payment, eventId);
 }
@@ -38,6 +46,7 @@ export async function applyVerifiedPayment(payment: AsaasPayment, eventId?: stri
     }
   }
   const row = result.data;
+  if (row.environment !== getAsaasEnvironment()) return false;
   if (!row.plan) throw new Error('Plano ainda não registrado.');
   const { error } = await db.rpc('apply_billing_payment', {
     p_subscription_id: row.id, p_payment_id: payment.id, p_status: payment.status,
@@ -75,7 +84,7 @@ export async function handleAsaasWebhook(request: Request) {
       // Re-read provider state: an old delivered event must not cancel a reactivated subscription.
       const remote = asaasSubscriptionSchema.parse(await asaasRequest(`subscriptions/${encodeURIComponent(event.subscription.id)}`));
       if (remote.status !== 'ACTIVE') {
-        const { error } = await billingDb(supabaseAdmin).from('billing_subscriptions').update({ status: 'cancelled' }).eq('asaas_subscription_id', event.subscription.id);
+        const { error } = await billingDb(supabaseAdmin).from('billing_subscriptions').update({ status: 'cancelled' }).eq('asaas_subscription_id', event.subscription.id).eq('environment', getAsaasEnvironment());
         if (error) throw new Error('Subscription update failed');
       }
     }
@@ -96,7 +105,7 @@ export async function reconcileAsaasBilling() {
       const page = z.object({ data: z.array(asaasPaymentSchema), hasMore: z.boolean() }).parse(await asaasRequest(`payments?${filter}&limit=100&offset=${offset}`));
       for (const payment of page.data) {
         if (!payment.subscription) continue;
-        const { data, error } = await billingDb(supabaseAdmin).from('billing_subscriptions').select('id').eq('asaas_subscription_id', payment.subscription).maybeSingle();
+        const { data, error } = await billingDb(supabaseAdmin).from('billing_subscriptions').select('id').eq('asaas_subscription_id', payment.subscription).eq('environment', getAsaasEnvironment()).maybeSingle();
         if (error) throw new Error('Reconciliation read failed');
         if (data && await applyVerifiedPayment(payment)) processed++;
       }

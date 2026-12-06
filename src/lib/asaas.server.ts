@@ -7,7 +7,7 @@ const paymentSchema = z.object({
 export type AsaasPayment = z.infer<typeof paymentSchema>;
 export const asaasPaymentSchema = paymentSchema;
 export const asaasSubscriptionSchema = z.object({ id: z.string().startsWith('sub_'), externalReference: z.string().nullable().optional(), status: z.string().optional(), customer: z.string().optional() });
-const ASAAS_SANDBOX_API = 'https://sandbox.asaas.com/api/v3';
+const ASAAS_SANDBOX_API = 'https://api-sandbox.asaas.com/v3';
 
 export async function asaasRequest(path: string, method = 'GET', body?: unknown) {
   const apiKey = process.env['ASAAS_API_KEY'];

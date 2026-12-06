@@ -7,13 +7,19 @@ const paymentSchema = z.object({
 export type AsaasPayment = z.infer<typeof paymentSchema>;
 export const asaasPaymentSchema = paymentSchema;
 export const asaasSubscriptionSchema = z.object({ id: z.string().startsWith('sub_'), externalReference: z.string().nullable().optional(), status: z.string().optional(), customer: z.string().optional() });
+const ASAAS_SANDBOX_API = 'https://sandbox.asaas.com/api/v3';
+
 export async function asaasRequest(path: string, method = 'GET', body?: unknown) {
-  const token = process.env['LOVABLE_API_KEY'];
-  const key = process.env['ASAAS_CONNECTION_KEY'];
-  if (!token || !key) throw new Error('A conexão com o Asaas ainda não está disponível.');
-  const response = await fetch(`https://connector-gateway.lovable.dev/asaas/${path}`, {
-    method, headers: { Authorization: `Bearer ${token}`, 'X-Connection-Api-Key': key, 'Content-Type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(20000),
+  const apiKey = process.env['ASAAS_API_KEY'];
+  if (!apiKey) throw new Error('A chave ASAAS_API_KEY não está configurada no servidor.');
+  const normalizedPath = path.replace(/^\\/+/, '');
+  const response = await fetch(`${ASAAS_SANDBOX_API}/${normalizedPath}`, {
+    method,
+    headers: { access_token: apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(20000),
+    cache: 'no-store',
+    redirect: 'error',
   });
   if (!response.ok) {
     const text = await response.text();

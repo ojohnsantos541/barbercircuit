@@ -38,8 +38,10 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
       if (previous.status !== 'INACTIVE' && previous.status !== 'DELETED') {
         throw new Error('Já existe uma assinatura ativa. Confira o pagamento antes de iniciar outra.');
       }
-      const cleared = await db.from('billing_subscriptions').update({ asaas_subscription_id: null, status: 'cancelled' })
-        .eq('id', row.id).eq('asaas_subscription_id', row.asaas_subscription_id);
+      const cleared = await db.from('billing_subscriptions').update({
+        asaas_subscription_id: null,
+        ...(row.status === 'disputed' ? {} : { status: 'cancelled' }),
+      }).eq('id', row.id).eq('asaas_subscription_id', row.asaas_subscription_id);
       if (cleared.error) throw new Error('Não foi possível liberar uma nova assinatura após o cancelamento anterior.');
     }
     const claimed = await db.rpc('claim_billing_creation',{ p_id: row.id });
@@ -93,7 +95,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
         console.error('[Asaas] Could not cancel subscription after billing state changed', subscription.id);
         throw new Error('A cortesia foi concedida durante a criação, mas o cancelamento automático no Asaas falhou. Suspenda essa assinatura no Sandbox e contate o suporte.');
       }
-      await db.from('billing_subscriptions').update({asaas_subscription_id:null,creation_started_at:null,status:'cancelled'}).eq('id',row.id);
+      await db.from('billing_subscriptions').update({asaas_subscription_id:null,creation_started_at:null}).eq('id',row.id);
       if (saved.error) throw new Error('Não foi possível salvar a assinatura; a cobrança foi cancelada no Asaas. Atualize a página antes de tentar novamente.');
       return {created:false,courtesy:true};
     }

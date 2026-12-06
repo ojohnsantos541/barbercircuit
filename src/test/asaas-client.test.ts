@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { asaasRequest } from "@/lib/asaas.server";
+import { asaasRequest, assertAsaasEnvironment } from "@/lib/asaas.server";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -37,6 +37,14 @@ describe("cliente Asaas", () => {
 
     await expect(asaasRequest("customers")).rejects.toThrow("ASAAS_ENVIRONMENT");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+
+  it("bloqueia operações em assinaturas de outro ambiente", () => {
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+
+    expect(() => assertAsaasEnvironment("sandbox")).toThrow("outro ambiente");
+    expect(() => assertAsaasEnvironment("production")).not.toThrow();
   });
 
   it("não faz requisição quando ASAAS_API_KEY não está configurada", async () => {

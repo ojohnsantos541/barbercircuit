@@ -14,11 +14,13 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as MinhaContaRouteImport } from './routes/minha-conta'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as TermosRouteImport } from './routes/termos'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
-import { Route as AdminSuporteRouteImport } from './routes/admin.suporte'
 import { Route as AdminAuditoriaRouteImport } from './routes/admin.auditoria'
+import { Route as AdminSuporteRouteImport } from './routes/admin.suporte'
 import { Route as AgendaTokenRouteImport } from './routes/agenda.$token'
 import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
 import { Route as AuthOwnerGoogleRouteImport } from './routes/auth_.owner-google'
@@ -60,9 +62,19 @@ const MinhaContaRoute = MinhaContaRouteImport.update({
   path: '/minha-conta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
@@ -75,14 +87,14 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminSuporteRoute = AdminSuporteRouteImport.update({
-  id: '/suporte',
-  path: '/suporte',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminAuditoriaRoute = AdminAuditoriaRouteImport.update({
   id: '/auditoria',
   path: '/auditoria',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSuporteRoute = AdminSuporteRouteImport.update({
+  id: '/suporte',
+  path: '/suporte',
   getParentRoute: () => AdminRoute,
 } as any)
 const AgendaTokenRoute = AgendaTokenRouteImport.update({
@@ -182,10 +194,12 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/minha-conta': typeof MinhaContaRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/termos': typeof TermosRoute
   '/painel': typeof AuthenticatedPainelRouteWithChildren
-  '/admin/suporte': typeof AdminSuporteRoute
   '/admin/auditoria': typeof AdminAuditoriaRoute
+  '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/auth/google': typeof AuthGoogleRoute
   '/auth/owner-google': typeof AuthOwnerGoogleRoute
@@ -208,9 +222,11 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/minha-conta': typeof MinhaContaRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/admin/suporte': typeof AdminSuporteRoute
+  '/termos': typeof TermosRoute
   '/admin/auditoria': typeof AdminAuditoriaRoute
+  '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/auth/google': typeof AuthGoogleRoute
   '/auth/owner-google': typeof AuthOwnerGoogleRoute
@@ -236,10 +252,12 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/minha-conta': typeof MinhaContaRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/termos': typeof TermosRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRouteWithChildren
-  '/admin/suporte': typeof AdminSuporteRoute
   '/admin/auditoria': typeof AdminAuditoriaRoute
+  '/admin/suporte': typeof AdminSuporteRoute
   '/agenda/$token': typeof AgendaTokenRoute
   '/auth_/google': typeof AuthGoogleRoute
   '/auth_/owner-google': typeof AuthOwnerGoogleRoute
@@ -265,10 +283,12 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/minha-conta'
+    | '/privacidade'
     | '/reset-password'
+    | '/termos'
     | '/painel'
-    | '/admin/suporte'
     | '/admin/auditoria'
+    | '/admin/suporte'
     | '/agenda/$token'
     | '/auth/google'
     | '/auth/owner-google'
@@ -291,9 +311,11 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/minha-conta'
+    | '/privacidade'
     | '/reset-password'
-    | '/admin/suporte'
+    | '/termos'
     | '/admin/auditoria'
+    | '/admin/suporte'
     | '/agenda/$token'
     | '/auth/google'
     | '/auth/owner-google'
@@ -318,8 +340,11 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/minha-conta'
+    | '/privacidade'
     | '/reset-password'
+    | '/termos'
     | '/_authenticated/painel'
+    | '/admin/auditoria'
     | '/admin/suporte'
     | '/agenda/$token'
     | '/auth_/google'
@@ -346,7 +371,9 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRoute
   MinhaContaRoute: typeof MinhaContaRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  TermosRoute: typeof TermosRoute
   AgendaTokenRoute: typeof AgendaTokenRoute
   AuthGoogleRoute: typeof AuthGoogleRoute
   AuthOwnerGoogleRoute: typeof AuthOwnerGoogleRoute
@@ -392,11 +419,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MinhaContaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/painel': {
@@ -413,18 +454,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/suporte': {
-      id: '/admin/suporte'
-      path: '/suporte'
-      fullPath: '/admin/suporte'
-      preLoaderRoute: typeof AdminSuporteRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/auditoria': {
       id: '/admin/auditoria'
       path: '/auditoria'
       fullPath: '/admin/auditoria'
       preLoaderRoute: typeof AdminAuditoriaRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/suporte': {
+      id: '/admin/suporte'
+      path: '/suporte'
+      fullPath: '/admin/suporte'
+      preLoaderRoute: typeof AdminSuporteRouteImport
       parentRoute: typeof AdminRoute
     }
     '/agenda/$token': {
@@ -584,14 +625,14 @@ const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 interface AdminRouteChildren {
-  AdminSuporteRoute: typeof AdminSuporteRoute
   AdminAuditoriaRoute: typeof AdminAuditoriaRoute
+  AdminSuporteRoute: typeof AdminSuporteRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
-  AdminSuporteRoute: AdminSuporteRoute,
   AdminAuditoriaRoute: AdminAuditoriaRoute,
+  AdminSuporteRoute: AdminSuporteRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
@@ -603,7 +644,9 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   AuthRoute: AuthRoute,
   MinhaContaRoute: MinhaContaRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  TermosRoute: TermosRoute,
   AgendaTokenRoute: AgendaTokenRoute,
   AuthGoogleRoute: AuthGoogleRoute,
   AuthOwnerGoogleRoute: AuthOwnerGoogleRoute,

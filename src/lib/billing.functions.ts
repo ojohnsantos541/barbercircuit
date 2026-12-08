@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { requirePlatformAdmin } from './admin-middleware';
 import { billingDb } from './billing-db';
-import { billingAccess, billingPlans, planSchema, safeAsaasUrl, validTaxId } from './billing-rules';
+import { assertCourtesyCanChangeWithoutAsaas, billingAccess, billingPlans, planSchema, safeAsaasUrl, validTaxId } from './billing-rules';
 import { assertAsaasEnvironment, isAsaasBillingEnabled } from './asaas.server';
 
 function requireAsaasBillingEnabled() {
@@ -174,19 +174,20 @@ export const getAdminBilling = createServerFn({method:'GET'}).middleware([requir
 export const setAdminCourtesy = createServerFn({method:'POST'}).middleware([requirePlatformAdmin])
   .inputValidator((input:unknown)=>z.object({subscriptionId:z.string().uuid(),enabled:z.boolean(),until:z.string().datetime().nullable(),reason:z.string().trim().min(3).max(300)}).parse(input))
   .handler(async ({context,data})=>{
-    requireAsaasBillingEnabled();
+    const billingEnabled = isAsaasBillingEnabled();
     if(data.enabled&&data.until&&Date.parse(data.until)<=Date.now()) throw new Error('A cortesia deve terminar em uma data futura.');
     const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
     const db=billingDb(supabaseAdmin);
     const result=await db.from('billing_subscriptions').select('*').eq('id',data.subscriptionId).maybeSingle();
     if(result.error||!result.data) throw new Error('Assinatura não encontrada.');
     const row=result.data;
-    assertAsaasEnvironment(row.environment);
+    if (billingEnabled) assertAsaasEnvironment(row.environment);
+    else assertCourtesyCanChangeWithoutAsaas(row);
     if(row.creation_started_at && Date.parse(row.creation_started_at) > Date.now() - 120_000) {
       throw new Error('Existe uma assinatura em preparação neste momento. Aguarde até dois minutos e tente conceder a cortesia novamente.');
     }
     let cancelledRemoteSubscription = false;
-    if(data.enabled && (row.asaas_subscription_id || row.creation_started_at)) {
+    if(billingEnabled && data.enabled && (row.asaas_subscription_id || row.creation_started_at)) {
       const {asaasRequest,asaasSubscriptionSchema,listAsaasPayments}=await import('./asaas.server');
       const remote = z.object({data:z.array(asaasSubscriptionSchema)}).parse(
         await asaasRequest(`subscriptions?externalReference=${encodeURIComponent(row.id)}&limit=100`)
@@ -213,7 +214,7 @@ export const setAdminCourtesy = createServerFn({method:'POST'}).middleware([requ
       courtesy_until:data.enabled?data.until:null,
       courtesy_reason:data.reason,
       courtesy_by:context.adminUserId,
-      ...(data.enabled ? {
+      ...(data.enabled && billingEnabled ? {
         creation_started_at:null,
         ...(row.asaas_subscription_id || cancelledRemoteSubscription
           ? {asaas_subscription_id:null,...(row.status==='disputed'?{}:{status:'cancelled'})}

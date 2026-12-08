@@ -17,11 +17,11 @@ export const getMyBilling = createServerFn({ method: 'GET' }).middleware([requir
   if (shopError || !shop) throw new Error('Cadastre sua barbearia para consultar a assinatura.');
   const db = billingDb(context.supabase);
   const { data: row, error } = await db.from('billing_subscriptions').select('*').eq('barbershop_id', shop.id).maybeSingle();
-  if (error?.code === 'PGRST205' || error?.code === '42P01' || (!error && !row)) return { ready: false as const, subscription: null, access: null, payments: [], shopName: shop.name };
+  if (error?.code === 'PGRST205' || error?.code === '42P01' || (!error && !row)) return { ready: false as const, subscription: null, access: null, payments: [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled() };
   if (error || !row) throw new Error('Não foi possível consultar a assinatura.');
   const history = await db.from('billing_payments').select('*').eq('subscription_id', row.id).order('due_date', { ascending: false }).limit(20);
   if (history.error) throw new Error('Não foi possível consultar os pagamentos.');
-  return { ready: true as const, subscription: row, access: billingAccess(row), payments: history.data ?? [], shopName: shop.name };
+  return { ready: true as const, subscription: row, access: billingAccess(row), payments: history.data ?? [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled() };
 });
 
 async function ownedBilling(context: { supabase: Parameters<typeof billingDb>[0]; userId: string }) {

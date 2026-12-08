@@ -166,6 +166,8 @@ export async function handleAsaasWebhook(request: Request) {
 }
 
 export async function reconcileAsaasBilling() {
+  if (!isAsaasBillingEnabled()) return { processed: 0, queued: 0, queuedFailed: 0 };
+  const queued = await processPendingAsaasWebhookEvents(25);
   const today = new Date().toISOString().slice(0,10);
   const since = new Date(Date.now()-7*86400000).toISOString().slice(0,10);
   const yesterday = new Date(Date.now()-86400000).toISOString().slice(0,10);
@@ -189,5 +191,5 @@ export async function reconcileAsaasBilling() {
     for (const row of rows.data ?? []) await confirmAsaasPayment(row.asaas_payment_id);
     if ((rows.data?.length ?? 0)<100) break;
   }
-  return { processed };
+  return { processed, queued: queued.processed, queuedFailed: queued.failed };
 }

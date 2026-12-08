@@ -13,9 +13,9 @@ export type BillingPayment = {
   id: string; subscription_id: string; asaas_payment_id: string; value_cents: number; due_date: string;
   status: string; invoice_url: string | null; coverage_until: string; created_at: string; updated_at: string;
 };
-type Table<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
+type BillingWebhookInbox = { event_id: string; event_type: string; payment_id: string | null; subscription_id: string | null; status: 'pending' | 'processing' | 'processed'; attempts: number; last_error: string | null; received_at: string; processed_at: string | null; updated_at: string };\ntype Table<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
 type BillingDatabase = Database & { public: {
-  Tables: { billing_subscriptions: Table<BillingSubscription>; billing_payments: Table<BillingPayment>; billing_events: Table<{ event_id: string; created_at: string }> };
+  Tables: { billing_subscriptions: Table<BillingSubscription>; billing_payments: Table<BillingPayment>; billing_events: Table<{ event_id: string; created_at: string }>; billing_webhook_inbox: Table<BillingWebhookInbox> };
   Functions: {
     claim_billing_creation: { Args: { p_id: string }; Returns: boolean };
     apply_billing_payment: { Args: { p_subscription_id: string; p_payment_id: string; p_status: string; p_value_cents: number; p_due_date: string; p_invoice_url: string | null; p_coverage_until: string; p_event_id?: string }; Returns: boolean };

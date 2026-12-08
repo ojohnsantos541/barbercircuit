@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { billingDb } from './billing-db';
 import { coverageUntil, safeAsaasUrl } from './billing-rules';
-import { asaasRequest, asaasPaymentSchema, asaasSubscriptionSchema, getAsaasEnvironment, type AsaasPayment } from './asaas.server';
+import { asaasRequest, asaasPaymentSchema, asaasSubscriptionSchema, getAsaasEnvironment, isAsaasBillingEnabled, type AsaasPayment } from './asaas.server';
 
 export function secureTokenEqual(actual: string | null, expected: string | undefined) {
   if (!actual || !expected) return false;
@@ -66,6 +66,70 @@ const webhookSchema = z.object({
 });
 const paymentEvents = new Set(['PAYMENT_CREATED','PAYMENT_UPDATED','PAYMENT_CONFIRMED','PAYMENT_RECEIVED','PAYMENT_OVERDUE','PAYMENT_REFUNDED','PAYMENT_DELETED','PAYMENT_CHARGEBACK_REQUESTED','PAYMENT_CHARGEBACK_DISPUTE','PAYMENT_AWAITING_CHARGEBACK_REVERSAL']);
 
+type WebhookInboxEvent = {
+  event_id: string; event_type: string; payment_id: string | null; subscription_id: string | null;
+  status: 'pending' | 'processing' | 'processed'; attempts: number;
+};
+
+async function processAsaasWebhookEvent(event: WebhookInboxEvent) {
+  if (paymentEvents.has(event.event_type)) {
+    if (!event.payment_id) throw new Error('Missing payment id');
+    await confirmAsaasPayment(event.payment_id);
+    return;
+  }
+  if (event.event_type === 'SUBSCRIPTION_DELETED' || event.event_type === 'SUBSCRIPTION_INACTIVATED') {
+    if (!event.subscription_id) throw new Error('Missing subscription id');
+    // Re-read provider state: an old delivered event must not cancel a reactivated subscription.
+    const remote = asaasSubscriptionSchema.parse(await asaasRequest(`subscriptions/${encodeURIComponent(event.subscription_id)}`));
+    if (remote.status !== 'ACTIVE') {
+      const { error } = await billingDb(supabaseAdmin).from('billing_subscriptions').update({ status: 'cancelled' })
+        .eq('asaas_subscription_id', event.subscription_id).eq('environment', getAsaasEnvironment());
+      if (error) throw new Error('Subscription update failed');
+    }
+    return;
+  }
+  throw new Error('Unsupported queued webhook event');
+}
+
+/** Process persisted deliveries only while billing is explicitly enabled. */
+export async function processPendingAsaasWebhookEvents(limit = 25) {
+  if (!isAsaasBillingEnabled()) return { processed: 0, failed: 0 };
+  const db = billingDb(supabaseAdmin);
+  const staleBefore = new Date(Date.now() - 5 * 60_000).toISOString();
+  const recovered = await db.from('billing_webhook_inbox').update({ status: 'pending', updated_at: new Date().toISOString() })
+    .eq('status', 'processing').lt('updated_at', staleBefore);
+  if (recovered.error) throw new Error('Could not recover stale webhook deliveries');
+
+  const pending = await db.from('billing_webhook_inbox').select('event_id,event_type,payment_id,subscription_id,status,attempts')
+    .eq('status', 'pending').order('received_at', { ascending: true }).limit(Math.max(1, Math.min(limit, 100)));
+  if (pending.error) throw new Error('Could not read pending webhook deliveries');
+  let processed = 0, failed = 0;
+  for (const item of pending.data ?? []) {
+    const claim = await db.from('billing_webhook_inbox').update({
+      status: 'processing', attempts: item.attempts + 1, last_error: null, updated_at: new Date().toISOString(),
+    }).eq('event_id', item.event_id).eq('status', 'pending')
+      .select('event_id').maybeSingle();
+    if (claim.error) throw new Error('Could not claim webhook delivery');
+    if (!claim.data) continue;
+    try {
+      await processAsaasWebhookEvent(item as WebhookInboxEvent);
+      const done = await db.from('billing_webhook_inbox').update({
+        status: 'processed', processed_at: new Date().toISOString(), last_error: null, updated_at: new Date().toISOString(),
+      }).eq('event_id', item.event_id).eq('status', 'processing');
+      if (done.error) throw new Error('Could not mark webhook delivery processed');
+      processed++;
+    } catch {
+      const retry = await db.from('billing_webhook_inbox').update({
+        status: 'pending', last_error: 'Processing failed; delivery will be retried', updated_at: new Date().toISOString(),
+      }).eq('event_id', item.event_id).eq('status', 'processing');
+      if (retry.error) throw new Error('Could not release failed webhook delivery');
+      failed++;
+      console.error('[Asaas webhook] Queued event processing failed');
+    }
+  }
+  return { processed, failed };
+}
+
 export async function handleAsaasWebhook(request: Request) {
   const webhookToken = process.env['ASAAS_WEBHOOK_TOKEN'] ?? process.env['ASAAS_CONNECTION_WEBHOOK_TOKEN'];
   if (!secureTokenEqual(request.headers.get('asaas-access-token'), webhookToken)) return new Response('Unauthorized', { status: 401 });
@@ -76,27 +140,34 @@ export async function handleAsaasWebhook(request: Request) {
   const parsed = webhookSchema.safeParse(input);
   if (!parsed.success) return new Response('Invalid event', { status: 400 });
   const event = parsed.data;
+  const isPaymentEvent = paymentEvents.has(event.event);
+  const isSubscriptionEvent = event.event === 'SUBSCRIPTION_DELETED' || event.event === 'SUBSCRIPTION_INACTIVATED';
+  if (!isPaymentEvent && !isSubscriptionEvent) return Response.json({ received: true, ignored: true });
+  if (isPaymentEvent && !event.payment) return new Response('Missing payment', { status: 400 });
+  if (isSubscriptionEvent && !event.subscription) return new Response('Missing subscription', { status: 400 });
   try {
-    if (paymentEvents.has(event.event)) {
-      if (!event.payment) return new Response('Missing payment', { status: 400 });
-      await confirmAsaasPayment(event.payment.id, event.id);
-    } else if (event.event === 'SUBSCRIPTION_DELETED' || event.event === 'SUBSCRIPTION_INACTIVATED') {
-      if (!event.subscription) return new Response('Missing subscription', { status: 400 });
-      // Re-read provider state: an old delivered event must not cancel a reactivated subscription.
-      const remote = asaasSubscriptionSchema.parse(await asaasRequest(`subscriptions/${encodeURIComponent(event.subscription.id)}`));
-      if (remote.status !== 'ACTIVE') {
-        const { error } = await billingDb(supabaseAdmin).from('billing_subscriptions').update({ status: 'cancelled' }).eq('asaas_subscription_id', event.subscription.id).eq('environment', getAsaasEnvironment());
-        if (error) throw new Error('Subscription update failed');
-      }
-    }
-    return Response.json({ received: true });
+    const { error } = await billingDb(supabaseAdmin).from('billing_webhook_inbox').upsert({
+      event_id: event.id, event_type: event.event,
+      payment_id: event.payment?.id ?? null, subscription_id: event.subscription?.id ?? null,
+      status: 'pending', updated_at: new Date().toISOString(),
+    }, { onConflict: 'event_id', ignoreDuplicates: true });
+    if (error) throw new Error('Webhook persistence failed');
+    if (!isAsaasBillingEnabled()) return Response.json({ received: true, queued: true });
+    await processPendingAsaasWebhookEvents(1);
+    const stored = await billingDb(supabaseAdmin).from('billing_webhook_inbox').select('status')
+      .eq('event_id', event.id).maybeSingle();
+    if (stored.error) throw new Error('Webhook status read failed');
+    if (stored.data?.status !== 'processed') return new Response('Retry later', { status: 500 });
+    return Response.json({ received: true, processed: true });
   } catch {
-    console.error('[Asaas webhook] Event processing failed');
+    console.error('[Asaas webhook] Event persistence or processing failed');
     return new Response('Retry later', { status: 500 });
   }
 }
 
 export async function reconcileAsaasBilling() {
+  if (!isAsaasBillingEnabled()) return { processed: 0, queued: 0, queuedFailed: 0 };
+  const queued = await processPendingAsaasWebhookEvents(25);
   const today = new Date().toISOString().slice(0,10);
   const since = new Date(Date.now()-7*86400000).toISOString().slice(0,10);
   const yesterday = new Date(Date.now()-86400000).toISOString().slice(0,10);
@@ -120,5 +191,5 @@ export async function reconcileAsaasBilling() {
     for (const row of rows.data ?? []) await confirmAsaasPayment(row.asaas_payment_id);
     if ((rows.data?.length ?? 0)<100) break;
   }
-  return { processed };
+  return { processed, queued: queued.processed, queuedFailed: queued.failed };
 }

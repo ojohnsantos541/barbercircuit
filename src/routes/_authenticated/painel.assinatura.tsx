@@ -95,6 +95,13 @@ function SubscriptionPage() {
   return (
     <div className="space-y-6">
       <PageHeader demo={false} title="Assinatura" subtitle="Gerencie seu plano e acompanhe os pagamentos da barbearia." />
+      {billing?.billingEnabled === false && (
+        <Alert>
+          <ShieldCheck className="size-4" />
+          <AlertTitle>Assinaturas em preparação</AlertTitle>
+          <AlertDescription>O módulo de pagamentos está sendo configurado. A contratação e a consulta de pagamentos serão liberadas quando a integração estiver pronta.</AlertDescription>
+        </Alert>
+      )}
 
       {billingQuery.isPending && <div className="panel p-8 text-center text-sm text-muted-foreground">Carregando informações da assinatura...</div>}
       {billingQuery.error && (

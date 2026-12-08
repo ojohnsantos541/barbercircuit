@@ -60,6 +60,19 @@ describe("cliente Asaas", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("bloqueia leitura e escrita no Asaas antes de chamar a rede", async () => {
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_API_KEY", "configured-secret");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "false");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(asaasRequest("customers")).rejects.toThrow("Cobranças Asaas estão desativadas");
+    await expect(asaasRequest("subscriptions", "POST", { billingType: "PIX" })).rejects.toThrow("Cobranças Asaas estão desativadas");
+    await expect(asaasRequest("subscriptions/sub_test", "DELETE")).rejects.toThrow("Cobranças Asaas estão desativadas");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("não faz requisição quando ASAAS_API_KEY não está configurada", async () => {
     vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
     vi.stubEnv("ASAAS_API_KEY", "");

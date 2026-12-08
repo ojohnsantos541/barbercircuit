@@ -31,6 +31,13 @@ export function billingAccess(row: { courtesy: boolean; courtesy_until: string |
   return 'expired';
 }
 
+// When the provider is disabled, only local courtesy changes with no remote billing state are safe.
+export function assertCourtesyCanChangeWithoutAsaas(row: { asaas_subscription_id: string | null; creation_started_at: string | null }) {
+  if (row.asaas_subscription_id || row.creation_started_at) {
+    throw new Error('Não é possível alterar a cortesia enquanto existe uma assinatura ou criação pendente no Asaas. Reative a integração somente após conferir essa situação.');
+  }
+}
+
 export function validTaxId(input: string): boolean {
   const digits = input.replace(/\D/g, '');
   if (/^(\d)\1+$/.test(digits)) return false;

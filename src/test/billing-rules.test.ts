@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billingAccess, billingPlans, coverageUntil, safeAsaasUrl } from "@/lib/billing-rules";
+import { assertCourtesyCanChangeWithoutAsaas, billingAccess, billingPlans, coverageUntil, safeAsaasUrl } from "@/lib/billing-rules";
 
 describe("planos BarberCircuit", () => {
   it("mantém os preços e ciclos aprovados", () => {
@@ -46,5 +46,28 @@ describe("planos BarberCircuit", () => {
     expect(safeAsaasUrl("https://sandbox.asaas.com/i/123")).toBe("https://sandbox.asaas.com/i/123");
     expect(safeAsaasUrl("http://asaas.com/i/123")).toBeNull();
     expect(safeAsaasUrl("https://asaas.example.com/i/123")).toBeNull();
+  });
+});
+
+describe("cortesia sem integração Asaas", () => {
+  it("permite alteração local quando não há assinatura remota nem criação pendente", () => {
+    expect(() => assertCourtesyCanChangeWithoutAsaas({
+      asaas_subscription_id: null,
+      creation_started_at: null,
+    })).not.toThrow();
+  });
+
+  it("bloqueia alteração local quando existe assinatura remota", () => {
+    expect(() => assertCourtesyCanChangeWithoutAsaas({
+      asaas_subscription_id: "sub_existing",
+      creation_started_at: null,
+    })).toThrow("existe uma assinatura ou criação pendente");
+  });
+
+  it("bloqueia alteração local quando existe uma criação pendente, mesmo antiga", () => {
+    expect(() => assertCourtesyCanChangeWithoutAsaas({
+      asaas_subscription_id: null,
+      creation_started_at: "2026-12-01T10:00:00.000Z",
+    })).toThrow("existe uma assinatura ou criação pendente");
   });
 });

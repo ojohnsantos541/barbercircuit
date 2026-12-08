@@ -4,6 +4,8 @@ Este documento descreve a configuração necessária para cobrar assinaturas rea
 
 ## Variáveis privadas do servidor
 
+- `ASAAS_BILLING_ENABLED=false`: trava de segurança para manter toda comunicação com o Asaas bloqueada durante testes de navegação. Ausente ou qualquer valor diferente de `true` mantém o bloqueio. Só alterar para `true` com autorização explícita para iniciar operações financeiras reais.
+
 Configure no ambiente que executa o servidor TanStack Start. Nunca use variáveis `VITE_*` para credenciais.
 
 - `ASAAS_ENVIRONMENT=production`: seleciona explicitamente a API oficial.
@@ -25,7 +27,7 @@ Não misture a chave de um ambiente com a URL do outro. Não compartilhe credenc
 2. Gerar a chave de API diretamente no painel oficial de Produção.
 3. Confirmar que a conta está habilitada para receber Pix e que possui uma chave Pix ativa.
 4. Ter o domínio definitivo do BarberCircuit publicado com HTTPS. O webhook não deve ser configurado para endereço de preview ou domínio temporário.
-5. Configurar os quatro valores acima como secrets no ambiente de servidor, sem expô-los ao navegador.
+5. Durante testes de navegação, manter `ASAAS_BILLING_ENABLED=false` e não cadastrar a chave de Produção. Para cobrança real, configurar os secrets no ambiente de servidor, sem expô-los ao navegador, e só então habilitar a flag mediante autorização explícita.
 6. Aplicar a migration de ambiente somente após revisar o SQL e confirmar o estado dos registros de cobrança.
 7. Cadastrar no Asaas o webhook `https://SEU-DOMINIO/api/public/asaas-webhook`, com o mesmo `ASAAS_WEBHOOK_TOKEN`, para eventos de pagamentos e assinaturas.
 8. Configurar a rotina de reconciliação para chamar `POST https://SEU-DOMINIO/api/public/asaas-reconcile` com `Authorization: Bearer SEU_ASAAS_CRON_SECRET`.
@@ -39,6 +41,7 @@ Não faça testes repetidos de criação: a operação é idempotente e timeouts
 ## Estado desta implementação
 
 - O código suporta seleção explícita do endpoint por `ASAAS_ENVIRONMENT`.
+- Toda chamada HTTP ao Asaas é bloqueada no servidor, inclusive leituras, quando `ASAAS_BILLING_ENABLED` não é exatamente `true`; o padrão seguro é desativado.
 - A migration proposta altera somente o metadado de ambiente das assinaturas existentes e a restrição/default da coluna; não chama o Asaas nem cria cobranças.
 - A migration ainda precisa ser revisada e aplicada no momento autorizado.
 - Não há publicação, webhook cadastrado ou teste de pagamento real confirmado por este documento.

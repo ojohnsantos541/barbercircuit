@@ -4,7 +4,13 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { requirePlatformAdmin } from './admin-middleware';
 import { billingDb } from './billing-db';
 import { billingAccess, billingPlans, planSchema, safeAsaasUrl, validTaxId } from './billing-rules';
-import { assertAsaasEnvironment } from './asaas.server';
+import { assertAsaasEnvironment, isAsaasBillingEnabled } from './asaas.server';
+
+function requireAsaasBillingEnabled() {
+  if (!isAsaasBillingEnabled()) {
+    throw new Error('Cobranças Asaas estão desativadas neste ambiente.');
+  }
+}
 
 export const getMyBilling = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data: shop, error: shopError } = await context.supabase.from('barbershops').select('id,name,is_active').eq('owner_user_id', context.userId).maybeSingle();
@@ -29,6 +35,7 @@ async function ownedBilling(context: { supabase: Parameters<typeof billingDb>[0]
 export const createMyPixSubscription = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ plan: planSchema, cpfCnpj: z.string().max(20).transform(s=>s.replace(/\D/g,'')).refine(validTaxId,'Informe um CPF ou CNPJ válido.') }).parse(input))
   .handler(async ({ data, context }) => {
+    requireAsaasBillingEnabled();
     const { shop, row } = await ownedBilling(context);
     assertAsaasEnvironment(row.environment);
     if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
@@ -109,6 +116,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
   });
 
 export const checkMyBilling = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context})=>{
+  requireAsaasBillingEnabled();
   const { row } = await ownedBilling(context);
   assertAsaasEnvironment(row.environment);
   if (!row.asaas_subscription_id) return { checked:false };
@@ -127,6 +135,7 @@ export const checkMyBilling = createServerFn({method:'POST'}).middleware([requir
 export const getMyPixCode = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
   .inputValidator((input:unknown)=>z.object({paymentId:z.string().startsWith('pay_').max(100)}).parse(input))
   .handler(async ({context,data})=>{
+    requireAsaasBillingEnabled();
     const {row}=await ownedBilling(context);
     assertAsaasEnvironment(row.environment);
     const payment=await billingDb(context.supabase).from('billing_payments').select('id,status').eq('subscription_id',row.id).eq('asaas_payment_id',data.paymentId).maybeSingle();
@@ -136,6 +145,7 @@ export const getMyPixCode = createServerFn({method:'POST'}).middleware([requireS
   });
 
 export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context})=>{
+  requireAsaasBillingEnabled();
   const {row}=await ownedBilling(context);
   assertAsaasEnvironment(row.environment);
   if (!row.asaas_subscription_id || row.status==='cancelled') return {cancelled:true};
@@ -164,6 +174,7 @@ export const getAdminBilling = createServerFn({method:'GET'}).middleware([requir
 export const setAdminCourtesy = createServerFn({method:'POST'}).middleware([requirePlatformAdmin])
   .inputValidator((input:unknown)=>z.object({subscriptionId:z.string().uuid(),enabled:z.boolean(),until:z.string().datetime().nullable(),reason:z.string().trim().min(3).max(300)}).parse(input))
   .handler(async ({context,data})=>{
+    requireAsaasBillingEnabled();
     if(data.enabled&&data.until&&Date.parse(data.until)<=Date.now()) throw new Error('A cortesia deve terminar em uma data futura.');
     const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
     const db=billingDb(supabaseAdmin);

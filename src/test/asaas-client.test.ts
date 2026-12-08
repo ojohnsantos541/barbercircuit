@@ -9,6 +9,7 @@ afterEach(() => {
 describe("cliente Asaas", () => {
   it("usa explicitamente o endpoint de Produção quando configurado", async () => {
     vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
     vi.stubEnv("ASAAS_API_KEY", "production-secret");
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -31,6 +32,7 @@ describe("cliente Asaas", () => {
 
   it("não faz requisição quando o ambiente não está explicitamente configurado", async () => {
     vi.stubEnv("ASAAS_API_KEY", "configured-secret");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
     vi.stubEnv("ASAAS_ENVIRONMENT", "");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -47,7 +49,19 @@ describe("cliente Asaas", () => {
     expect(() => assertAsaasEnvironment("production")).not.toThrow();
   });
 
+  it("mantém todas as chamadas ao Asaas bloqueadas por padrão", async () => {
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_API_KEY", "production-secret");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(asaasRequest("customers")).rejects.toThrow("Cobranças Asaas estão desativadas");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("não faz requisição quando ASAAS_API_KEY não está configurada", async () => {
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
     vi.stubEnv("ASAAS_API_KEY", "");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

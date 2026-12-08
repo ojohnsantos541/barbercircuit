@@ -30,7 +30,14 @@ function getAsaasApiBaseUrl() {
   return ASAAS_API_BASE_URLS[getAsaasEnvironment()];
 }
 
+export function isAsaasBillingEnabled() {
+  return process.env['ASAAS_BILLING_ENABLED'] === 'true';
+}
+
 export async function asaasRequest(path: string, method = 'GET', body?: unknown) {
+  if (!isAsaasBillingEnabled()) {
+    throw new Error('Cobranças Asaas estão desativadas neste ambiente.');
+  }
   const apiKey = process.env['ASAAS_API_KEY'];
   if (!apiKey) throw new Error('A chave ASAAS_API_KEY não está configurada no servidor.');
   const normalizedPath = path.replace(/^\/+/, '');

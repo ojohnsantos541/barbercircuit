@@ -33,6 +33,7 @@ function SubscriptionPage() {
     refetchOnWindowFocus: true,
   });
   const billing = billingQuery.data;
+  const billingEnabled = billing?.billingEnabled === true;
   const subscription = billing?.ready ? billing.subscription : null;
   const pendingPayment = billing?.ready
     ? billing.payments.find((payment) => ["PENDING", "OVERDUE"].includes(payment.status))
@@ -40,7 +41,7 @@ function SubscriptionPage() {
   const pixQuery = useQuery({
     queryKey: ["my-billing-pix", pendingPayment?.asaas_payment_id],
     queryFn: () => getPixCode({ data: { paymentId: pendingPayment!.asaas_payment_id } }),
-    enabled: Boolean(pendingPayment?.asaas_payment_id),
+    enabled: billingEnabled && Boolean(pendingPayment?.asaas_payment_id),
     staleTime: 60_000,
     retry: 1,
   });
@@ -132,7 +133,7 @@ function SubscriptionPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => void billingQuery.refetch()} disabled={billingQuery.isFetching}><RefreshCw className="mr-2 size-4" />Atualizar</Button>
-                {subscription.asaas_subscription_id && access !== "paid" && access !== "courtesy" && <Button onClick={() => checkMutation.mutate()} disabled={checkMutation.isPending}><CheckCircle2 className="mr-2 size-4" />{checkMutation.isPending ? "Conferindo..." : "Já paguei / Verificar status"}</Button>}
+                {billingEnabled && subscription.asaas_subscription_id && access !== "paid" && access !== "courtesy" && <Button onClick={() => checkMutation.mutate()} disabled={checkMutation.isPending}><CheckCircle2 className="mr-2 size-4" />{checkMutation.isPending ? "Conferindo..." : "Já paguei / Verificar status"}</Button>}
               </div>
             </CardContent>
           </Card>
@@ -145,7 +146,7 @@ function SubscriptionPage() {
             </Alert>
           )}
 
-          {access !== "courtesy" && access !== "paid" && !subscription.asaas_subscription_id && (
+          {billingEnabled && access !== "courtesy" && access !== "paid" && !subscription.asaas_subscription_id && (
             <section className="space-y-4">
               <div>
                 <h2 className="font-display text-xl font-semibold">Escolha seu plano</h2>
@@ -184,10 +185,10 @@ function SubscriptionPage() {
           {subscription.asaas_subscription_id && access !== "paid" && access !== "courtesy" && (
             <Card>
               <CardHeader>
-                <CardTitle>Assinatura em andamento</CardTitle>
-                <CardDescription>Já existe uma solicitação vinculada a esta barbearia. Confira o Pix abaixo ou verifique o status antes de iniciar outra.</CardDescription>
+                <CardTitle>{billingEnabled ? "Assinatura em andamento" : "Assinatura em preparação"}</CardTitle>
+                <CardDescription>{billingEnabled ? "Já existe uma solicitação vinculada a esta barbearia. Confira o Pix abaixo ou verifique o status antes de iniciar outra." : "A integração de pagamentos está em preparação. A consulta e a emissão de Pix estarão disponíveis quando a configuração for concluída."}</CardDescription>
               </CardHeader>
-              {pendingPayment && (
+              {billingEnabled && pendingPayment && (
                 <CardContent className="grid gap-5 sm:grid-cols-[180px_1fr]">
                   {pixQuery.data?.encodedImage ? <img src={`data:image/png;base64,${pixQuery.data.encodedImage}`} alt="QR Code Pix para pagamento" className="mx-auto aspect-square w-44 rounded-lg border bg-white p-2" /> : <div className="grid aspect-square w-44 place-items-center rounded-lg border bg-muted text-center text-xs text-muted-foreground">{pixQuery.isLoading ? "Carregando QR Code..." : "QR Code indisponível"}</div>}
                   <div className="min-w-0 space-y-3">

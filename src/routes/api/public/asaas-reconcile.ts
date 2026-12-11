@@ -1,9 +1,45 @@
 import { createFileRoute } from '@tanstack/react-router';
+
+function safeErrorDetails(error: unknown) {
+  if (!(error instanceof Error)) return { errorType: 'UnknownError' };
+
+  const message = error.message;
+  const safeMessagePatterns = [
+    /^Asaas recusou a solicitação \(\d{3}, [A-Z0-9_]+\)\./,
+    /^Configure ASAAS_ENVIRONMENT como sandbox ou production no servidor\.$/,
+    /^A chave ASAAS_API_KEY não está configurada no servidor\.$/,
+    /^Cobranças Asaas estão desativadas neste ambiente\.$/,
+    /^Não foi possível [\p{L} ]+\.$/u,
+    /^Could not [a-z ]+$/i,
+    /^Reconciliation [a-z ]+ failed$/i,
+    /^Disputes [a-z ]+ failed$/i,
+  ];
+
+  const safeMessage = safeMessagePatterns.find((pattern) => pattern.test(message))?.exec(message)?.[0];
+  return {
+    errorType: error.name,
+    ...(safeMessage ? { errorMessage: safeMessage } : {}),
+  };
+}
+
 export const Route = createFileRoute('/api/public/asaas-reconcile')({
-  server: { handlers: { POST: async ({ request }) => {
-    const { secureTokenEqual, reconcileAsaasBilling } = await import('@/lib/billing.server');
-    const cronSecret = process.env['ASAAS_CRON_SECRET'] ?? process.env['LOVABLE_CRON_SECRET'];
-    if (!secureTokenEqual(request.headers.get('authorization'), cronSecret ? `Bearer ${cronSecret}` : undefined)) return new Response('Unauthorized', { status: 401 });
-    try { return Response.json(await reconcileAsaasBilling()); } catch { return new Response('Retry later', { status: 500 }); }
-  } } },
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const { secureTokenEqual, reconcileAsaasBilling } = await import('@/lib/billing.server');
+        const cronSecret = process.env['ASAAS_CRON_SECRET'] ?? process.env['LOVABLE_CRON_SECRET'];
+        if (!secureTokenEqual(request.headers.get('authorization'), cronSecret ? `Bearer ${cronSecret}` : undefined)) {
+          return new Response('Unauthorized', { status: 401 });
+        }
+
+        try {
+          return Response.json(await reconcileAsaasBilling());
+        } catch (error) {
+          // Log only allowlisted error details; never serialize provider payloads or request data.
+          console.error('[Asaas reconciliation] Failed', safeErrorDetails(error));
+          return new Response('Retry later', { status: 500 });
+        }
+      },
+    },
+  },
 });

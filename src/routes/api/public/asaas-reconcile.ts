@@ -35,9 +35,10 @@ export const Route = createFileRoute('/api/public/asaas-reconcile')({
         try {
           return Response.json(await reconcileAsaasBilling());
         } catch (error) {
-          // Log only allowlisted error details; never serialize provider payloads or request data.
-          console.error('[Asaas reconciliation] Failed', safeErrorDetails(error));
-          return new Response('Retry later', { status: 500 });
+          // Expose only allowlisted diagnostic metadata; never serialize provider payloads or request data.
+          const details = safeErrorDetails(error);
+          console.error('[Asaas reconciliation] Failed', details);
+          return Response.json({ error: 'reconciliation_failed', ...details }, { status: 500 });
         }
       },
     },

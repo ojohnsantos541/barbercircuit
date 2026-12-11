@@ -145,6 +145,10 @@ export async function handleAsaasWebhook(request: Request) {
   if (!isPaymentEvent && !isSubscriptionEvent) return Response.json({ received: true, ignored: true });
   if (isPaymentEvent && !event.payment) return new Response('Missing payment', { status: 400 });
   if (isSubscriptionEvent && !event.subscription) return new Response('Missing subscription', { status: 400 });
+
+  // A 2xx response means the delivery is durably stored. Processing is retried
+  // by the protected reconciliation endpoint, so provider retries cannot be
+  // triggered merely because an older queued event is ahead of this delivery.
   try {
     const { error } = await billingDb(supabaseAdmin).from('billing_webhook_inbox').upsert({
       event_id: event.id, event_type: event.event,
@@ -152,17 +156,21 @@ export async function handleAsaasWebhook(request: Request) {
       status: 'pending', updated_at: new Date().toISOString(),
     }, { onConflict: 'event_id', ignoreDuplicates: true });
     if (error) throw new Error('Webhook persistence failed');
-    if (!isAsaasBillingEnabled()) return Response.json({ received: true, queued: true });
-    await processPendingAsaasWebhookEvents(1);
-    const stored = await billingDb(supabaseAdmin).from('billing_webhook_inbox').select('status')
-      .eq('event_id', event.id).maybeSingle();
-    if (stored.error) throw new Error('Webhook status read failed');
-    if (stored.data?.status !== 'processed') return new Response('Retry later', { status: 500 });
-    return Response.json({ received: true, processed: true });
   } catch {
-    console.error('[Asaas webhook] Event persistence or processing failed');
+    console.error('[Asaas webhook] Event persistence failed');
     return new Response('Retry later', { status: 500 });
   }
+
+  if (!isAsaasBillingEnabled()) return Response.json({ received: true, queued: true });
+
+  // Best-effort fast path. The durable inbox remains the source of truth;
+  // failures are intentionally left queued for the scheduled reconciler.
+  try {
+    await processPendingAsaasWebhookEvents(25);
+  } catch {
+    console.error('[Asaas webhook] Immediate processing failed; event remains queued');
+  }
+  return Response.json({ received: true, queued: true });
 }
 
 export async function reconcileAsaasBilling() {

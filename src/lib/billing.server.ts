@@ -179,6 +179,11 @@ export async function reconcileAsaasBilling() {
   let stage:
     | 'webhook_inbox'
     | 'asaas_due_date_payments'
+    | 'asaas_due_date_request'
+    | 'asaas_due_date_response_validation'
+    | 'asaas_due_date_payment_iteration'
+    | 'asaas_due_date_subscription_lookup'
+    | 'asaas_due_date_apply_payment'
     | 'asaas_payment_date_payments'
     | 'chargebacks' = 'webhook_inbox';
 
@@ -195,15 +200,22 @@ export async function reconcileAsaasBilling() {
     ].entries()) {
       stage = index === 0 ? 'asaas_due_date_payments' : 'asaas_payment_date_payments';
       for (let offset = 0; ; offset += 100) {
-        const page = z.object({ data: z.array(asaasPaymentSchema), hasMore: z.boolean() })
-          .parse(await asaasRequest(`payments?${filter}&limit=100&offset=${offset}`));
+        stage = index === 0 ? 'asaas_due_date_request' : 'asaas_payment_date_payments';
+        const response = await asaasRequest(`payments?${filter}&limit=100&offset=${offset}`);
+        stage = index === 0 ? 'asaas_due_date_response_validation' : 'asaas_payment_date_payments';
+        const page = z.object({ data: z.array(asaasPaymentSchema), hasMore: z.boolean() }).parse(response);
+        stage = index === 0 ? 'asaas_due_date_payment_iteration' : 'asaas_payment_date_payments';
         for (const payment of page.data) {
           if (!payment.subscription) continue;
+          stage = index === 0 ? 'asaas_due_date_subscription_lookup' : 'asaas_payment_date_payments';
           const { data, error } = await billingDb(supabaseAdmin).from('billing_subscriptions')
             .select('id').eq('asaas_subscription_id', payment.subscription)
             .eq('environment', getAsaasEnvironment()).maybeSingle();
           if (error) throw new Error('Reconciliation read failed');
-          if (data && await applyVerifiedPayment(payment)) processed++;
+          if (data) {
+            stage = index === 0 ? 'asaas_due_date_apply_payment' : 'asaas_payment_date_payments';
+            if (await applyVerifiedPayment(payment)) processed++;
+          }
         }
         if (!page.hasMore) break;
       }

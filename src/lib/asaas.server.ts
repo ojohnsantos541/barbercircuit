@@ -42,14 +42,35 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
   if (!apiKey) throw new Error('A chave ASAAS_API_KEY não está configurada no servidor.');
   const normalizedPath = path.replace(/^\/+/, '');
   const apiBaseUrl = getAsaasApiBaseUrl();
-  const response = await fetch(`${apiBaseUrl}/${normalizedPath}`, {
-    method,
-    headers: { access_token: apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(20000),
-    cache: 'no-store',
-    redirect: 'error',
-  });
+  let response: Response;
+  try {
+    // Keep network diagnostics strictly allowlisted; never log request details or provider data.
+    response = await fetch(`${apiBaseUrl}/${normalizedPath}`, {
+      method,
+      headers: { access_token: apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(20000),
+      cache: 'no-store',
+      redirect: 'error',
+    });
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    const rawCode = cause && typeof cause === 'object' && 'code' in cause
+      ? (cause as { code?: unknown }).code
+      : undefined;
+    const safeNetworkCodes = [
+      'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN',
+      'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT',
+      'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_SOCKET',
+    ] as const;
+    const networkCode = safeNetworkCodes.find((code) => code === rawCode);
+    console.error('[Asaas network request failed]', {
+      errorType: error instanceof Error ? error.name : 'UnknownError',
+      ...(networkCode ? { networkCode } : {}),
+      abortSignalTimeoutAvailable: typeof AbortSignal.timeout === 'function',
+    });
+    throw error;
+  }
   if (!response.ok) {
     const text = await response.text();
     // Provider bodies may contain buyer information: retain status/code, not raw PII.

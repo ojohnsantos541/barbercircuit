@@ -82,4 +82,46 @@ describe("cliente Asaas", () => {
     await expect(asaasRequest("customers")).rejects.toThrow("ASAAS_API_KEY");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("registra somente códigos de rede permitidos quando o fetch falha", async () => {
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
+    vi.stubEnv("ASAAS_API_KEY", "must-not-be-logged");
+    const fetchMock = vi.fn().mockRejectedValue(
+      new TypeError("fetch failed", { cause: { code: "ECONNRESET", detail: "private detail" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(asaasRequest("payments?customer=private-id")).rejects.toThrow("fetch failed");
+
+    expect(log).toHaveBeenCalledWith("[Asaas network request failed]", {
+      errorType: "TypeError",
+      networkCode: "ECONNRESET",
+      abortSignalTimeoutAvailable: true,
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("must-not-be-logged");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private-id");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private detail");
+  });
+
+  it("não expõe códigos ou mensagens de causa que não estejam na lista permitida", async () => {
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
+    vi.stubEnv("ASAAS_API_KEY", "must-not-be-logged");
+    const fetchMock = vi.fn().mockRejectedValue(
+      new TypeError("fetch failed", { cause: { code: "SECRET_INTERNAL_CODE", detail: "private detail" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(asaasRequest("payments")).rejects.toThrow("fetch failed");
+
+    expect(log).toHaveBeenCalledWith("[Asaas network request failed]", {
+      errorType: "TypeError",
+      abortSignalTimeoutAvailable: true,
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("SECRET_INTERNAL_CODE");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private detail");
+  });
 });

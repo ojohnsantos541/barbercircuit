@@ -20,6 +20,11 @@ function safeErrorDetails(error: unknown) {
   const safeStages = [
     'webhook_inbox',
     'asaas_due_date_payments',
+    'asaas_due_date_request',
+    'asaas_due_date_response_validation',
+    'asaas_due_date_payment_iteration',
+    'asaas_due_date_subscription_lookup',
+    'asaas_due_date_apply_payment',
     'asaas_payment_date_payments',
     'chargebacks',
   ] as const;

@@ -105,6 +105,27 @@ describe("cliente Asaas", () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain("private detail");
   });
 
+  it("registra o tipo conhecido da causa sem expor mensagens internas", async () => {
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
+    vi.stubEnv("ASAAS_API_KEY", "must-not-be-logged");
+    const cause = new Error("private connection detail");
+    cause.name = "ConnectTimeoutError";
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("fetch failed", { cause }));
+    vi.stubGlobal("fetch", fetchMock);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(asaasRequest("payments")).rejects.toThrow("fetch failed");
+
+    expect(log).toHaveBeenCalledWith("[Asaas network request failed]", {
+      errorType: "TypeError",
+      causeType: "ConnectTimeoutError",
+      abortSignalTimeoutAvailable: true,
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private connection detail");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("must-not-be-logged");
+  });
+
   it("não expõe códigos ou mensagens de causa que não estejam na lista permitida", async () => {
     vi.stubEnv("ASAAS_ENVIRONMENT", "production");
     vi.stubEnv("ASAAS_BILLING_ENABLED", "true");

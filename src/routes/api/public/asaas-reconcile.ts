@@ -16,9 +16,19 @@ function safeErrorDetails(error: unknown) {
   ];
 
   const safeMessage = safeMessagePatterns.find((pattern) => pattern.test(message))?.exec(message)?.[0];
+  const stage = (error as Error & { reconciliationStage?: unknown }).reconciliationStage;
+  const safeStages = [
+    'webhook_inbox',
+    'asaas_due_date_payments',
+    'asaas_payment_date_payments',
+    'chargebacks',
+  ] as const;
+  const errorStage = safeStages.find((candidate) => candidate === stage);
+
   return {
     errorType: error.name,
     ...(safeMessage ? { errorMessage: safeMessage } : {}),
+    ...(errorStage ? { errorStage } : {}),
   };
 }
 

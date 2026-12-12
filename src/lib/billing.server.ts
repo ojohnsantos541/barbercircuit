@@ -175,29 +175,56 @@ export async function handleAsaasWebhook(request: Request) {
 
 export async function reconcileAsaasBilling() {
   if (!isAsaasBillingEnabled()) return { processed: 0, queued: 0, queuedFailed: 0 };
-  const queued = await processPendingAsaasWebhookEvents(25);
-  const today = new Date().toISOString().slice(0,10);
-  const since = new Date(Date.now()-7*86400000).toISOString().slice(0,10);
-  const yesterday = new Date(Date.now()-86400000).toISOString().slice(0,10);
-  let processed = 0;
-  for (const filter of [`dueDate[ge]=${since}&dueDate[le]=${today}`, `paymentDate[ge]=${yesterday}`]) {
-    for (let offset=0; ; offset+=100) {
-      const page = z.object({ data: z.array(asaasPaymentSchema), hasMore: z.boolean() }).parse(await asaasRequest(`payments?${filter}&limit=100&offset=${offset}`));
-      for (const payment of page.data) {
-        if (!payment.subscription) continue;
-        const { data, error } = await billingDb(supabaseAdmin).from('billing_subscriptions').select('id').eq('asaas_subscription_id', payment.subscription).eq('environment', getAsaasEnvironment()).maybeSingle();
-        if (error) throw new Error('Reconciliation read failed');
-        if (data && await applyVerifiedPayment(payment)) processed++;
+
+  let stage:
+    | 'webhook_inbox'
+    | 'asaas_due_date_payments'
+    | 'asaas_payment_date_payments'
+    | 'chargebacks' = 'webhook_inbox';
+
+  try {
+    const queued = await processPendingAsaasWebhookEvents(25);
+    const today = new Date().toISOString().slice(0, 10);
+    const since = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    let processed = 0;
+
+    for (const [index, filter] of [
+      `dueDate[ge]=${since}&dueDate[le]=${today}`,
+      `paymentDate[ge]=${yesterday}`,
+    ].entries()) {
+      stage = index === 0 ? 'asaas_due_date_payments' : 'asaas_payment_date_payments';
+      for (let offset = 0; ; offset += 100) {
+        const page = z.object({ data: z.array(asaasPaymentSchema), hasMore: z.boolean() })
+          .parse(await asaasRequest(`payments?${filter}&limit=100&offset=${offset}`));
+        for (const payment of page.data) {
+          if (!payment.subscription) continue;
+          const { data, error } = await billingDb(supabaseAdmin).from('billing_subscriptions')
+            .select('id').eq('asaas_subscription_id', payment.subscription)
+            .eq('environment', getAsaasEnvironment()).maybeSingle();
+          if (error) throw new Error('Reconciliation read failed');
+          if (data && await applyVerifiedPayment(payment)) processed++;
+        }
+        if (!page.hasMore) break;
       }
-      if (!page.hasMore) break;
     }
+
+    // Disputes can finish long after their due date.
+    stage = 'chargebacks';
+    for (let offset = 0; ; offset += 100) {
+      const rows = await billingDb(supabaseAdmin).from('billing_payments')
+        .select('asaas_payment_id').in('status', ['CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE'])
+        .order('id').range(offset, offset + 99);
+      if (rows.error) throw new Error('Disputes read failed');
+      for (const row of rows.data ?? []) await confirmAsaasPayment(row.asaas_payment_id);
+      if ((rows.data?.length ?? 0) < 100) break;
+    }
+
+    return { processed, queued: queued.processed, queuedFailed: queued.failed };
+  } catch (error) {
+    if (error instanceof Error) {
+      Object.defineProperty(error, 'reconciliationStage', { value: stage, configurable: true });
+    }
+    throw error;
   }
-  // Disputes can finish long after their due date.
-  for (let offset=0; ; offset+=100) {
-    const rows = await billingDb(supabaseAdmin).from('billing_payments').select('asaas_payment_id').in('status',['CHARGEBACK_REQUESTED','CHARGEBACK_DISPUTE']).order('id').range(offset,offset+99);
-    if (rows.error) throw new Error('Disputes read failed');
-    for (const row of rows.data ?? []) await confirmAsaasPayment(row.asaas_payment_id);
-    if ((rows.data?.length ?? 0)<100) break;
-  }
-  return { processed, queued: queued.processed, queuedFailed: queued.failed };
 }

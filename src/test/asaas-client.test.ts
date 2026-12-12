@@ -97,6 +97,8 @@ describe("cliente Asaas", () => {
 
     expect(log).toHaveBeenCalledWith("[Asaas network request failed]", {
       errorType: "TypeError",
+      causePresent: true,
+      causeKind: "object",
       networkCode: "ECONNRESET",
       abortSignalTimeoutAvailable: true,
     });
@@ -119,6 +121,8 @@ describe("cliente Asaas", () => {
 
     expect(log).toHaveBeenCalledWith("[Asaas network request failed]", {
       errorType: "TypeError",
+      causePresent: true,
+      causeKind: "error",
       causeType: "ConnectTimeoutError",
       abortSignalTimeoutAvailable: true,
     });
@@ -140,9 +144,49 @@ describe("cliente Asaas", () => {
 
     expect(log).toHaveBeenCalledWith("[Asaas network request failed]", {
       errorType: "TypeError",
+      causePresent: true,
+      causeKind: "object",
       abortSignalTimeoutAvailable: true,
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain("SECRET_INTERNAL_CODE");
     expect(JSON.stringify(log.mock.calls)).not.toContain("private detail");
   });
+  it("identifica quando a causa é uma string sem registrar seu conteúdo", async () => {
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
+    vi.stubEnv("ASAAS_API_KEY", "must-not-be-logged");
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("fetch failed", { cause: "private cause text" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(asaasRequest("payments")).rejects.toThrow("fetch failed");
+
+    expect(log).toHaveBeenCalledWith("[Asaas network request failed]", {
+      errorType: "TypeError",
+      causePresent: true,
+      causeKind: "string",
+      abortSignalTimeoutAvailable: true,
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private cause text");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("must-not-be-logged");
+  });
+
+  it("identifica quando a causa não foi fornecida", async () => {
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
+    vi.stubEnv("ASAAS_API_KEY", "must-not-be-logged");
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
+    vi.stubGlobal("fetch", fetchMock);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(asaasRequest("payments")).rejects.toThrow("fetch failed");
+
+    expect(log).toHaveBeenCalledWith("[Asaas network request failed]", {
+      errorType: "TypeError",
+      causePresent: false,
+      causeKind: "undefined",
+      abortSignalTimeoutAvailable: true,
+    });
+  });
+
 });

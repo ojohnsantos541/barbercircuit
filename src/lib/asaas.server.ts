@@ -55,6 +55,11 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
     });
   } catch (error) {
     const cause = error instanceof Error ? error.cause : undefined;
+    const causePresent = cause !== undefined;
+    const causeKind = cause === undefined ? 'undefined'
+      : cause === null ? 'null'
+      : cause instanceof Error ? 'error'
+      : typeof cause;
     const rawCode = cause && typeof cause === 'object' && 'code' in cause
       ? (cause as { code?: unknown }).code
       : undefined;
@@ -72,6 +77,8 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
     const causeType = safeCauseTypes.find((type) => type === rawCauseType);
     console.error('[Asaas network request failed]', {
       errorType: error instanceof Error ? error.name : 'UnknownError',
+      causePresent,
+      causeKind,
       ...(causeType ? { causeType } : {}),
       ...(networkCode ? { networkCode } : {}),
       abortSignalTimeoutAvailable: typeof AbortSignal.timeout === 'function',

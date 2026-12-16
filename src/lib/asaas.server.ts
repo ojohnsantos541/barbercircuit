@@ -55,6 +55,11 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
   const apiBaseUrl = getAsaasApiBaseUrl();
   let response: Response;
   try {
+    // Some hosted runtimes do not implement AbortSignal.timeout. Do not let
+    // that optional API prevent the Asaas request from being sent.
+    const timeoutSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(20000)
+      : undefined;
     // Asaas requires User-Agent for root accounts created on or after 2024-06-13.
     // Keep network diagnostics strictly allowlisted; never log request details or provider data.
     response = await fetch(`${apiBaseUrl}/${normalizedPath}`, {
@@ -66,7 +71,7 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
         'User-Agent': 'BarberCircuit/1.0',
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(20000),
+      ...(timeoutSignal ? { signal: timeoutSignal } : {}),
       cache: 'no-store',
       redirect: 'error',
     });

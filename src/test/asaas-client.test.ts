@@ -23,7 +23,10 @@ describe("cliente Asaas", () => {
       "https://api.asaas.com/v3/customers?limit=1",
       expect.objectContaining({
         method: "GET",
-        headers: expect.objectContaining({ access_token: "production-secret" }),
+        headers: expect.objectContaining({
+          access_token: "production-secret",
+          "User-Agent": "BarberCircuit/1.0",
+        }),
         cache: "no-store",
         redirect: "error",
       }),
@@ -187,6 +190,31 @@ describe("cliente Asaas", () => {
       causeKind: "undefined",
       abortSignalTimeoutAvailable: true,
     });
+  });
+
+ 
+  it("normaliza espaços externos da chave e rejeita caracteres de controle antes da rede", async () => {
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
+    vi.stubEnv("ASAAS_API_KEY", "  production-secret  ");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: "cus_test" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(asaasRequest("customers")).resolves.toEqual({ id: "cus_test" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.asaas.com/v3/customers",
+      expect.objectContaining({
+        headers: expect.objectContaining({ access_token: "production-secret" }),
+      }),
+    );
+
+    vi.stubEnv("ASAAS_API_KEY", "production-secret\ninvalid");
+    fetchMock.mockClear();
+    await expect(asaasRequest("customers")).rejects.toThrow("caracteres de controle inválidos");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
 });

@@ -80,6 +80,20 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
     });
   } catch (error) {
     const cause = error instanceof Error ? error.cause : undefined;
+    // Classify only known, non-sensitive runtime messages. Never log raw messages,
+    // URLs, headers, request options, or provider response data.
+    const rawMessage = error instanceof Error ? error.message : '';
+    const safeFetchFailure = [
+      [/\bfetch failed\b/i, 'fetch_failed'],
+      [/\bnetwork\s*error\b/i, 'network_error'],
+      [/\bname not resolved\b|\bgetaddrinfo\b/i, 'dns_resolution_failed'],
+      [/\bcertificate\b|\bcert_\w+\b|\btls\b|\bssl\b/i, 'tls_handshake_failed'],
+      [/\bconnect\s*timeout\b|\bconnection timed out\b/i, 'connect_timeout'],
+      [/\bsocket\b|\bconnection reset\b/i, 'socket_error'],
+      [/\bredirect\b/i, 'redirect_rejected'],
+      [/\binvalid (?:url|argument)\b/i, 'invalid_fetch_argument'],
+    ] as const;
+    const fetchFailureCategory = safeFetchFailure.find(([pattern]) => pattern.test(rawMessage))?.[1];
     let phaseAttached = false;
     if (error instanceof Error) {
       try {
@@ -87,12 +101,12 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
         phaseAttached = (error as Error & { asaasRequestPhase?: unknown }).asaasRequestPhase === requestPhase;
       } catch { /* use a wrapper below when the runtime error is not extensible */ }
     }
+    let wrappedError: Error | undefined;
     if (!phaseAttached) {
       // Some runtime-provided fetch errors are non-extensible. Preserve the original
       // error as cause while attaching safe phase metadata to an extensible wrapper.
-      const wrappedError = new Error('Asaas network request failed', { cause: error });
+      wrappedError = new Error('Asaas network request failed', { cause: error });
       Object.defineProperty(wrappedError, 'asaasRequestPhase', { value: requestPhase, configurable: true });
-      throw wrappedError;
     }
     const causePresent = cause !== undefined;
     const causeKind = cause === undefined ? 'undefined'
@@ -118,11 +132,12 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
       errorType: error instanceof Error ? error.name : 'UnknownError',
       causePresent,
       causeKind,
+      ...(fetchFailureCategory ? { fetchFailureCategory } : {}),
       ...(causeType ? { causeType } : {}),
       ...(networkCode ? { networkCode } : {}),
       abortSignalTimeoutAvailable: typeof AbortSignal.timeout === 'function',
     });
-    throw error;
+    throw wrappedError ?? error;
   }
   if (!response.ok) {
     const text = await response.text();

@@ -76,7 +76,7 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       ...(timeoutSignal ? { signal: timeoutSignal } : {}),
       cache: 'no-store',
-      redirect: 'error',
+      redirect: 'manual',
     });
   } catch (error) {
     const cause = error instanceof Error ? error.cause : undefined;
@@ -138,6 +138,20 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
       abortSignalTimeoutAvailable: typeof AbortSignal.timeout === 'function',
     });
     throw wrappedError ?? error;
+  }
+  // Never follow provider redirects: that could send authenticated requests to another host.
+  // In manual mode we can safely record only the status and hostname, never the full Location URL.
+  if (response.status >= 300 && response.status < 400) {
+    const location = response.headers.get('location');
+    let redirectHost: string | undefined;
+    if (location) {
+      try { redirectHost = new URL(location, apiBaseUrl).hostname; } catch { /* omit malformed redirect target */ }
+    }
+    console.error('[Asaas redirect rejected]', {
+      redirectStatus: response.status,
+      ...(redirectHost ? { redirectHost } : {}),
+    });
+    throw new Error('Asaas request returned an unexpected redirect.');
   }
   if (!response.ok) {
     const text = await response.text();

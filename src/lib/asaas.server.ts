@@ -54,7 +54,9 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
   const normalizedPath = path.replace(/^\/+/, '');
   const apiBaseUrl = getAsaasApiBaseUrl();
   let response: Response;
+  let requestPhase = 'prepare_request';
   try {
+    requestPhase = 'create_timeout_signal';
     // Some hosted runtimes do not implement AbortSignal.timeout. Do not let
     // that optional API prevent the Asaas request from being sent.
     const timeoutSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
@@ -62,6 +64,7 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
       : undefined;
     // Asaas requires User-Agent for root accounts created on or after 2024-06-13.
     // Keep network diagnostics strictly allowlisted; never log request details or provider data.
+    requestPhase = 'fetch';
     response = await fetch(`${apiBaseUrl}/${normalizedPath}`, {
       method,
       headers: {
@@ -77,6 +80,9 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
     });
   } catch (error) {
     const cause = error instanceof Error ? error.cause : undefined;
+    if (error instanceof Error) {
+      try { Object.defineProperty(error, 'asaasRequestPhase', { value: requestPhase, configurable: true }); } catch { /* preserve original error */ }
+    }
     const causePresent = cause !== undefined;
     const causeKind = cause === undefined ? 'undefined'
       : cause === null ? 'null'
@@ -99,6 +105,7 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
     const causeType = safeCauseTypes.find((type) => type === rawCauseType);
     console.error('[Asaas network request failed]', {
       errorType: error instanceof Error ? error.name : 'UnknownError',
+      requestPhase,
       causePresent,
       causeKind,
       ...(causeType ? { causeType } : {}),

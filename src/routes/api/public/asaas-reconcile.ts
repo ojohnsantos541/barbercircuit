@@ -5,11 +5,11 @@ function safeErrorDetails(error: unknown) {
 
   const message = error.message;
   const safeMessagePatterns = [
-    /^Asaas recusou a solicitação \(\d{3}, [A-Z0-9_]+\)\./,
-    /^Configure ASAAS_ENVIRONMENT como sandbox ou production no servidor\.$/,
-    /^A chave ASAAS_API_KEY não está configurada no servidor\.$/,
-    /^Cobranças Asaas estão desativadas neste ambiente\.$/,
-    /^Não foi possível [\p{L} ]+\.$/u,
+    /^Asaas recusou a solicitação \\(\\d{3}, [A-Z0-9_]+\\)\\./,
+    /^Configure ASAAS_ENVIRONMENT como sandbox ou production no servidor\\.$/,
+    /^A chave ASAAS_API_KEY não está configurada no servidor\\.$/,
+    /^Cobranças Asaas estão desativadas neste ambiente\\.$/,
+    /^Não foi possível [\\p{L} ]+\\.$/u,
     /^Could not [a-z ]+$/i,
     /^Reconciliation [a-z ]+ failed$/i,
     /^Disputes [a-z ]+ failed$/i,
@@ -30,10 +30,37 @@ function safeErrorDetails(error: unknown) {
   ] as const;
   const errorStage = safeStages.find((candidate) => candidate === stage);
 
+  // Only expose allowlisted metadata. Never serialize the cause, message, stack or request.
+  const cause = error.cause;
+  const causePresent = cause !== undefined;
+  const causeKind = cause === undefined ? 'undefined'
+    : cause === null ? 'null'
+    : cause instanceof Error ? 'error'
+    : typeof cause;
+  const rawCauseType = cause instanceof Error ? cause.name : undefined;
+  const safeCauseTypes = [
+    'Error', 'TypeError', 'AbortError', 'TimeoutError',
+    'ConnectTimeoutError', 'HeadersTimeoutError', 'SocketError',
+  ] as const;
+  const causeType = safeCauseTypes.find((type) => type === rawCauseType);
+  const rawCode = cause && typeof cause === 'object' && 'code' in cause
+    ? (cause as { code?: unknown }).code
+    : undefined;
+  const safeNetworkCodes = [
+    'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN',
+    'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT',
+    'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_SOCKET',
+  ] as const;
+  const networkCode = safeNetworkCodes.find((code) => code === rawCode);
+
   return {
     errorType: error.name,
     ...(safeMessage ? { errorMessage: safeMessage } : {}),
     ...(errorStage ? { errorStage } : {}),
+    causePresent,
+    causeKind,
+    ...(causeType ? { causeType } : {}),
+    ...(networkCode ? { networkCode } : {}),
   };
 }
 

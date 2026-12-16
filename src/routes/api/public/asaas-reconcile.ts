@@ -16,6 +16,9 @@ function safeErrorDetails(error: unknown) {
   ];
 
   const safeMessage = safeMessagePatterns.find((pattern) => pattern.test(message))?.exec(message)?.[0];
+  const requestPhase = (error as Error & { asaasRequestPhase?: unknown }).asaasRequestPhase;
+  const safeRequestPhases = ['prepare_request', 'create_timeout_signal', 'fetch'] as const;
+  const errorRequestPhase = safeRequestPhases.find((candidate) => candidate === requestPhase);
   const stage = (error as Error & { reconciliationStage?: unknown }).reconciliationStage;
   const safeStages = [
     'webhook_inbox',
@@ -57,6 +60,7 @@ function safeErrorDetails(error: unknown) {
     errorType: error.name,
     ...(safeMessage ? { errorMessage: safeMessage } : {}),
     ...(errorStage ? { errorStage } : {}),
+    ...(errorRequestPhase ? { errorRequestPhase } : {}),
     causePresent,
     causeKind,
     ...(causeType ? { causeType } : {}),

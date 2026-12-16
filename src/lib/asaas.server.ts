@@ -84,14 +84,14 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
     // URLs, headers, request options, or provider response data.
     const rawMessage = error instanceof Error ? error.message : '';
     const safeFetchFailure = [
-      [/\\bfetch failed\\b/i, 'fetch_failed'],
-      [/\\bnetwork\\s*error\\b/i, 'network_error'],
-      [/\\bname not resolved\\b|\\bgetaddrinfo\\b/i, 'dns_resolution_failed'],
-      [/\\bcertificate\\b|\\bcert_\\w+\\b|\\btls\\b|\\bssl\\b/i, 'tls_handshake_failed'],
-      [/\\bconnect\\s*timeout\\b|\\bconnection timed out\\b/i, 'connect_timeout'],
-      [/\\bsocket\\b|\\bconnection reset\\b/i, 'socket_error'],
-      [/\\bredirect\\b/i, 'redirect_rejected'],
-      [/\\binvalid (?:url|argument)\\b/i, 'invalid_fetch_argument'],
+      [/\bfetch failed\b/i, 'fetch_failed'],
+      [/\bnetwork\s*error\b/i, 'network_error'],
+      [/\bname not resolved\b|\bgetaddrinfo\b/i, 'dns_resolution_failed'],
+      [/\bcertificate\b|\bcert_\w+\b|\btls\b|\bssl\b/i, 'tls_handshake_failed'],
+      [/\bconnect\s*timeout\b|\bconnection timed out\b/i, 'connect_timeout'],
+      [/\bsocket\b|\bconnection reset\b/i, 'socket_error'],
+      [/\bredirect\b/i, 'redirect_rejected'],
+      [/\binvalid (?:url|argument)\b/i, 'invalid_fetch_argument'],
     ] as const;
     const fetchFailureCategory = safeFetchFailure.find(([pattern]) => pattern.test(rawMessage))?.[1];
     let phaseAttached = false;

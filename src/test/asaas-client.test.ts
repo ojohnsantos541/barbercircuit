@@ -28,9 +28,36 @@ describe("cliente Asaas", () => {
           "User-Agent": "BarberCircuit/1.0",
         }),
         cache: "no-store",
-        redirect: "error",
+        redirect: "manual",
       }),
     );
+  });
+
+  it("rejeita redirecionamentos sem segui-los e registra somente status e hostname", async () => {
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
+    vi.stubEnv("ASAAS_API_KEY", "must-not-be-logged");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 302,
+      headers: new Headers({ location: "https://gateway.example.test/redirect?token=private-token" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(asaasRequest("payments?customer=private-id")).rejects.toThrow("unexpected redirect");
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ redirect: "manual" });
+    expect(log).toHaveBeenCalledWith("[Asaas redirect rejected]", {
+      redirectStatus: 302,
+      redirectHost: "gateway.example.test",
+    });
+    const serializedLog = JSON.stringify(log.mock.calls);
+    expect(serializedLog).not.toContain("private-token");
+    expect(serializedLog).not.toContain("private-id");
+    expect(serializedLog).not.toContain("must-not-be-logged");
+    expect(serializedLog).not.toContain("/redirect");
   });
 
   it("não faz requisição quando o ambiente não está explicitamente configurado", async () => {

@@ -174,7 +174,7 @@ export async function handleAsaasWebhook(request: Request) {
 }
 
 export async function reconcileAsaasBilling() {
-  if (!isAsaasBillingEnabled()) return { processed: 0, queued: 0, queuedFailed: 0 };
+  if (!isAsaasBillingEnabled()) return { status: 'skipped_billing_disabled' as const, processed: 0, queued: 0, queuedFailed: 0 };
 
   let stage:
     | 'webhook_inbox'
@@ -232,7 +232,7 @@ export async function reconcileAsaasBilling() {
       if ((rows.data?.length ?? 0) < 100) break;
     }
 
-    return { processed, queued: queued.processed, queuedFailed: queued.failed };
+    return { status: 'completed' as const, processed, queued: queued.processed, queuedFailed: queued.failed };
   } catch (error) {
     if (error instanceof Error) {
       Object.defineProperty(error, 'reconciliationStage', { value: stage, configurable: true });

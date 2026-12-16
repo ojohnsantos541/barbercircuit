@@ -38,16 +38,30 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
   if (!isAsaasBillingEnabled()) {
     throw new Error('Cobranças Asaas estão desativadas neste ambiente.');
   }
-  const apiKey = process.env['ASAAS_API_KEY'];
-  if (!apiKey) throw new Error('A chave ASAAS_API_KEY não está configurada no servidor.');
-  const normalizedPath = path.replace(/^\/+/, '');
+  const configuredApiKey = process.env['ASAAS_API_KEY'];
+  if (!configuredApiKey) throw new Error('A chave ASAAS_API_KEY não está configurada no servidor.');
+  // Environment managers sometimes preserve a trailing newline when secrets are pasted.
+  // Normalize surrounding whitespace, but reject control characters rather than letting
+  // fetch fail later with an opaque TypeError while constructing the request headers.
+  const apiKey = configuredApiKey.trim();
+  if (!apiKey) throw new Error('A chave ASAAS_API_KEY não está configurada corretamente no servidor.');
+  if (/[\\u0000-\\u001F\\u007F]/.test(apiKey)) {
+    throw new Error('A chave ASAAS_API_KEY contém caracteres de controle inválidos.');
+  }
+  const normalizedPath = path.replace(/^\\/+/, '');
   const apiBaseUrl = getAsaasApiBaseUrl();
   let response: Response;
   try {
+    // Asaas requires User-Agent for root accounts created on or after 2024-06-13.
     // Keep network diagnostics strictly allowlisted; never log request details or provider data.
     response = await fetch(`${apiBaseUrl}/${normalizedPath}`, {
       method,
-      headers: { access_token: apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: {
+        access_token: apiKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'User-Agent': 'BarberCircuit/1.0',
+      },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(20000),
       cache: 'no-store',

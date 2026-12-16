@@ -45,7 +45,10 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
   // fetch fail later with an opaque TypeError while constructing the request headers.
   const apiKey = configuredApiKey.trim();
   if (!apiKey) throw new Error('A chave ASAAS_API_KEY não está configurada corretamente no servidor.');
-  if (/[\u0000-\u001F\u007F]/.test(apiKey)) {
+  if ([...apiKey].some((character) => {
+    const code = character.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f;
+  })) {
     throw new Error('A chave ASAAS_API_KEY contém caracteres de controle inválidos.');
   }
   const normalizedPath = path.replace(/^\/+/, '');

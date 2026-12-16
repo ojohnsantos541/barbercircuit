@@ -102,6 +102,7 @@ describe("cliente Asaas", () => {
       errorType: "TypeError",
       causePresent: true,
       causeKind: "object",
+      fetchFailureCategory: "fetch_failed",
       networkCode: "ECONNRESET",
       abortSignalTimeoutAvailable: true,
     });
@@ -126,6 +127,7 @@ describe("cliente Asaas", () => {
       errorType: "TypeError",
       causePresent: true,
       causeKind: "error",
+      fetchFailureCategory: "fetch_failed",
       causeType: "ConnectTimeoutError",
       abortSignalTimeoutAvailable: true,
     });
@@ -149,6 +151,7 @@ describe("cliente Asaas", () => {
       errorType: "TypeError",
       causePresent: true,
       causeKind: "object",
+      fetchFailureCategory: "fetch_failed",
       abortSignalTimeoutAvailable: true,
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain("SECRET_INTERNAL_CODE");
@@ -168,6 +171,7 @@ describe("cliente Asaas", () => {
       errorType: "TypeError",
       causePresent: true,
       causeKind: "string",
+      fetchFailureCategory: "fetch_failed",
       abortSignalTimeoutAvailable: true,
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain("private cause text");
@@ -188,6 +192,7 @@ describe("cliente Asaas", () => {
       errorType: "TypeError",
       causePresent: false,
       causeKind: "undefined",
+      fetchFailureCategory: "fetch_failed",
       abortSignalTimeoutAvailable: true,
     });
   });

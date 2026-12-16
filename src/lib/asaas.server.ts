@@ -80,8 +80,19 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
     });
   } catch (error) {
     const cause = error instanceof Error ? error.cause : undefined;
+    let phaseAttached = false;
     if (error instanceof Error) {
-      try { Object.defineProperty(error, 'asaasRequestPhase', { value: requestPhase, configurable: true }); } catch { /* preserve original error */ }
+      try {
+        Object.defineProperty(error, 'asaasRequestPhase', { value: requestPhase, configurable: true });
+        phaseAttached = (error as Error & { asaasRequestPhase?: unknown }).asaasRequestPhase === requestPhase;
+      } catch { /* use a wrapper below when the runtime error is not extensible */ }
+    }
+    if (!phaseAttached) {
+      // Some runtime-provided fetch errors are non-extensible. Preserve the original
+      // error as cause while attaching safe phase metadata to an extensible wrapper.
+      const wrappedError = new Error('Asaas network request failed', { cause: error });
+      Object.defineProperty(wrappedError, 'asaasRequestPhase', { value: requestPhase, configurable: true });
+      throw wrappedError;
     }
     const causePresent = cause !== undefined;
     const causeKind = cause === undefined ? 'undefined'

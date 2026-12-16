@@ -5,11 +5,11 @@ function safeErrorDetails(error: unknown) {
 
   const message = error.message;
   const safeMessagePatterns = [
-    /^Asaas recusou a solicitação \\(\\d{3}, [A-Z0-9_]+\\)\\./,
-    /^Configure ASAAS_ENVIRONMENT como sandbox ou production no servidor\\.$/,
-    /^A chave ASAAS_API_KEY não está configurada no servidor\\.$/,
-    /^Cobranças Asaas estão desativadas neste ambiente\\.$/,
-    /^Não foi possível [\\p{L} ]+\\.$/u,
+    /^Asaas recusou a solicitação \(\d{3}, [A-Z0-9_]+\)\./,
+    /^Configure ASAAS_ENVIRONMENT como sandbox ou production no servidor\.$/,
+    /^A chave ASAAS_API_KEY não está configurada no servidor\.$/,
+    /^Cobranças Asaas estão desativadas neste ambiente\.$/,
+    /^Não foi possível [\p{L} ]+\.$/u,
     /^Could not [a-z ]+$/i,
     /^Reconciliation [a-z ]+ failed$/i,
     /^Disputes [a-z ]+ failed$/i,

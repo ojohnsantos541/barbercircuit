@@ -105,7 +105,6 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
     const causeType = safeCauseTypes.find((type) => type === rawCauseType);
     console.error('[Asaas network request failed]', {
       errorType: error instanceof Error ? error.name : 'UnknownError',
-      requestPhase,
       causePresent,
       causeKind,
       ...(causeType ? { causeType } : {}),

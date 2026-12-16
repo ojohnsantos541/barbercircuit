@@ -211,7 +211,7 @@ describe("cliente Asaas", () => {
       }),
     );
 
-    vi.stubEnv("ASAAS_API_KEY", "production-secret\\ninvalid");
+    vi.stubEnv("ASAAS_API_KEY", "production-secret\ninvalid");
     fetchMock.mockClear();
     await expect(asaasRequest("customers")).rejects.toThrow("caracteres de controle inválidos");
     expect(fetchMock).not.toHaveBeenCalled();

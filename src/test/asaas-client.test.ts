@@ -217,4 +217,21 @@ describe("cliente Asaas", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+
+  it("envia a requisição mesmo quando o runtime não oferece AbortSignal.timeout", async () => {
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
+    vi.stubEnv("ASAAS_API_KEY", "production-secret");
+    vi.stubGlobal("AbortSignal", class {});
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: "cus_test" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(asaasRequest("payments?limit=1")).resolves.toEqual({ id: "cus_test" });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("signal");
+  });
 });

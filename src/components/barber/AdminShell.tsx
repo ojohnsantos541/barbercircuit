@@ -39,7 +39,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
         {items.map(({ to, label, icon: Icon }) => {
           const active = to === "/painel" ? path === "/painel" || path === "/painel/" : path.startsWith(to);
           return (
-            <Link key={to} to={to} onClick={onNavigate}
+            <Link key={to} to={to} preload="intent" onClick={onNavigate}
               className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${active ? "bg-sidebar-accent text-sidebar-primary font-semibold" : "text-sidebar-foreground hover:bg-sidebar-accent/60"}`}>
               <Icon className="h-4 w-4" />{label}
               {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" />}
@@ -102,7 +102,7 @@ export function AdminShell() {
                 <p className="text-muted-foreground">{billingExpired ? "Escolha um plano para liberar novos agendamentos." : "Escolha seu plano para continuar usando todos os recursos sem interrupção."}</p>
               </div>
             </div>
-            <Link to="/painel/assinatura" className="inline-flex min-h-9 items-center justify-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Ver assinatura</Link>
+            <Link to="/painel/assinatura" preload="intent" className="inline-flex min-h-9 items-center justify-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Ver assinatura</Link>
           </div>
         )}
         <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-3 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-4 md:p-8">{isLoading ? null : error ? <div role="alert" className="panel p-6 text-destructive">Não foi possível identificar sua barbearia. Este sistema aceita uma barbearia por conta; solicite a correção de cadastros duplicados antes de continuar.</div> : mine ? <Outlet /> : <ShopOnboarding />}</main>

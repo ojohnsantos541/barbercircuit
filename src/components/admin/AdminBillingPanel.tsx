@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ChevronDown, ChevronUp, Gift, RefreshCw, ShieldCheck, X } from "lucide-react";
@@ -69,8 +69,8 @@ export function AdminBillingPanel() {
                   {rows.map((row) => {
                     const courtesyActive = row.courtesy && (!row.courtesy_until || Date.parse(row.courtesy_until) > Date.now());
                     return (
-                      <>
-                      <tr key={row.id}>
+                      <Fragment key={row.id}>
+                      <tr>
                         <td className="px-2 py-3 font-medium">{row.shopName}</td>
                         <td className="px-2 py-3">{row.plan === "monthly" ? "Mensal" : row.plan === "yearly" ? "Anual" : "—"}</td>
                         <td className="px-2 py-3 capitalize">{row.status === "active" ? "Ativo" : row.status === "trial" ? "Trial" : row.status === "pending" ? "Pendente" : row.status === "cancelled" ? "Cancelado" : row.status === "disputed" ? "Em disputa" : row.status}</td>
@@ -95,14 +95,14 @@ export function AdminBillingPanel() {
                             <tbody className="divide-y">{paymentQuery.data.rows.map(payment => <tr key={payment.id}>
                               <td className="py-2">{new Date(payment.due_date + "T12:00:00").toLocaleDateString("pt-BR")}</td>
                               <td className="py-2">{(payment.value_cents / 100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</td>
-                              <td className="py-2">{payment.status}</td><td className="py-2">{new Date(payment.coverage_until).toLocaleDateString("pt-BR")}</td>
+                              <td className="py-2">{payment.status}</td><td className="py-2">{payment.coverage_until ? new Date(payment.coverage_until).toLocaleDateString("pt-BR") : "—"}</td>
                               <td className="py-2 text-right">{payment.invoice_url ? <a className="font-medium text-primary underline-offset-4 hover:underline" href={payment.invoice_url} target="_blank" rel="noopener noreferrer">Abrir</a> : "—"}</td>
                             </tr>)}</tbody></table>
                             {paymentQuery.data.total > 10 && <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="outline" disabled={historyPage <= 1 || paymentQuery.isFetching} onClick={() => setHistoryPage(p => Math.max(1,p-1))}>Anterior</Button><Button size="sm" variant="outline" disabled={historyPage*10 >= paymentQuery.data.total || paymentQuery.isFetching} onClick={() => setHistoryPage(p => p+1)}>Próxima</Button></div>}
                           </div>}
                         </td></tr>
                       )}
-                      </>
+                      </Fragment>
                     );
                   })}
                 </tbody>

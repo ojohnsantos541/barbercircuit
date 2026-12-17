@@ -250,6 +250,46 @@ describe("cliente Asaas", () => {
   });
 
 
+  it("mantém o timeout alternativo ativo até terminar de ler o corpo da resposta", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("ASAAS_ENVIRONMENT", "production");
+    vi.stubEnv("ASAAS_BILLING_ENABLED", "true");
+    vi.stubEnv("ASAAS_API_KEY", "production-secret");
+    vi.stubGlobal("AbortSignal", class {});
+
+    let bodySignal: AbortSignal | undefined;
+    const json = vi.fn(() => new Promise((_, reject) => {
+      bodySignal?.addEventListener("abort", () => reject(bodySignal?.reason), { once: true });
+    }));
+    const fetchMock = vi.fn().mockImplementation(async (_url, options) => {
+      bodySignal = options.signal;
+      return { ok: true, status: 200, headers: new Headers(), json };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const request = asaasRequest("payments?limit=1");
+      const requestResult = request.then(
+        (value) => ({ status: "resolved" as const, value }),
+        (error) => ({ status: "rejected" as const, error }),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(json).toHaveBeenCalledOnce();
+      expect(bodySignal).toBeDefined();
+      expect(bodySignal?.aborted).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(20000);
+
+      const result = await requestResult;
+      expect(result.status).toBe("rejected");
+      expect(bodySignal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("envia a requisição mesmo quando o runtime não oferece AbortSignal.timeout", async () => {
     vi.stubEnv("ASAAS_ENVIRONMENT", "production");
     vi.stubEnv("ASAAS_BILLING_ENABLED", "true");

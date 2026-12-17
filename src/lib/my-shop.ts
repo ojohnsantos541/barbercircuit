@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const myShopQuery = queryOptions({
   queryKey: ["my-shop"],
+  staleTime: 60_000,
   queryFn: async () => {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return null;

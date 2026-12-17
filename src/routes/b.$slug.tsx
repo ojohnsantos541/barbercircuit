@@ -277,7 +277,7 @@ function PublicBarbershop() {
   const weekdays = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
   const selectedService = services.find((service) => service.id === serviceId);
   const selectedBarber = barbers.find((barber) => barber.id === barberId);
-  const selectableDates = Array.from({ length: 30 }, (_, index) => addDays(today, index));
+  const selectableDates = Array.from({ length: 60 }, (_, index) => addDays(today, index));
 
   return (
     <div className="min-h-screen bg-background">
@@ -453,6 +453,8 @@ function PublicBarbershop() {
                   </section>
                 )}
 
+                {bookingError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{bookingError}</p>}
+
                 {(selectedService || selectedBarber || date || time) && (
                   <div className="rounded-xl border bg-muted/30 p-4 text-sm">
                     <div className="mb-3 flex items-center justify-between">
@@ -477,7 +479,7 @@ function PublicBarbershop() {
                   </Button>
                 )}
               </div>
-              
+              <p className="text-center text-xs text-muted-foreground">Você poderá consultar seu agendamento em Minha Conta.</p>
             </form>
           )}
         </section>

@@ -171,6 +171,18 @@ export const getAdminBilling = createServerFn({method:'GET'}).middleware([requir
     return {ready:true,rows:(result.data??[]).map(r=>({...r,shopName:shops.data?.find(s=>s.id===r.barbershop_id)?.name??'Barbearia'})),total:result.count??0};
   });
 
+export const getAdminBillingPayments = createServerFn({method:'GET'}).middleware([requirePlatformAdmin])
+  .inputValidator((input:unknown)=>z.object({subscriptionId:z.string().uuid(),page:z.number().int().min(1).default(1)}).parse(input))
+  .handler(async ({data})=>{
+    const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+    const result=await billingDb(supabaseAdmin).from('billing_payments')
+      .select('id,value_cents,due_date,status,invoice_url,coverage_until,created_at',{count:'exact'})
+      .eq('subscription_id',data.subscriptionId).order('due_date',{ascending:false})
+      .range((data.page-1)*10,data.page*10-1);
+    if(result.error) throw new Error('Não foi possível consultar o histórico de pagamentos.');
+    return {rows:(result.data??[]).map(payment=>({...payment,invoice_url:safeAsaasUrl(payment.invoice_url)})),total:result.count??0};
+  });
+
 export const setAdminCourtesy = createServerFn({method:'POST'}).middleware([requirePlatformAdmin])
   .inputValidator((input:unknown)=>z.object({subscriptionId:z.string().uuid(),enabled:z.boolean(),until:z.string().datetime().nullable(),reason:z.string().trim().min(3).max(300)}).parse(input))
   .handler(async ({context,data})=>{

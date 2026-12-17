@@ -59,9 +59,16 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
     requestPhase = 'create_timeout_signal';
     // Some hosted runtimes do not implement AbortSignal.timeout. Do not let
     // that optional API prevent the Asaas request from being sent.
-    const timeoutSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-      ? AbortSignal.timeout(20000)
-      : undefined;
+    let timeoutSignal: AbortSignal | undefined;
+    let fallbackTimeout: ReturnType<typeof setTimeout> | undefined;
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+      timeoutSignal = AbortSignal.timeout(20000);
+    } else {
+      // Keep the request bounded even in runtimes without AbortSignal.timeout.
+      const controller = new AbortController();
+      timeoutSignal = controller.signal;
+      fallbackTimeout = setTimeout(() => controller.abort(), 20000);
+    }
     // Asaas requires User-Agent for root accounts created on or after 2024-06-13.
     // Keep network diagnostics strictly allowlisted; never log request details or provider data.
     requestPhase = 'fetch';
@@ -138,6 +145,8 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
       abortSignalTimeoutAvailable: typeof AbortSignal.timeout === 'function',
     });
     throw wrappedError ?? error;
+  } finally {
+    if (fallbackTimeout !== undefined) clearTimeout(fallbackTimeout);
   }
   // Never follow provider redirects: that could send authenticated requests to another host.
   // In manual mode we can safely record only the status and hostname, never the full Location URL.

@@ -25,7 +25,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 function monthQuery(cursor: Date) {
   const start = new Date(cursor.getFullYear(), cursor.getMonth(), 1 - 7); const end = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 8);
-  return queryOptions({ queryKey: ["owner-appointments", iso(start)], queryFn: () => getAppointments({ data: { from: spInstant(iso(start), "00:00"), to: spInstant(iso(end), "00:00") } }), placeholderData: keepPreviousData, staleTime: 0 });
+  return queryOptions({ queryKey: ["owner-appointments", iso(start)], queryFn: () => getAppointments({ data: { from: spInstant(iso(start), "00:00"), to: spInstant(iso(end), "00:00") } }), placeholderData: keepPreviousData });
 }
 
 function Agenda() {
@@ -35,7 +35,7 @@ function Agenda() {
   const [cursor, setCursor] = useState(() => new Date());
   const { data: appts = [], error } = useQuery({ ...monthQuery(cursor), enabled: section === "agenda" });
   const { data: cat } = useQuery({ ...catalogQuery, enabled: section === "agenda" });
-  const { data: availability, error: availabilityError } = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability(), enabled: section === "agenda", staleTime: 0 });
+  const { data: availability, error: availabilityError } = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability(), enabled: section === "agenda" });
   const barbers = cat?.barbers ?? [];
   const list = appts.map((a) => ({ ...a, ...spParts(a.starts_at) })) as (Appt & { date: string; time: string })[];
   const filteredList = selectedBarberId === "all" ? list : list.filter((a) => a.barber_id === selectedBarberId);

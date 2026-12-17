@@ -60,7 +60,7 @@ function Availability() {
     setBlockConflicts([]);
     setNotice("");
   }
-  const query = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability(), staleTime: 0 });
+  const query = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability() });
   const selectedBarber = barberId || query.data?.barbers[0]?.id || "";
   const dailyRows = (query.data?.daily ?? []) as DailyRow[];
   const dailyMap = useMemo(() => new Map(dailyRows.filter(row => row.barber_id === selectedBarber).map(row => [row.available_date, row])), [dailyRows, selectedBarber]);

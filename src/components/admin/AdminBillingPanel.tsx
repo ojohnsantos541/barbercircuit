@@ -69,6 +69,7 @@ export function AdminBillingPanel() {
                   {rows.map((row) => {
                     const courtesyActive = row.courtesy && (!row.courtesy_until || Date.parse(row.courtesy_until) > Date.now());
                     return (
+                      <>
                       <tr key={row.id}>
                         <td className="px-2 py-3 font-medium">{row.shopName}</td>
                         <td className="px-2 py-3">{row.plan === "monthly" ? "Mensal" : row.plan === "yearly" ? "Anual" : "—"}</td>
@@ -101,6 +102,7 @@ export function AdminBillingPanel() {
                           </div>}
                         </td></tr>
                       )}
+                      </>
                     );
                   })}
                 </tbody>

@@ -7,10 +7,11 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { getAdminBilling, getAdminBillingPayments, setAdminCourtesy } from "@/lib/billing.functions";
+import { getAdminBilling, getAdminBillingMetrics, getAdminBillingPayments, setAdminCourtesy } from "@/lib/billing.functions";
 
 export function AdminBillingPanel() {
   const [page, setPage] = useState(1);
+  const [planFilter, setPlanFilter] = useState<"all" | "monthly" | "yearly">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [until, setUntil] = useState("");
   const [reason, setReason] = useState("");
@@ -18,11 +19,16 @@ export function AdminBillingPanel() {
   const [historyPage, setHistoryPage] = useState(1);
   const queryClient = useQueryClient();
   const getBilling = useServerFn(getAdminBilling);
+  const getMetrics = useServerFn(getAdminBillingMetrics);
   const saveCourtesy = useServerFn(setAdminCourtesy);
   const getPayments = useServerFn(getAdminBillingPayments);
   const query = useQuery({
     queryKey: ["admin-billing", page],
     queryFn: () => getBilling({ data: { page } }),
+  });
+  const metricsQuery = useQuery({
+    queryKey: ["admin-billing-metrics", planFilter],
+    queryFn: () => getMetrics({ data: { plan: planFilter === "all" ? null : planFilter } }),
   });
   const paymentQuery = useQuery({ queryKey: ["admin-billing-payments", historyId, historyPage], queryFn: () => getPayments({ data: { subscriptionId: historyId!, page: historyPage } }), enabled: Boolean(historyId) });
   const mutation = useMutation({
@@ -56,6 +62,33 @@ export function AdminBillingPanel() {
           <CardTitle className="flex items-center gap-2"><Gift className="size-5 text-primary" />Planos e cortesias</CardTitle>
           <CardDescription>Conceda isenção temporária ou permanente. A cortesia válida impede novas cobranças e mantém o acesso operacional.</CardDescription>
         </CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6">
+          <p className="text-sm font-medium text-muted-foreground">Visão geral</p>
+          <div className="flex gap-2">
+            <Button size="sm" variant={planFilter === "all" ? "default" : "outline"} onClick={() => setPlanFilter("all")}>Todos</Button>
+            <Button size="sm" variant={planFilter === "monthly" ? "default" : "outline"} onClick={() => setPlanFilter("monthly")}>Mensal</Button>
+            <Button size="sm" variant={planFilter === "yearly" ? "default" : "outline"} onClick={() => setPlanFilter("yearly")}>Anual</Button>
+          </div>
+        </div>
+        <div className="grid gap-3 px-6 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl border p-4">
+            <p className="text-xs text-muted-foreground">Barbearias ativas</p>
+            <p className="mt-1 text-2xl font-semibold">{metricsQuery.isPending ? "—" : metricsQuery.data?.active_shops ?? "—"}</p>
+          </div>
+          <div className="rounded-xl border p-4">
+            <p className="text-xs text-muted-foreground">Total recebido</p>
+            <p className="mt-1 text-2xl font-semibold">{metricsQuery.isPending ? "—" : (Number(metricsQuery.data?.revenue_cents ?? 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+          </div>
+          <div className="rounded-xl border p-4">
+            <p className="text-xs text-muted-foreground">Assinaturas atrasadas</p>
+            <p className="mt-1 text-2xl font-semibold">{metricsQuery.isPending ? "—" : metricsQuery.data?.overdue_subscriptions ?? "—"}</p>
+          </div>
+          <div className="rounded-xl border p-4">
+            <p className="text-xs text-muted-foreground">Vencem em até 7 dias</p>
+            <p className="mt-1 text-2xl font-semibold">{metricsQuery.isPending ? "—" : metricsQuery.data?.expiring_soon ?? "—"}</p>
+          </div>
+        </div>
+        {metricsQuery.error && <Alert variant="destructive" className="mx-6"><AlertTitle>Falha ao carregar indicadores</AlertTitle><AlertDescription>Atualize a página ou tente novamente.</AlertDescription></Alert>}
         <CardContent>
           {query.isPending && <p className="py-6 text-center text-sm text-muted-foreground">Carregando assinaturas...</p>}
           {query.error && <Alert variant="destructive"><AlertTitle>Falha ao carregar assinaturas</AlertTitle><AlertDescription>{query.error instanceof Error ? query.error.message : "Tente novamente."}</AlertDescription></Alert>}

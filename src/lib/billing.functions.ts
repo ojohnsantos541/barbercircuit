@@ -157,6 +157,20 @@ export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requi
   return {cancelled:true};
 });
 
+export const getAdminBillingMetrics = createServerFn({ method: 'GET' })
+  .middleware([requirePlatformAdmin])
+  .inputValidator((input: unknown) => z.object({ plan: planSchema.nullable().optional() }).parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const result = await billingDb(supabaseAdmin).rpc('get_admin_billing_metrics', {
+      p_plan: data.plan ?? null,
+    });
+    if (result.error) throw new Error('Não foi possível carregar os indicadores de cobrança.');
+    const metrics = result.data?.[0];
+    if (!metrics) throw new Error('Os indicadores de cobrança não estão disponíveis.');
+    return metrics;
+  });
+
 export const getAdminBilling = createServerFn({method:'GET'}).middleware([requirePlatformAdmin])
   .inputValidator((input:unknown)=>z.object({page:z.number().int().min(1).default(1)}).parse(input))
   .handler(async ({data})=>{

@@ -18,6 +18,7 @@ type Table<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relati
 type BillingDatabase = Database & { public: {
   Tables: { billing_subscriptions: Table<BillingSubscription>; billing_payments: Table<BillingPayment>; billing_events: Table<{ event_id: string; created_at: string }>; billing_webhook_inbox: Table<BillingWebhookInbox> };
   Functions: {
+    get_admin_billing_metrics: { Args: { p_plan: 'monthly' | 'yearly' | null }; Returns: { active_shops: number; revenue_cents: number; overdue_subscriptions: number; expiring_soon: number }[] };
     claim_billing_creation: { Args: { p_id: string }; Returns: boolean };
     apply_billing_payment: { Args: { p_subscription_id: string; p_payment_id: string; p_status: string; p_value_cents: number; p_due_date: string; p_invoice_url: string | null; p_coverage_until: string; p_event_id?: string }; Returns: boolean };
   };

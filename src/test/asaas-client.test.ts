@@ -264,6 +264,7 @@ describe("cliente Asaas", () => {
     await expect(asaasRequest("payments?limit=1")).resolves.toEqual({ id: "cus_test" });
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("signal");
+    expect(fetchMock.mock.calls[0]?.[1]).toHaveProperty("signal");
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
   });
 });

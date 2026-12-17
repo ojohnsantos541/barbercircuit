@@ -11,29 +11,29 @@ export function secureTokenEqual(actual: string | null, expected: string | undef
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function confirmAsaasPayment(paymentId: string, eventId?: string) {
+export async function confirmAsaasPayment(paymentId: string, eventId?: string, deadlineAt?: number) {
   const db = billingDb(supabaseAdmin);
-  const localPayment = await db.from('billing_payments').select('subscription_id').eq('asaas_payment_id', paymentId).maybeSingle();
+  const localPayment = await runReconciliationQuery(db.from('billing_payments').select('subscription_id').eq('asaas_payment_id', paymentId).maybeSingle(), deadlineAt, 'webhook_inbox');
   if (localPayment.error) throw new Error('Não foi possível localizar o pagamento.');
   if (!localPayment.data) return false;
-  const localSubscription = await db.from('billing_subscriptions').select('id')
-    .eq('id', localPayment.data.subscription_id).eq('environment', getAsaasEnvironment()).maybeSingle();
+  const localSubscription = await runReconciliationQuery(db.from('billing_subscriptions').select('id')
+    .eq('id', localPayment.data.subscription_id).eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
   if (localSubscription.error) throw new Error('Não foi possível conferir o ambiente do pagamento.');
   if (!localSubscription.data) return false;
   const payment = asaasPaymentSchema.parse(await asaasRequest(`payments/${encodeURIComponent(paymentId)}`));
-  return applyVerifiedPayment(payment, eventId);
+  return applyVerifiedPayment(payment, eventId, deadlineAt);
 }
 
-export async function applyVerifiedPayment(payment: AsaasPayment, eventId?: string) {
+export async function applyVerifiedPayment(payment: AsaasPayment, eventId?: string, deadlineAt?: number) {
   if (!payment.subscription) return false; // The account may contain charges from other applications.
   const db = billingDb(supabaseAdmin);
-  let result = await db.from('billing_subscriptions').select('*').eq('asaas_subscription_id', payment.subscription).maybeSingle();
+  let result = await runReconciliationQuery(db.from('billing_subscriptions').select('*').eq('asaas_subscription_id', payment.subscription).maybeSingle(), deadlineAt, 'asaas_due_date_subscription_lookup');
   if (result.error) throw new Error('Não foi possível consultar a assinatura.');
   if (!result.data) {
     const remote = asaasSubscriptionSchema.parse(await asaasRequest(`subscriptions/${encodeURIComponent(payment.subscription)}`));
     if (!remote.externalReference || !z.string().uuid().safeParse(remote.externalReference).success) return false;
-    result = await db.from('billing_subscriptions').select('*').eq('id', remote.externalReference)
-      .eq('environment', getAsaasEnvironment()).maybeSingle();
+    result = await runReconciliationQuery(db.from('billing_subscriptions').select('*').eq('id', remote.externalReference)
+      .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'asaas_due_date_subscription_lookup');
     if (result.error) throw new Error('Não foi possível conferir a assinatura.');
     if (!result.data) return false;
     if (result.data.asaas_subscription_id && result.data.asaas_subscription_id !== payment.subscription) {
@@ -41,20 +41,20 @@ export async function applyVerifiedPayment(payment: AsaasPayment, eventId?: stri
       return false;
     }
     if (remote.status === 'ACTIVE' && !result.data.asaas_subscription_id) {
-      const save = await db.from('billing_subscriptions').update({ asaas_subscription_id: payment.subscription })
-        .eq('id', result.data.id).is('asaas_subscription_id', null);
+      const save = await runReconciliationQuery(db.from('billing_subscriptions').update({ asaas_subscription_id: payment.subscription })
+        .eq('id', result.data.id).is('asaas_subscription_id', null), deadlineAt, 'asaas_due_date_subscription_lookup');
       if (save.error) throw new Error('Não foi possível vincular a assinatura.');
     }
   }
   const row = result.data;
   if (row.environment !== getAsaasEnvironment()) return false;
   if (!row.plan) throw new Error('Plano ainda não registrado.');
-  const { error } = await db.rpc('apply_billing_payment', {
+  const { error } = await runReconciliationQuery(db.rpc('apply_billing_payment', {
     p_subscription_id: row.id, p_payment_id: payment.id, p_status: payment.status,
     p_value_cents: Math.round((payment.originalValue ?? payment.value) * 100), p_due_date: payment.dueDate,
     p_invoice_url: safeAsaasUrl(payment.invoiceUrl), p_coverage_until: coverageUntil(payment.dueDate, row.plan),
     ...(eventId ? { p_event_id: eventId } : {}),
-  });
+  }), deadlineAt, 'asaas_due_date_apply_payment');
   if (error) throw new Error('Não foi possível registrar a confirmação do pagamento.');
   return true;
 }
@@ -71,10 +71,10 @@ type WebhookInboxEvent = {
   status: 'pending' | 'processing' | 'processed'; attempts: number;
 };
 
-async function processAsaasWebhookEvent(event: WebhookInboxEvent) {
+async function processAsaasWebhookEvent(event: WebhookInboxEvent, deadlineAt?: number) {
   if (paymentEvents.has(event.event_type)) {
     if (!event.payment_id) throw new Error('Missing payment id');
-    await confirmAsaasPayment(event.payment_id);
+    await confirmAsaasPayment(event.payment_id, undefined, deadlineAt);
     return;
   }
   if (event.event_type === 'SUBSCRIPTION_DELETED' || event.event_type === 'SUBSCRIPTION_INACTIVATED') {
@@ -82,13 +82,30 @@ async function processAsaasWebhookEvent(event: WebhookInboxEvent) {
     // Re-read provider state: an old delivered event must not cancel a reactivated subscription.
     const remote = asaasSubscriptionSchema.parse(await asaasRequest(`subscriptions/${encodeURIComponent(event.subscription_id)}`));
     if (remote.status !== 'ACTIVE') {
-      const { error } = await billingDb(supabaseAdmin).from('billing_subscriptions').update({ status: 'cancelled' })
-        .eq('asaas_subscription_id', event.subscription_id).eq('environment', getAsaasEnvironment());
+      const { error } = await runReconciliationQuery(billingDb(supabaseAdmin).from('billing_subscriptions').update({ status: 'cancelled' })
+        .eq('asaas_subscription_id', event.subscription_id).eq('environment', getAsaasEnvironment()), deadlineAt, 'webhook_inbox');
       if (error) throw new Error('Subscription update failed');
     }
     return;
   }
   throw new Error('Unsupported queued webhook event');
+}
+
+async function runReconciliationQuery<T>(
+  query: { abortSignal(signal: AbortSignal): PromiseLike<T> },
+  deadlineAt: number | undefined,
+  stage: string,
+): Promise<T> {
+  if (deadlineAt === undefined) return await query;
+  ensureReconciliationTime(deadlineAt, stage);
+  const controller = new AbortController();
+  const timeoutMs = Math.max(1, deadlineAt - Date.now() - 25_000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await query.abortSignal(controller.signal) as T;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function ensureReconciliationTime(deadlineAt: number | undefined, stage: string) {
@@ -107,34 +124,34 @@ export async function processPendingAsaasWebhookEvents(limit = 25, deadlineAt?: 
   if (!isAsaasBillingEnabled()) return { processed: 0, failed: 0 };
   const db = billingDb(supabaseAdmin);
   const staleBefore = new Date(Date.now() - 5 * 60_000).toISOString();
-  const recovered = await db.from('billing_webhook_inbox').update({ status: 'pending', updated_at: new Date().toISOString() })
-    .eq('status', 'processing').lt('updated_at', staleBefore);
+  const recovered = await runReconciliationQuery(db.from('billing_webhook_inbox').update({ status: 'pending', updated_at: new Date().toISOString() })
+    .eq('status', 'processing').lt('updated_at', staleBefore), deadlineAt, 'webhook_inbox');
   if (recovered.error) throw new Error('Could not recover stale webhook deliveries');
 
-  const pending = await db.from('billing_webhook_inbox').select('event_id,event_type,payment_id,subscription_id,status,attempts')
-    .eq('status', 'pending').order('received_at', { ascending: true }).limit(Math.max(1, Math.min(limit, 100)));
+  const pending = await runReconciliationQuery(db.from('billing_webhook_inbox').select('event_id,event_type,payment_id,subscription_id,status,attempts')
+    .eq('status', 'pending').order('received_at', { ascending: true }).limit(Math.max(1, Math.min(limit, 100))), deadlineAt, 'webhook_inbox');
   if (pending.error) throw new Error('Could not read pending webhook deliveries');
   let processed = 0, failed = 0;
   for (const item of pending.data ?? []) {
     ensureReconciliationTime(deadlineAt, 'webhook_inbox');
-    const claim = await db.from('billing_webhook_inbox').update({
+    const claim = await runReconciliationQuery(db.from('billing_webhook_inbox').update({
       status: 'processing', attempts: item.attempts + 1, last_error: null, updated_at: new Date().toISOString(),
     }).eq('event_id', item.event_id).eq('status', 'pending')
-      .select('event_id').maybeSingle();
+       .select('event_id').maybeSingle(), deadlineAt, 'webhook_inbox');
     if (claim.error) throw new Error('Could not claim webhook delivery');
     if (!claim.data) continue;
     try {
       ensureReconciliationTime(deadlineAt, 'webhook_inbox');
-      await processAsaasWebhookEvent(item as WebhookInboxEvent);
-      const done = await db.from('billing_webhook_inbox').update({
+      await processAsaasWebhookEvent(item as WebhookInboxEvent, deadlineAt);
+      const done = await runReconciliationQuery(db.from('billing_webhook_inbox').update({
         status: 'processed', processed_at: new Date().toISOString(), last_error: null, updated_at: new Date().toISOString(),
-      }).eq('event_id', item.event_id).eq('status', 'processing');
+      }).eq('event_id', item.event_id).eq('status', 'processing'), deadlineAt, 'webhook_inbox');
       if (done.error) throw new Error('Could not mark webhook delivery processed');
       processed++;
     } catch {
-      const retry = await db.from('billing_webhook_inbox').update({
+      const retry = await runReconciliationQuery(db.from('billing_webhook_inbox').update({
         status: 'pending', last_error: 'Processing failed; delivery will be retried', updated_at: new Date().toISOString(),
-      }).eq('event_id', item.event_id).eq('status', 'processing');
+      }).eq('event_id', item.event_id).eq('status', 'processing'), deadlineAt, 'webhook_inbox');
       if (retry.error) throw new Error('Could not release failed webhook delivery');
       failed++;
       console.error('[Asaas webhook] Queued event processing failed');
@@ -225,14 +242,14 @@ export async function reconcileAsaasBilling() {
           ensureReconciliationTime(deadlineAt, stage);
           if (!payment.subscription) continue;
           stage = index === 0 ? 'asaas_due_date_subscription_lookup' : 'asaas_payment_date_payments';
-          const { data, error } = await billingDb(supabaseAdmin).from('billing_subscriptions')
+          const { data, error } = await runReconciliationQuery(billingDb(supabaseAdmin).from('billing_subscriptions')
             .select('id').eq('asaas_subscription_id', payment.subscription)
-            .eq('environment', getAsaasEnvironment()).maybeSingle();
+            .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, stage);
           if (error) throw new Error('Reconciliation read failed');
           if (data) {
             stage = index === 0 ? 'asaas_due_date_apply_payment' : 'asaas_payment_date_payments';
             ensureReconciliationTime(deadlineAt, stage);
-            if (await applyVerifiedPayment(payment)) processed++;
+            if (await applyVerifiedPayment(payment, undefined, deadlineAt)) processed++;
           }
         }
         if (!page.hasMore) break;
@@ -243,13 +260,13 @@ export async function reconcileAsaasBilling() {
     stage = 'chargebacks';
     for (let offset = 0; ; offset += 100) {
       ensureReconciliationTime(deadlineAt, stage);
-      const rows = await billingDb(supabaseAdmin).from('billing_payments')
+      const rows = await runReconciliationQuery(billingDb(supabaseAdmin).from('billing_payments')
         .select('asaas_payment_id').in('status', ['CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE'])
-        .order('id').range(offset, offset + 99);
+        .order('id').range(offset, offset + 99), deadlineAt, stage);
       if (rows.error) throw new Error('Disputes read failed');
       for (const row of rows.data ?? []) {
         ensureReconciliationTime(deadlineAt, stage);
-        await confirmAsaasPayment(row.asaas_payment_id);
+        await confirmAsaasPayment(row.asaas_payment_id, undefined, deadlineAt);
       }
       if ((rows.data?.length ?? 0) < 100) break;
     }

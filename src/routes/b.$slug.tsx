@@ -75,6 +75,19 @@ function PublicBarbershop() {
   const [submitting, setSubmitting] = useState(false);
   const [shopInactive, setShopInactive] = useState(false);
 
+  // Restore the public booking selection after the customer signs in.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const restoredService = params.get("service");
+    const restoredBarber = params.get("barber");
+    const restoredDate = params.get("date");
+    const restoredTime = params.get("time");
+    if (restoredService) setServiceId(restoredService);
+    if (restoredBarber) setBarberId(restoredBarber);
+    if (restoredDate) setDate(restoredDate);
+    if (restoredTime) setTime(restoredTime);
+  }, []);
+
   const { data, isPending, error } = useQuery({
     queryKey: ["public-barbershop", slug],
     queryFn: async () => {
@@ -210,9 +223,18 @@ function PublicBarbershop() {
   async function handleBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBookingError("");
+    if (!customerUser) {
+      const destination = new URL(`/b/${slug}`, window.location.origin);
+      destination.searchParams.set("service", serviceId);
+      destination.searchParams.set("barber", barberId);
+      destination.searchParams.set("date", date);
+      destination.searchParams.set("time", time);
+      if (customerIsShopOwner) await supabase.auth.signOut();
+      window.location.assign(`/cliente/entrar?redirect=${encodeURIComponent(destination.pathname + destination.search)}`);
+      return;
+    }
     setSubmitting(true);
     try {
-      if (!customerUser) throw new Error("Entre na sua conta BarberCircuit para confirmar o agendamento.");
       if (customerProfileBlocked) {
         throw new Error("Não foi possível confirmar seu cadastro nesta barbearia. Fale com a equipe antes de continuar.");
       }
@@ -320,28 +342,6 @@ function PublicBarbershop() {
                 <Button asChild variant="outline"><Link to="/minha-conta">Minha Conta</Link></Button>
               </div>
             </div>
-          ) : !customerUser ? (
-            <div className="rounded-xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
-              <div className="flex items-start gap-3">
-                <div className="rounded-full bg-primary/10 p-2 text-primary"><CalendarDays className="h-5 w-5" /></div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-lg font-semibold">Entre ou crie sua conta para continuar</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">Com sua conta, você agenda com segurança e acompanha seus horários em todas as barbearias participantes.</p>
-                  {customerIsShopOwner ? (
-                    <Button type="button" className="mt-4 w-full sm:w-auto" onClick={async () => {
-                      await supabase.auth.signOut();
-                      window.location.assign(`/cliente/entrar?redirect=${encodeURIComponent(`/b/${slug}`)}`);
-                    }}>
-                      Entrar ou criar conta como cliente
-                    </Button>
-                  ) : (
-                    <Button asChild className="mt-4 w-full sm:w-auto">
-                      <Link to="/cliente/entrar" search={{ redirect: `/b/${slug}` }}>Entrar ou criar conta</Link>
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
           ) : services.length === 0 || barbers.length === 0 ? (
             <div className="rounded-lg border p-4 text-sm text-muted-foreground">Esta barbearia ainda não possui serviços ou profissionais ativos para agendamento.</div>
           ) : (
@@ -394,8 +394,13 @@ function PublicBarbershop() {
                 <div className="mt-2 flex justify-between gap-3"><span className="text-muted-foreground">Horário</span><span className="text-right font-medium">{date && time ? `${date.split("-").reverse().join("/")} às ${time}` : "Não selecionado"}</span></div>
                 <div className="mt-3 flex justify-between border-t pt-3"><span className="font-semibold">Total</span><span className="font-display text-lg font-semibold text-primary">{selectedService ? brl(Number(selectedService.price)) : "—"}</span></div>
               </div>
-              <Button type="submit" className="w-full" disabled={submitting || customerProfileBlocked || !serviceId || !barberId || !date || !time || !customerUser || !customerName.trim() || customerPhone.replace(/\D/g, "").length < 10 || slotsQuery.isFetching}>
-                {submitting ? "Confirmando..." : "Confirmar agendamento"}
+              {!customerUser && (
+                <p className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">
+                  Você pode consultar os horários sem entrar. Para confirmar a reserva, entre ou crie sua conta; sua seleção será preservada.
+                </p>
+              )}
+              <Button type="submit" className="w-full" disabled={submitting || (Boolean(customerUser) && customerProfileBlocked) || !serviceId || !barberId || !date || !time || (Boolean(customerUser) && (!customerName.trim() || customerPhone.replace(/\D/g, "").length < 10)) || slotsQuery.isFetching}>
+                {submitting ? "Confirmando..." : customerUser ? "Confirmar agendamento" : "Entrar para confirmar agendamento"}
               </Button>
               <p className="text-center text-xs text-muted-foreground">O agendamento ficará vinculado à sua conta BarberCircuit e poderá ser consultado em Minha Conta.</p>
             </form>

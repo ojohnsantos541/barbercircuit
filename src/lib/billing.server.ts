@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { timingSafeEqual } from 'node:crypto';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { billingDb } from './billing-db';
-import { coverageUntil, safeAsaasUrl } from './billing-rules';
+import { assertReconciliationTimeRemaining, coverageUntil, safeAsaasUrl } from './billing-rules';
 import { asaasRequest, asaasPaymentSchema, asaasSubscriptionSchema, getAsaasEnvironment, isAsaasBillingEnabled, type AsaasPayment } from './asaas.server';
 
 export function secureTokenEqual(actual: string | null, expected: string | undefined) {
@@ -91,8 +91,19 @@ async function processAsaasWebhookEvent(event: WebhookInboxEvent) {
   throw new Error('Unsupported queued webhook event');
 }
 
+function ensureReconciliationTime(deadlineAt: number | undefined, stage: string) {
+  if (deadlineAt === undefined) return;
+  try {
+    assertReconciliationTimeRemaining(deadlineAt);
+  } catch {
+    const error = new Error('Reconciliation time budget exceeded');
+    Object.defineProperty(error, 'reconciliationStage', { value: stage, configurable: true });
+    throw error;
+  }
+}
+
 /** Process persisted deliveries only while billing is explicitly enabled. */
-export async function processPendingAsaasWebhookEvents(limit = 25) {
+export async function processPendingAsaasWebhookEvents(limit = 25, deadlineAt?: number) {
   if (!isAsaasBillingEnabled()) return { processed: 0, failed: 0 };
   const db = billingDb(supabaseAdmin);
   const staleBefore = new Date(Date.now() - 5 * 60_000).toISOString();
@@ -105,6 +116,7 @@ export async function processPendingAsaasWebhookEvents(limit = 25) {
   if (pending.error) throw new Error('Could not read pending webhook deliveries');
   let processed = 0, failed = 0;
   for (const item of pending.data ?? []) {
+    ensureReconciliationTime(deadlineAt, 'webhook_inbox');
     const claim = await db.from('billing_webhook_inbox').update({
       status: 'processing', attempts: item.attempts + 1, last_error: null, updated_at: new Date().toISOString(),
     }).eq('event_id', item.event_id).eq('status', 'pending')
@@ -187,8 +199,10 @@ export async function reconcileAsaasBilling() {
     | 'asaas_payment_date_payments'
     | 'chargebacks' = 'webhook_inbox';
 
+  const deadlineAt = Date.now() + 210_000;
   try {
-    const queued = await processPendingAsaasWebhookEvents(25);
+    ensureReconciliationTime(deadlineAt, stage);
+    const queued = await processPendingAsaasWebhookEvents(25, deadlineAt);
     const today = new Date().toISOString().slice(0, 10);
     const since = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
     const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
@@ -201,11 +215,13 @@ export async function reconcileAsaasBilling() {
       stage = index === 0 ? 'asaas_due_date_payments' : 'asaas_payment_date_payments';
       for (let offset = 0; ; offset += 100) {
         stage = index === 0 ? 'asaas_due_date_request' : 'asaas_payment_date_payments';
+        ensureReconciliationTime(deadlineAt, stage);
         const response = await asaasRequest(`payments?${filter}&limit=100&offset=${offset}`);
         stage = index === 0 ? 'asaas_due_date_response_validation' : 'asaas_payment_date_payments';
         const page = z.object({ data: z.array(asaasPaymentSchema), hasMore: z.boolean() }).parse(response);
         stage = index === 0 ? 'asaas_due_date_payment_iteration' : 'asaas_payment_date_payments';
         for (const payment of page.data) {
+          ensureReconciliationTime(deadlineAt, stage);
           if (!payment.subscription) continue;
           stage = index === 0 ? 'asaas_due_date_subscription_lookup' : 'asaas_payment_date_payments';
           const { data, error } = await billingDb(supabaseAdmin).from('billing_subscriptions')
@@ -214,6 +230,7 @@ export async function reconcileAsaasBilling() {
           if (error) throw new Error('Reconciliation read failed');
           if (data) {
             stage = index === 0 ? 'asaas_due_date_apply_payment' : 'asaas_payment_date_payments';
+            ensureReconciliationTime(deadlineAt, stage);
             if (await applyVerifiedPayment(payment)) processed++;
           }
         }
@@ -224,19 +241,35 @@ export async function reconcileAsaasBilling() {
     // Disputes can finish long after their due date.
     stage = 'chargebacks';
     for (let offset = 0; ; offset += 100) {
+      ensureReconciliationTime(deadlineAt, stage);
       const rows = await billingDb(supabaseAdmin).from('billing_payments')
         .select('asaas_payment_id').in('status', ['CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE'])
         .order('id').range(offset, offset + 99);
       if (rows.error) throw new Error('Disputes read failed');
-      for (const row of rows.data ?? []) await confirmAsaasPayment(row.asaas_payment_id);
+      for (const row of rows.data ?? []) {
+        ensureReconciliationTime(deadlineAt, stage);
+        await confirmAsaasPayment(row.asaas_payment_id);
+      }
       if ((rows.data?.length ?? 0) < 100) break;
     }
 
     return { status: 'completed' as const, processed, queued: queued.processed, queuedFailed: queued.failed };
   } catch (error) {
-    if (error instanceof Error) {
+    if (!(error instanceof Error)) throw error;
+    let stageAttached = false;
+    try {
       Object.defineProperty(error, 'reconciliationStage', { value: stage, configurable: true });
+      stageAttached = (error as Error & { reconciliationStage?: unknown }).reconciliationStage === stage;
+    } catch { /* frozen runtime errors need a wrapper */ }
+    if (stageAttached) throw error;
+
+    // Preserve the original cause and safe request phase when the runtime error is frozen.
+    const wrapped = new Error(error.message, { cause: error });
+    const requestPhase = (error as Error & { asaasRequestPhase?: unknown }).asaasRequestPhase;
+    if (requestPhase === 'prepare_request' || requestPhase === 'create_timeout_signal' || requestPhase === 'fetch') {
+      Object.defineProperty(wrapped, 'asaasRequestPhase', { value: requestPhase, configurable: true });
     }
-    throw error;
+    Object.defineProperty(wrapped, 'reconciliationStage', { value: stage, configurable: true });
+    throw wrapped;
   }
 }

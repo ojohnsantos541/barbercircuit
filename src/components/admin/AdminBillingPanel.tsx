@@ -1,26 +1,30 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Gift, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Gift, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { getAdminBilling, setAdminCourtesy } from "@/lib/billing.functions";
+import { getAdminBilling, getAdminBillingPayments, setAdminCourtesy } from "@/lib/billing.functions";
 
 export function AdminBillingPanel() {
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [until, setUntil] = useState("");
   const [reason, setReason] = useState("");
+  const [historyId, setHistoryId] = useState<string | null>(null);
+  const [historyPage, setHistoryPage] = useState(1);
   const queryClient = useQueryClient();
   const getBilling = useServerFn(getAdminBilling);
   const saveCourtesy = useServerFn(setAdminCourtesy);
+  const getPayments = useServerFn(getAdminBillingPayments);
   const query = useQuery({
     queryKey: ["admin-billing", page],
     queryFn: () => getBilling({ data: { page } }),
   });
+  const paymentQuery = useQuery({ queryKey: ["admin-billing-payments", historyId, historyPage], queryFn: () => getPayments({ data: { subscriptionId: historyId!, page: historyPage } }), enabled: Boolean(historyId) });
   const mutation = useMutation({
     mutationFn: (input: { subscriptionId: string; enabled: boolean; until: string | null; reason: string }) =>
       saveCourtesy({ data: input }),
@@ -60,22 +64,45 @@ export function AdminBillingPanel() {
           {rows.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[680px] text-left text-sm">
-                <thead className="border-b text-xs text-muted-foreground"><tr><th className="px-2 py-3 font-medium">Barbearia</th><th className="px-2 py-3 font-medium">Plano</th><th className="px-2 py-3 font-medium">Status</th><th className="px-2 py-3 font-medium">Cortesia</th><th className="px-2 py-3 text-right font-medium">Ação</th></tr></thead>
+                <thead className="border-b text-xs text-muted-foreground"><tr><th className="px-2 py-3 font-medium">Barbearia</th><th className="px-2 py-3 font-medium">Plano</th><th className="px-2 py-3 font-medium">Status</th><th className="px-2 py-3 font-medium">Cortesia</th><th className="px-2 py-3 text-right font-medium">Ações</th></tr></thead>
                 <tbody className="divide-y">
                   {rows.map((row) => {
                     const courtesyActive = row.courtesy && (!row.courtesy_until || Date.parse(row.courtesy_until) > Date.now());
                     return (
-                      <tr key={row.id}>
+                      <Fragment key={row.id}>
+                      <tr>
                         <td className="px-2 py-3 font-medium">{row.shopName}</td>
                         <td className="px-2 py-3">{row.plan === "monthly" ? "Mensal" : row.plan === "yearly" ? "Anual" : "—"}</td>
                         <td className="px-2 py-3 capitalize">{row.status === "active" ? "Ativo" : row.status === "trial" ? "Trial" : row.status === "pending" ? "Pendente" : row.status === "cancelled" ? "Cancelado" : row.status === "disputed" ? "Em disputa" : row.status}</td>
                         <td className="px-2 py-3">{courtesyActive ? row.courtesy_until ? `Até ${new Date(row.courtesy_until).toLocaleDateString("pt-BR")}` : "Permanente" : row.courtesy ? "Expirada" : "Não"}</td>
                         <td className="px-2 py-3 text-right">
+                          <div className="flex justify-end gap-2">
+                          <Button size="sm" variant="ghost" onClick={() => { setHistoryId(historyId === row.id ? null : row.id); setHistoryPage(1); }}><span className="sr-only">Histórico de pagamentos</span>{historyId === row.id ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}<span className="ml-1 hidden sm:inline">Pagamentos</span></Button>
                           {courtesyActive
                             ? <Button size="sm" variant="outline" onClick={() => revoke(row.id)} disabled={mutation.isPending}><X className="mr-1 size-3.5" />Remover</Button>
                             : <Button size="sm" variant="outline" onClick={() => { setSelectedId(row.id); setUntil(""); setReason(""); }}><Gift className="mr-1 size-3.5" />Conceder</Button>}
+                          </div>
                         </td>
                       </tr>
+                      {historyId === row.id && (
+                        <tr><td colSpan={5} className="bg-muted/30 px-3 py-4">
+                          <div className="mb-3 flex items-center justify-between"><p className="font-semibold">Histórico de pagamentos · {row.shopName}</p><span className="text-xs text-muted-foreground">{paymentQuery.data?.total ?? 0} registros</span></div>
+                          {paymentQuery.isPending && <p className="py-3 text-sm text-muted-foreground">Carregando pagamentos...</p>}
+                          {paymentQuery.error && <p className="py-3 text-sm text-destructive">Não foi possível carregar o histórico.</p>}
+                          {paymentQuery.data && paymentQuery.data.rows.length === 0 && <p className="py-3 text-sm text-muted-foreground">Nenhum pagamento registrado.</p>}
+                          {paymentQuery.data && paymentQuery.data.rows.length > 0 && <div className="overflow-x-auto">
+                            <table className="w-full min-w-[520px] text-left text-xs"><thead><tr className="border-b text-muted-foreground"><th className="py-2">Vencimento</th><th className="py-2">Valor</th><th className="py-2">Status</th><th className="py-2">Cobertura até</th><th className="py-2 text-right">Fatura</th></tr></thead>
+                            <tbody className="divide-y">{paymentQuery.data.rows.map(payment => <tr key={payment.id}>
+                              <td className="py-2">{new Date(payment.due_date + "T12:00:00").toLocaleDateString("pt-BR")}</td>
+                              <td className="py-2">{(payment.value_cents / 100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</td>
+                              <td className="py-2">{payment.status}</td><td className="py-2">{payment.coverage_until ? new Date(payment.coverage_until).toLocaleDateString("pt-BR") : "—"}</td>
+                              <td className="py-2 text-right">{payment.invoice_url ? <a className="font-medium text-primary underline-offset-4 hover:underline" href={payment.invoice_url} target="_blank" rel="noopener noreferrer">Abrir</a> : "—"}</td>
+                            </tr>)}</tbody></table>
+                            {paymentQuery.data.total > 10 && <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="outline" disabled={historyPage <= 1 || paymentQuery.isFetching} onClick={() => setHistoryPage(p => Math.max(1,p-1))}>Anterior</Button><Button size="sm" variant="outline" disabled={historyPage*10 >= paymentQuery.data.total || paymentQuery.isFetching} onClick={() => setHistoryPage(p => p+1)}>Próxima</Button></div>}
+                          </div>}
+                        </td></tr>
+                      )}
+                      </Fragment>
                     );
                   })}
                 </tbody>

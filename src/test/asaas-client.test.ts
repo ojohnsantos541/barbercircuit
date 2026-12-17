@@ -269,6 +269,10 @@ describe("cliente Asaas", () => {
 
     try {
       const request = asaasRequest("payments?limit=1");
+      const requestResult = request.then(
+        (value) => ({ status: "resolved" as const, value }),
+        (error) => ({ status: "rejected" as const, error }),
+      );
       await Promise.resolve();
       await Promise.resolve();
 
@@ -278,7 +282,8 @@ describe("cliente Asaas", () => {
 
       await vi.advanceTimersByTimeAsync(20000);
 
-      await expect(request).rejects.toBeDefined();
+      const result = await requestResult;
+      expect(result.status).toBe("rejected");
       expect(bodySignal?.aborted).toBe(true);
     } finally {
       vi.useRealTimers();

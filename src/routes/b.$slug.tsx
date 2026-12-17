@@ -74,7 +74,6 @@ function PublicBarbershop() {
   const [bookingError, setBookingError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [shopInactive, setShopInactive] = useState(false);
-  const [bookingStep, setBookingStep] = useState(1);
 
   // Restore the public booking selection after the customer signs in.
   useEffect(() => {
@@ -278,8 +277,7 @@ function PublicBarbershop() {
   const weekdays = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
   const selectedService = services.find((service) => service.id === serviceId);
   const selectedBarber = barbers.find((barber) => barber.id === barberId);
-  const stepReady = [Boolean(serviceId), Boolean(barberId), Boolean(date), Boolean(time)];
-  const goToStep = (step: number) => setBookingStep(Math.min(4, Math.max(1, step)));
+  const selectableDates = Array.from({ length: 30 }, (_, index) => addDays(today, index));
 
   return (
     <div className="min-h-screen bg-background">
@@ -351,141 +349,135 @@ function PublicBarbershop() {
             <form className="space-y-6" onSubmit={handleBooking}>
               {customerProfileBlocked && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">Não foi possível confirmar a vinculação do seu cadastro. Para proteger seus dados e evitar duplicidade, fale com a barbearia antes de continuar.</p>}
 
-              <div className="grid grid-cols-4 gap-2" aria-label="Etapas do agendamento">
-                {[
-                  { number: 1, label: "Serviço" },
-                  { number: 2, label: "Profissional" },
-                  { number: 3, label: "Data" },
-                  { number: 4, label: "Horário" },
-                ].map((step) => (
-                  <button key={step.number} type="button" onClick={() => goToStep(step.number)} className="group min-w-0 text-left" aria-current={bookingStep === step.number ? "step" : undefined}>
-                    <span className={`mb-2 block h-1.5 rounded-full transition-colors ${stepReady[step.number - 1] ? "bg-primary" : bookingStep === step.number ? "bg-primary/60" : "bg-muted"}`} />
-                    <span className={`text-xs font-medium ${bookingStep === step.number ? "text-foreground" : "text-muted-foreground"}`}>{step.number}. {step.label}</span>
-                  </button>
-                ))}
-              </div>
-
-              {bookingStep === 1 && (
+              <div className="space-y-8">
                 <section className="space-y-3" aria-labelledby="booking-service-title">
-                  <div>
-                    <h3 id="booking-service-title" className="text-lg font-semibold">Qual serviço você deseja?</h3>
-                    <p className="text-sm text-muted-foreground">Escolha uma opção para continuar.</p>
+                  <div className="flex items-end justify-between gap-3">
+                    <div>
+                      <h3 id="booking-service-title" className="text-lg font-semibold">Escolha seu serviço</h3>
+                      <p className="text-sm text-muted-foreground">O que vamos fazer hoje?</p>
+                    </div>
+                    <span className="text-xs text-muted-foreground">Deslize →</span>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="-mx-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-2 pb-3 [scrollbar-width:thin]" role="region" aria-label="Serviços; deslize horizontalmente para navegar">
                     {services.map((service) => {
                       const selected = serviceId === service.id;
                       const photo = getCatalogPhotoUrl(service.photo_url, shop.id, "service", service.id);
                       return (
-                        <button key={service.id} type="button" onClick={() => { setServiceId(service.id); setTime(""); }} aria-pressed={selected} className={`flex min-h-24 items-center gap-3 rounded-xl border p-3 text-left transition-all hover:border-primary hover:bg-primary/5 ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border"}`}>
-                          <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
-                            {photo ? <img src={photo} alt="" className="h-full w-full object-cover" loading="lazy" /> : <Scissors className="h-6 w-6 text-muted-foreground" />}
+                        <button key={service.id} type="button" onClick={() => { setServiceId(service.id); setTime(""); setBookingError(""); }} aria-pressed={selected} className={\`w-[min(76vw,250px)] min-w-[min(76vw,250px)] snap-start overflow-hidden rounded-2xl border text-left transition-all hover:border-primary \${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border bg-card"}\`}>
+                          <span className="block h-32 overflow-hidden bg-muted">
+                            {photo ? <img src={photo} alt="" className="h-full w-full object-cover" loading="lazy" /> : <span className="grid h-full place-items-center"><Scissors className="h-9 w-9 text-muted-foreground" /></span>}
                           </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block font-semibold">{service.name}</span>
-                            <span className="mt-1 block text-xs text-muted-foreground">{service.duration_minutes} minutos</span>
-                            <span className="mt-1 block text-sm font-semibold text-primary">{brl(Number(service.price))}</span>
+                          <span className="flex items-start justify-between gap-2 p-3">
+                            <span className="min-w-0">
+                              <span className="block font-semibold">{service.name}</span>
+                              <span className="mt-1 block text-xs text-muted-foreground">{service.duration_minutes} min</span>
+                              <span className="mt-2 block font-semibold text-primary">{brl(Number(service.price))}</span>
+                            </span>
+                            {selected && <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />}
                           </span>
-                          {selected && <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />}
                         </button>
                       );
                     })}
                   </div>
                 </section>
-              )}
 
-              {bookingStep === 2 && (
-                <section className="space-y-3" aria-labelledby="booking-barber-title">
-                  <div>
-                    <h3 id="booking-barber-title" className="text-lg font-semibold">Com quem deseja agendar?</h3>
-                    <p className="text-sm text-muted-foreground">Selecione o profissional de sua preferência.</p>
+                <section className={\`space-y-3 transition-opacity \${serviceId ? "opacity-100" : "opacity-55"}\`} aria-labelledby="booking-barber-title">
+                  <div className="flex items-end justify-between gap-3">
+                    <div>
+                      <h3 id="booking-barber-title" className="text-lg font-semibold">Escolha o profissional</h3>
+                      <p className="text-sm text-muted-foreground">{serviceId ? "Quem você prefere?" : "Escolha um serviço primeiro."}</p>
+                    </div>
+                    <span className="text-xs text-muted-foreground">Deslize →</span>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="-mx-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-2 pb-3 [scrollbar-width:thin]" role="region" aria-label="Profissionais; deslize horizontalmente para navegar">
                     {barbers.map((barber) => {
                       const selected = barberId === barber.id;
                       const photo = getCatalogPhotoUrl(barber.photo_url, shop.id, "barber", barber.id);
                       return (
-                        <button key={barber.id} type="button" onClick={() => { setBarberId(barber.id); setTime(""); }} aria-pressed={selected} className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all hover:border-primary hover:bg-primary/5 ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border"}`}>
-                          <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-muted">
-                            {photo ? <img src={photo} alt="" className="h-full w-full object-cover" loading="lazy" /> : <Users className="h-6 w-6 text-muted-foreground" />}
+                        <button key={barber.id} type="button" disabled={!serviceId} onClick={() => { setBarberId(barber.id); setTime(""); setBookingError(""); }} aria-pressed={selected} className={\`flex w-[min(64vw,190px)] min-w-[min(64vw,190px)] snap-start flex-col items-center rounded-2xl border p-4 text-center transition-all disabled:cursor-not-allowed \${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border bg-card hover:border-primary"}\`}>
+                          <span className="mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-muted">
+                            {photo ? <img src={photo} alt="" className="h-full w-full object-cover" loading="lazy" /> : <Users className="h-8 w-8 text-muted-foreground" />}
                           </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block font-semibold">{barber.name}</span>
-                            <span className="block text-sm text-muted-foreground">{barber.specialty || "Profissional"}</span>
-                          </span>
-                          {selected && <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />}
+                          <span className="font-semibold">{barber.name}</span>
+                          <span className="mt-1 text-xs text-muted-foreground">{barber.specialty || "Profissional"}</span>
+                          {selected && <CheckCircle2 className="mt-2 h-5 w-5 text-primary" />}
                         </button>
                       );
                     })}
                   </div>
                 </section>
-              )}
 
-              {bookingStep === 3 && (
-                <section className="space-y-3" aria-labelledby="booking-date-title">
+                <section className={\`space-y-3 transition-opacity \${barberId ? "opacity-100" : "opacity-55"}\`} aria-labelledby="booking-date-title">
                   <div>
-                    <h3 id="booking-date-title" className="text-lg font-semibold">Qual o melhor dia?</h3>
-                    <p className="text-sm text-muted-foreground">Escolha uma data nos próximos 60 dias.</p>
+                    <h3 id="booking-date-title" className="text-lg font-semibold">Qual dia fica melhor?</h3>
+                    <p className="text-sm text-muted-foreground">Arraste os dias para encontrar a melhor data.</p>
                   </div>
-                  <label className="block max-w-sm space-y-2 text-sm font-medium">
-                    Data do agendamento
-                    <Input type="date" required min={today} max={addDays(today, 60)} value={date} onChange={(event) => { setDate(event.target.value); setTime(""); }} />
+                  <div className="-mx-2 flex snap-x snap-mandatory gap-2 overflow-x-auto px-2 pb-3 [scrollbar-width:thin]" role="region" aria-label="Dias disponíveis para agendamento; deslize horizontalmente">
+                    {selectableDates.map((day) => {
+                      const selected = date === day;
+                      const parsed = new Date(\`\${day}T12:00:00\`);
+                      const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "America/Sao_Paulo" }).format(parsed).replace(".", "");
+                      return (
+                        <button key={day} type="button" disabled={!barberId} onClick={() => { setDate(day); setTime(""); setBookingError(""); }} aria-pressed={selected} className={\`flex min-w-[68px] snap-start flex-col items-center rounded-xl border px-3 py-3 transition-all disabled:cursor-not-allowed \${selected ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card hover:border-primary"}\`}>
+                          <span className="text-xs capitalize">{weekday}</span>
+                          <span className="mt-1 text-xl font-bold">{day.slice(-2)}</span>
+                          <span className="text-[11px]">{new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "America/Sao_Paulo" }).format(parsed).replace(".", "")}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                    <CalendarDays className="h-4 w-4" />
+                    <span>Ou escolha outra data:</span>
+                    <Input className="h-9 w-auto" type="date" min={today} max={addDays(today, 60)} value={date} disabled={!barberId} onChange={(event) => { setDate(event.target.value); setTime(""); setBookingError(""); }} />
                   </label>
-                  {date && <p className="rounded-lg bg-muted/50 p-3 text-sm font-medium">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(`${date}T12:00:00`))}</p>}
                 </section>
-              )}
 
-              {bookingStep === 4 && (
-                <section className="space-y-3" aria-labelledby="booking-time-title">
-                  <div>
-                    <h3 id="booking-time-title" className="text-lg font-semibold">Escolha um horário</h3>
-                    <p className="text-sm text-muted-foreground">Os horários são atualizados conforme a agenda real.</p>
+                {date && (
+                  <section className="space-y-3" aria-labelledby="booking-time-title">
+                    <div>
+                      <h3 id="booking-time-title" className="text-lg font-semibold">Horários disponíveis</h3>
+                      <p className="text-sm text-muted-foreground">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(\`\${date}T12:00:00\`))}</p>
+                    </div>
+                    {slotsQuery.isFetching ? <div className="rounded-lg border p-5 text-center text-sm text-muted-foreground">Consultando a agenda...</div>
+                      : slotsQuery.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar os horários. Atualize a página e tente novamente.</p>
+                      : slotsQuery.data?.length ? (
+                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                          {slotsQuery.data.map((slot) => (
+                            <button key={slot.slot_time} type="button" onClick={() => { setTime(slot.slot_time); setBookingError(""); }} aria-pressed={time === slot.slot_time} className={\`min-h-12 rounded-xl border px-3 py-3 text-sm font-semibold transition-colors \${time === slot.slot_time ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-input hover:border-primary hover:bg-primary/5"}\`}>
+                              {slot.slot_time}
+                            </button>
+                          ))}
+                        </div>
+                      ) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Não há horários livres neste dia. Experimente outra data.</p>}
+                  </section>
+                )}
+
+                {(selectedService || selectedBarber || date || time) && (
+                  <div className="rounded-xl border bg-muted/30 p-4 text-sm">
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="font-semibold">Seu agendamento</span>
+                      <span className="text-xs text-muted-foreground">Resumo</span>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex justify-between gap-3"><span className="text-muted-foreground">Serviço</span><span className="text-right font-medium">{selectedService?.name ?? "A selecionar"}</span></div>
+                      <div className="flex justify-between gap-3"><span className="text-muted-foreground">Profissional</span><span className="text-right font-medium">{selectedBarber?.name ?? "A selecionar"}</span></div>
+                      <div className="flex justify-between gap-3"><span className="text-muted-foreground">Data e horário</span><span className="text-right font-medium">{date ? \`\${date.split("-").reverse().join("/")}\${time ? \` às \${time}\` : ""}\` : "A selecionar"}</span></div>
+                      <div className="flex justify-between border-t pt-3"><span className="font-semibold">Total</span><span className="font-display text-lg font-semibold text-primary">{selectedService ? brl(Number(selectedService.price)) : "—"}</span></div>
+                    </div>
                   </div>
-                  {slotsQuery.isFetching ? <div className="rounded-lg border p-5 text-center text-sm text-muted-foreground">Consultando a agenda...</div>
-                    : slotsQuery.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar os horários. Atualize a página e tente novamente.</p>
-                    : slotsQuery.data?.length ? (
-                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                        {slotsQuery.data.map((slot) => (
-                          <button key={slot.slot_time} type="button" onClick={() => setTime(slot.slot_time)} aria-pressed={time === slot.slot_time} className={`min-h-12 rounded-lg border px-3 py-3 text-sm font-semibold transition-colors ${time === slot.slot_time ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-input hover:border-primary hover:bg-primary/5"}`}>
-                            {slot.slot_time}
-                          </button>
-                        ))}
-                      </div>
-                    ) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Não há horários livres nesta data. Volte e escolha outro dia.</p>}
-                </section>
-              )}
+                )}
 
-              {bookingError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{bookingError}</p>}
-
-              <div className="rounded-xl border bg-muted/30 p-4 text-sm">
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="font-semibold">Resumo do agendamento</span>
-                  <span className="text-xs text-muted-foreground">Etapa {bookingStep} de 4</span>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Serviço</span><span className="text-right font-medium">{selectedService?.name ?? "A selecionar"}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Profissional</span><span className="text-right font-medium">{selectedBarber?.name ?? "A selecionar"}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Data e horário</span><span className="text-right font-medium">{date ? `${date.split("-").reverse().join("/")}${time ? ` às ${time}` : ""}` : "A selecionar"}</span></div>
-                  <div className="flex justify-between border-t pt-3"><span className="font-semibold">Total</span><span className="font-display text-lg font-semibold text-primary">{selectedService ? brl(Number(selectedService.price)) : "—"}</span></div>
-                </div>
-              </div>
-
-              {!customerUser && bookingStep === 4 && time && (
-                <p className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">
-                  Para confirmar a reserva, entre ou crie sua conta. Sua seleção será preservada.
-                </p>
-              )}
-
-              <div className="flex gap-2">
-                {bookingStep > 1 && <Button type="button" variant="outline" className="flex-1" onClick={() => goToStep(bookingStep - 1)}>Voltar</Button>}
-                {bookingStep < 4 ? (
-                  <Button type="button" className="flex-1" disabled={!stepReady[bookingStep - 1]} onClick={() => goToStep(bookingStep + 1)}>Continuar</Button>
-                ) : (
-                  <Button type="submit" className="flex-1" disabled={submitting || (Boolean(customerUser) && customerProfileBlocked) || !serviceId || !barberId || !date || !time || (Boolean(customerUser) && (!customerName.trim() || customerPhone.replace(/\D/g, "").length < 10)) || slotsQuery.isFetching}>
+                {!customerUser && time && (
+                  <p className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">Só falta entrar ou criar sua conta para confirmar. Suas escolhas ficam salvas.</p>
+                )}
+                {time && (
+                  <Button type="submit" className="w-full" disabled={submitting || (Boolean(customerUser) && customerProfileBlocked) || !serviceId || !barberId || !date || !time || (Boolean(customerUser) && (!customerName.trim() || customerPhone.replace(/\D/g, "").length < 10)) || slotsQuery.isFetching}>
                     {submitting ? "Confirmando..." : customerUser ? "Confirmar agendamento" : "Entrar para confirmar"}
                   </Button>
                 )}
               </div>
-              <p className="text-center text-xs text-muted-foreground">Você poderá consultar seu agendamento em Minha Conta.</p>
+              
             </form>
           )}
         </section>

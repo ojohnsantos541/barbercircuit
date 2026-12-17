@@ -74,6 +74,7 @@ function PublicBarbershop() {
   const [bookingError, setBookingError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [shopInactive, setShopInactive] = useState(false);
+  const [bookingStep, setBookingStep] = useState(1);
 
   // Restore the public booking selection after the customer signs in.
   useEffect(() => {
@@ -277,6 +278,8 @@ function PublicBarbershop() {
   const weekdays = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
   const selectedService = services.find((service) => service.id === serviceId);
   const selectedBarber = barbers.find((barber) => barber.id === barberId);
+  const stepReady = [Boolean(serviceId), Boolean(barberId), Boolean(date), Boolean(time)];
+  const goToStep = (step: number) => setBookingStep(Math.min(4, Math.max(1, step)));
 
   return (
     <div className="min-h-screen bg-background">
@@ -345,64 +348,144 @@ function PublicBarbershop() {
           ) : services.length === 0 || barbers.length === 0 ? (
             <div className="rounded-lg border p-4 text-sm text-muted-foreground">Esta barbearia ainda não possui serviços ou profissionais ativos para agendamento.</div>
           ) : (
-            <form className="space-y-5" onSubmit={handleBooking}>
+            <form className="space-y-6" onSubmit={handleBooking}>
               {customerProfileBlocked && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">Não foi possível confirmar a vinculação do seu cadastro. Para proteger seus dados e evitar duplicidade, fale com a barbearia antes de continuar.</p>}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block space-y-2 text-sm font-medium">
-                  Serviço
-                  <select required value={serviceId} onChange={(event) => { setServiceId(event.target.value); setTime(""); }} className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
-                    <option value="">Selecione um serviço</option>
-                    {services.map((service) => <option key={service.id} value={service.id}>{service.name} · {brl(Number(service.price))} · {service.duration_minutes} min</option>)}
-                  </select>
-                </label>
-                <label className="block space-y-2 text-sm font-medium">
-                  Profissional
-                  <select required value={barberId} onChange={(event) => { setBarberId(event.target.value); setTime(""); }} className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
-                    <option value="">Selecione um profissional</option>
-                    {barbers.map((barber) => <option key={barber.id} value={barber.id}>{barber.name}</option>)}
-                  </select>
-                </label>
+
+              <div className="grid grid-cols-4 gap-2" aria-label="Etapas do agendamento">
+                {[
+                  { number: 1, label: "Serviço" },
+                  { number: 2, label: "Profissional" },
+                  { number: 3, label: "Data" },
+                  { number: 4, label: "Horário" },
+                ].map((step) => (
+                  <button key={step.number} type="button" onClick={() => goToStep(step.number)} className="group min-w-0 text-left" aria-current={bookingStep === step.number ? "step" : undefined}>
+                    <span className={`mb-2 block h-1.5 rounded-full transition-colors ${stepReady[step.number - 1] ? "bg-primary" : bookingStep === step.number ? "bg-primary/60" : "bg-muted"}`} />
+                    <span className={`text-xs font-medium ${bookingStep === step.number ? "text-foreground" : "text-muted-foreground"}`}>{step.number}. {step.label}</span>
+                  </button>
+                ))}
               </div>
 
-              <label className="block max-w-xs space-y-2 text-sm font-medium">
-                Data
-                <Input type="date" required min={today} max={addDays(today, 60)} value={date} onChange={(event) => { setDate(event.target.value); setTime(""); }} />
-                <span className="block text-xs font-normal text-muted-foreground">Disponibilidade para os próximos 60 dias.</span>
-              </label>
+              {bookingStep === 1 && (
+                <section className="space-y-3" aria-labelledby="booking-service-title">
+                  <div>
+                    <h3 id="booking-service-title" className="text-lg font-semibold">Qual serviço você deseja?</h3>
+                    <p className="text-sm text-muted-foreground">Escolha uma opção para continuar.</p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {services.map((service) => {
+                      const selected = serviceId === service.id;
+                      const photo = getCatalogPhotoUrl(service.photo_url, shop.id, "service", service.id);
+                      return (
+                        <button key={service.id} type="button" onClick={() => { setServiceId(service.id); setTime(""); }} aria-pressed={selected} className={`flex min-h-24 items-center gap-3 rounded-xl border p-3 text-left transition-all hover:border-primary hover:bg-primary/5 ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border"}`}>
+                          <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
+                            {photo ? <img src={photo} alt="" className="h-full w-full object-cover" loading="lazy" /> : <Scissors className="h-6 w-6 text-muted-foreground" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-semibold">{service.name}</span>
+                            <span className="mt-1 block text-xs text-muted-foreground">{service.duration_minutes} minutos</span>
+                            <span className="mt-1 block text-sm font-semibold text-primary">{brl(Number(service.price))}</span>
+                          </span>
+                          {selected && <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
 
-              {serviceId && barberId && date && (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-sm font-medium"><Clock3 className="h-4 w-4 text-primary" />Horários disponíveis</div>
-                  {slotsQuery.isFetching ? <p className="text-sm text-muted-foreground">Consultando a agenda...</p>
+              {bookingStep === 2 && (
+                <section className="space-y-3" aria-labelledby="booking-barber-title">
+                  <div>
+                    <h3 id="booking-barber-title" className="text-lg font-semibold">Com quem deseja agendar?</h3>
+                    <p className="text-sm text-muted-foreground">Selecione o profissional de sua preferência.</p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {barbers.map((barber) => {
+                      const selected = barberId === barber.id;
+                      const photo = getCatalogPhotoUrl(barber.photo_url, shop.id, "barber", barber.id);
+                      return (
+                        <button key={barber.id} type="button" onClick={() => { setBarberId(barber.id); setTime(""); }} aria-pressed={selected} className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all hover:border-primary hover:bg-primary/5 ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border"}`}>
+                          <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-muted">
+                            {photo ? <img src={photo} alt="" className="h-full w-full object-cover" loading="lazy" /> : <Users className="h-6 w-6 text-muted-foreground" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-semibold">{barber.name}</span>
+                            <span className="block text-sm text-muted-foreground">{barber.specialty || "Profissional"}</span>
+                          </span>
+                          {selected && <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {bookingStep === 3 && (
+                <section className="space-y-3" aria-labelledby="booking-date-title">
+                  <div>
+                    <h3 id="booking-date-title" className="text-lg font-semibold">Qual o melhor dia?</h3>
+                    <p className="text-sm text-muted-foreground">Escolha uma data nos próximos 60 dias.</p>
+                  </div>
+                  <label className="block max-w-sm space-y-2 text-sm font-medium">
+                    Data do agendamento
+                    <Input type="date" required min={today} max={addDays(today, 60)} value={date} onChange={(event) => { setDate(event.target.value); setTime(""); }} />
+                  </label>
+                  {date && <p className="rounded-lg bg-muted/50 p-3 text-sm font-medium">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(`${date}T12:00:00`))}</p>}
+                </section>
+              )}
+
+              {bookingStep === 4 && (
+                <section className="space-y-3" aria-labelledby="booking-time-title">
+                  <div>
+                    <h3 id="booking-time-title" className="text-lg font-semibold">Escolha um horário</h3>
+                    <p className="text-sm text-muted-foreground">Os horários são atualizados conforme a agenda real.</p>
+                  </div>
+                  {slotsQuery.isFetching ? <div className="rounded-lg border p-5 text-center text-sm text-muted-foreground">Consultando a agenda...</div>
                     : slotsQuery.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar os horários. Atualize a página e tente novamente.</p>
                     : slotsQuery.data?.length ? (
-                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                         {slotsQuery.data.map((slot) => (
-                          <button key={slot.slot_time} type="button" onClick={() => setTime(slot.slot_time)} aria-pressed={time === slot.slot_time} className={`rounded-md border px-3 py-2.5 text-sm font-medium transition-colors ${time === slot.slot_time ? "border-primary bg-primary text-primary-foreground" : "border-input hover:border-primary hover:bg-primary/5"}`}>
+                          <button key={slot.slot_time} type="button" onClick={() => setTime(slot.slot_time)} aria-pressed={time === slot.slot_time} className={`min-h-12 rounded-lg border px-3 py-3 text-sm font-semibold transition-colors ${time === slot.slot_time ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-input hover:border-primary hover:bg-primary/5"}`}>
                             {slot.slot_time}
                           </button>
                         ))}
                       </div>
-                    ) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Não há horários livres nesta data. Escolha outro dia ou fale com a barbearia.</p>}
-                </div>
+                    ) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Não há horários livres nesta data. Volte e escolha outro dia.</p>}
+                </section>
               )}
 
               {bookingError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{bookingError}</p>}
-              <div className="rounded-lg bg-muted/40 p-4 text-sm">
-                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Serviço</span><span className="text-right font-medium">{selectedService?.name ?? "Não selecionado"}</span></div>
-                <div className="mt-2 flex justify-between gap-3"><span className="text-muted-foreground">Profissional</span><span className="text-right font-medium">{selectedBarber?.name ?? "Não selecionado"}</span></div>
-                <div className="mt-2 flex justify-between gap-3"><span className="text-muted-foreground">Horário</span><span className="text-right font-medium">{date && time ? `${date.split("-").reverse().join("/")} às ${time}` : "Não selecionado"}</span></div>
-                <div className="mt-3 flex justify-between border-t pt-3"><span className="font-semibold">Total</span><span className="font-display text-lg font-semibold text-primary">{selectedService ? brl(Number(selectedService.price)) : "—"}</span></div>
+
+              <div className="rounded-xl border bg-muted/30 p-4 text-sm">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="font-semibold">Resumo do agendamento</span>
+                  <span className="text-xs text-muted-foreground">Etapa {bookingStep} de 4</span>
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Serviço</span><span className="text-right font-medium">{selectedService?.name ?? "A selecionar"}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Profissional</span><span className="text-right font-medium">{selectedBarber?.name ?? "A selecionar"}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Data e horário</span><span className="text-right font-medium">{date ? `${date.split("-").reverse().join("/")}${time ? ` às ${time}` : ""}` : "A selecionar"}</span></div>
+                  <div className="flex justify-between border-t pt-3"><span className="font-semibold">Total</span><span className="font-display text-lg font-semibold text-primary">{selectedService ? brl(Number(selectedService.price)) : "—"}</span></div>
+                </div>
               </div>
-              {!customerUser && (
+
+              {!customerUser && bookingStep === 4 && time && (
                 <p className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">
-                  Você pode consultar os horários sem entrar. Para confirmar a reserva, entre ou crie sua conta; sua seleção será preservada.
+                  Para confirmar a reserva, entre ou crie sua conta. Sua seleção será preservada.
                 </p>
               )}
-              <Button type="submit" className="w-full" disabled={submitting || (Boolean(customerUser) && customerProfileBlocked) || !serviceId || !barberId || !date || !time || (Boolean(customerUser) && (!customerName.trim() || customerPhone.replace(/\D/g, "").length < 10)) || slotsQuery.isFetching}>
-                {submitting ? "Confirmando..." : customerUser ? "Confirmar agendamento" : "Entrar para confirmar agendamento"}
-              </Button>
-              <p className="text-center text-xs text-muted-foreground">O agendamento ficará vinculado à sua conta BarberCircuit e poderá ser consultado em Minha Conta.</p>
+
+              <div className="flex gap-2">
+                {bookingStep > 1 && <Button type="button" variant="outline" className="flex-1" onClick={() => goToStep(bookingStep - 1)}>Voltar</Button>}
+                {bookingStep < 4 ? (
+                  <Button type="button" className="flex-1" disabled={!stepReady[bookingStep - 1]} onClick={() => goToStep(bookingStep + 1)}>Continuar</Button>
+                ) : (
+                  <Button type="submit" className="flex-1" disabled={submitting || (Boolean(customerUser) && customerProfileBlocked) || !serviceId || !barberId || !date || !time || (Boolean(customerUser) && (!customerName.trim() || customerPhone.replace(/\D/g, "").length < 10)) || slotsQuery.isFetching}>
+                    {submitting ? "Confirmando..." : customerUser ? "Confirmar agendamento" : "Entrar para confirmar"}
+                  </Button>
+                )}
+              </div>
+              <p className="text-center text-xs text-muted-foreground">Você poderá consultar seu agendamento em Minha Conta.</p>
             </form>
           )}
         </section>

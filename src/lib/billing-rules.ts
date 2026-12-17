@@ -38,6 +38,11 @@ export function assertCourtesyCanChangeWithoutAsaas(row: { asaas_subscription_id
   }
 }
 
+// Reserve time for an in-flight Asaas request and final persistence before the workflow timeout.
+export function assertReconciliationTimeRemaining(deadlineAt: number, now = Date.now(), reserveMs = 25_000) {
+  if (now + reserveMs >= deadlineAt) throw new Error('Reconciliation time budget exceeded');
+}
+
 export function validTaxId(input: string): boolean {
   const digits = input.replace(/\D/g, '');
   if (/^(\d)\1+$/.test(digits)) return false;

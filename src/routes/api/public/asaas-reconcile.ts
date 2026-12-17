@@ -13,6 +13,7 @@ function safeErrorDetails(error: unknown) {
     /^Could not [a-z ]+$/i,
     /^Reconciliation [a-z ]+ failed$/i,
     /^Disputes [a-z ]+ failed$/i,
+    /^Reconciliation time budget exceeded$/i,
   ];
 
   const safeMessage = safeMessagePatterns.find((pattern) => pattern.test(message))?.exec(message)?.[0];

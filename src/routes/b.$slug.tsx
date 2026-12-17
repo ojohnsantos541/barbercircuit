@@ -74,6 +74,7 @@ function PublicBarbershop() {
   const [bookingError, setBookingError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [shopInactive, setShopInactive] = useState(false);
+  const [bookingStep, setBookingStep] = useState(1);
 
   // Restore the public booking selection after the customer signs in.
   useEffect(() => {
@@ -277,7 +278,6 @@ function PublicBarbershop() {
   const weekdays = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
   const selectedService = services.find((service) => service.id === serviceId);
   const selectedBarber = barbers.find((barber) => barber.id === barberId);
-  const [bookingStep, setBookingStep] = useState(1);
   const stepReady = [Boolean(serviceId), Boolean(barberId), Boolean(date), Boolean(time)];
   const goToStep = (step: number) => setBookingStep(Math.min(4, Math.max(1, step)));
 

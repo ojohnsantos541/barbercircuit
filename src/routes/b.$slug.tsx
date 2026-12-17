@@ -363,7 +363,7 @@ function PublicBarbershop() {
                       const selected = serviceId === service.id;
                       const photo = getCatalogPhotoUrl(service.photo_url, shop.id, "service", service.id);
                       return (
-                        <button key={service.id} type="button" onClick={() => { setServiceId(service.id); setTime(""); setBookingError(""); }} aria-pressed={selected} className={\`w-[min(76vw,250px)] min-w-[min(76vw,250px)] snap-start overflow-hidden rounded-2xl border text-left transition-all hover:border-primary \${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border bg-card"}\`}>
+                        <button key={service.id} type="button" onClick={() => { setServiceId(service.id); setTime(""); setBookingError(""); }} aria-pressed={selected} className={`w-[min(76vw,250px)] min-w-[min(76vw,250px)] snap-start overflow-hidden rounded-2xl border text-left transition-all hover:border-primary ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border bg-card"}`}>
                           <span className="block h-32 overflow-hidden bg-muted">
                             {photo ? <img src={photo} alt="" className="h-full w-full object-cover" loading="lazy" /> : <span className="grid h-full place-items-center"><Scissors className="h-9 w-9 text-muted-foreground" /></span>}
                           </span>
@@ -381,7 +381,7 @@ function PublicBarbershop() {
                   </div>
                 </section>
 
-                <section className={\`space-y-3 transition-opacity \${serviceId ? "opacity-100" : "opacity-55"}\`} aria-labelledby="booking-barber-title">
+                <section className={`space-y-3 transition-opacity ${serviceId ? "opacity-100" : "opacity-55"}`} aria-labelledby="booking-barber-title">
                   <div className="flex items-end justify-between gap-3">
                     <div>
                       <h3 id="booking-barber-title" className="text-lg font-semibold">Escolha o profissional</h3>
@@ -394,7 +394,7 @@ function PublicBarbershop() {
                       const selected = barberId === barber.id;
                       const photo = getCatalogPhotoUrl(barber.photo_url, shop.id, "barber", barber.id);
                       return (
-                        <button key={barber.id} type="button" disabled={!serviceId} onClick={() => { setBarberId(barber.id); setTime(""); setBookingError(""); }} aria-pressed={selected} className={\`flex w-[min(64vw,190px)] min-w-[min(64vw,190px)] snap-start flex-col items-center rounded-2xl border p-4 text-center transition-all disabled:cursor-not-allowed \${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border bg-card hover:border-primary"}\`}>
+                        <button key={barber.id} type="button" disabled={!serviceId} onClick={() => { setBarberId(barber.id); setTime(""); setBookingError(""); }} aria-pressed={selected} className={`flex w-[min(64vw,190px)] min-w-[min(64vw,190px)] snap-start flex-col items-center rounded-2xl border p-4 text-center transition-all disabled:cursor-not-allowed ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border bg-card hover:border-primary"}`}>
                           <span className="mb-3 grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-muted">
                             {photo ? <img src={photo} alt="" className="h-full w-full object-cover" loading="lazy" /> : <Users className="h-8 w-8 text-muted-foreground" />}
                           </span>
@@ -407,7 +407,7 @@ function PublicBarbershop() {
                   </div>
                 </section>
 
-                <section className={\`space-y-3 transition-opacity \${barberId ? "opacity-100" : "opacity-55"}\`} aria-labelledby="booking-date-title">
+                <section className={`space-y-3 transition-opacity ${barberId ? "opacity-100" : "opacity-55"}`} aria-labelledby="booking-date-title">
                   <div>
                     <h3 id="booking-date-title" className="text-lg font-semibold">Qual dia fica melhor?</h3>
                     <p className="text-sm text-muted-foreground">Arraste os dias para encontrar a melhor data.</p>
@@ -415,10 +415,10 @@ function PublicBarbershop() {
                   <div className="-mx-2 flex snap-x snap-mandatory gap-2 overflow-x-auto px-2 pb-3 [scrollbar-width:thin]" role="region" aria-label="Dias disponíveis para agendamento; deslize horizontalmente">
                     {selectableDates.map((day) => {
                       const selected = date === day;
-                      const parsed = new Date(\`\${day}T12:00:00\`);
+                      const parsed = new Date(`${day}T12:00:00`);
                       const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "America/Sao_Paulo" }).format(parsed).replace(".", "");
                       return (
-                        <button key={day} type="button" disabled={!barberId} onClick={() => { setDate(day); setTime(""); setBookingError(""); }} aria-pressed={selected} className={\`flex min-w-[68px] snap-start flex-col items-center rounded-xl border px-3 py-3 transition-all disabled:cursor-not-allowed \${selected ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card hover:border-primary"}\`}>
+                        <button key={day} type="button" disabled={!barberId} onClick={() => { setDate(day); setTime(""); setBookingError(""); }} aria-pressed={selected} className={`flex min-w-[68px] snap-start flex-col items-center rounded-xl border px-3 py-3 transition-all disabled:cursor-not-allowed ${selected ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card hover:border-primary"}`}>
                           <span className="text-xs capitalize">{weekday}</span>
                           <span className="mt-1 text-xl font-bold">{day.slice(-2)}</span>
                           <span className="text-[11px]">{new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "America/Sao_Paulo" }).format(parsed).replace(".", "")}</span>
@@ -437,14 +437,14 @@ function PublicBarbershop() {
                   <section className="space-y-3" aria-labelledby="booking-time-title">
                     <div>
                       <h3 id="booking-time-title" className="text-lg font-semibold">Horários disponíveis</h3>
-                      <p className="text-sm text-muted-foreground">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(\`\${date}T12:00:00\`))}</p>
+                      <p className="text-sm text-muted-foreground">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(`${date}T12:00:00`))}</p>
                     </div>
                     {slotsQuery.isFetching ? <div className="rounded-lg border p-5 text-center text-sm text-muted-foreground">Consultando a agenda...</div>
                       : slotsQuery.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar os horários. Atualize a página e tente novamente.</p>
                       : slotsQuery.data?.length ? (
                         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                           {slotsQuery.data.map((slot) => (
-                            <button key={slot.slot_time} type="button" onClick={() => { setTime(slot.slot_time); setBookingError(""); }} aria-pressed={time === slot.slot_time} className={\`min-h-12 rounded-xl border px-3 py-3 text-sm font-semibold transition-colors \${time === slot.slot_time ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-input hover:border-primary hover:bg-primary/5"}\`}>
+                            <button key={slot.slot_time} type="button" onClick={() => { setTime(slot.slot_time); setBookingError(""); }} aria-pressed={time === slot.slot_time} className={`min-h-12 rounded-xl border px-3 py-3 text-sm font-semibold transition-colors ${time === slot.slot_time ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-input hover:border-primary hover:bg-primary/5"}`}>
                               {slot.slot_time}
                             </button>
                           ))}
@@ -462,7 +462,7 @@ function PublicBarbershop() {
                     <div className="space-y-2">
                       <div className="flex justify-between gap-3"><span className="text-muted-foreground">Serviço</span><span className="text-right font-medium">{selectedService?.name ?? "A selecionar"}</span></div>
                       <div className="flex justify-between gap-3"><span className="text-muted-foreground">Profissional</span><span className="text-right font-medium">{selectedBarber?.name ?? "A selecionar"}</span></div>
-                      <div className="flex justify-between gap-3"><span className="text-muted-foreground">Data e horário</span><span className="text-right font-medium">{date ? \`\${date.split("-").reverse().join("/")}\${time ? \` às \${time}\` : ""}\` : "A selecionar"}</span></div>
+                      <div className="flex justify-between gap-3"><span className="text-muted-foreground">Data e horário</span><span className="text-right font-medium">{date ? `${date.split("-").reverse().join("/")}${time ? ` às ${time}` : ""}` : "A selecionar"}</span></div>
                       <div className="flex justify-between border-t pt-3"><span className="font-semibold">Total</span><span className="font-display text-lg font-semibold text-primary">{selectedService ? brl(Number(selectedService.price)) : "—"}</span></div>
                     </div>
                   </div>

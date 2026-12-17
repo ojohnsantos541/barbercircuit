@@ -124,6 +124,7 @@ export async function processPendingAsaasWebhookEvents(limit = 25, deadlineAt?: 
     if (claim.error) throw new Error('Could not claim webhook delivery');
     if (!claim.data) continue;
     try {
+      ensureReconciliationTime(deadlineAt, 'webhook_inbox');
       await processAsaasWebhookEvent(item as WebhookInboxEvent);
       const done = await db.from('billing_webhook_inbox').update({
         status: 'processed', processed_at: new Date().toISOString(), last_error: null, updated_at: new Date().toISOString(),

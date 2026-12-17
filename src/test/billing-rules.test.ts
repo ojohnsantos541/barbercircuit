@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { assertCourtesyCanChangeWithoutAsaas, billingAccess, billingPlans, coverageUntil, safeAsaasUrl } from "@/lib/billing-rules";
+import { assertCourtesyCanChangeWithoutAsaas, assertReconciliationTimeRemaining, billingAccess, billingPlans, coverageUntil, safeAsaasUrl } from "@/lib/billing-rules";
+
+describe("limite de tempo da conciliação", () => {
+  it("permite iniciar uma etapa quando há margem para concluir a requisição em andamento", () => {
+    expect(() => assertReconciliationTimeRemaining(100_000, 50_000, 25_000)).not.toThrow();
+  });
+
+  it("interrompe novas etapas quando a margem reservada foi consumida", () => {
+    expect(() => assertReconciliationTimeRemaining(100_000, 75_000, 25_000)).toThrow("Reconciliation time budget exceeded");
+    expect(() => assertReconciliationTimeRemaining(100_000, 80_000, 25_000)).toThrow("Reconciliation time budget exceeded");
+  });
+});
 
 describe("planos BarberCircuit", () => {
   it("mantém os preços e ciclos aprovados", () => {

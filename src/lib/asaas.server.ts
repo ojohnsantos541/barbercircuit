@@ -55,12 +55,12 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
   const apiBaseUrl = getAsaasApiBaseUrl();
   let response: Response;
   let requestPhase = 'prepare_request';
+  let fallbackTimeout: ReturnType<typeof setTimeout> | undefined;
   try {
     requestPhase = 'create_timeout_signal';
     // Some hosted runtimes do not implement AbortSignal.timeout. Do not let
     // that optional API prevent the Asaas request from being sent.
     let timeoutSignal: AbortSignal | undefined;
-    let fallbackTimeout: ReturnType<typeof setTimeout> | undefined;
     if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
       timeoutSignal = AbortSignal.timeout(20000);
     } else {

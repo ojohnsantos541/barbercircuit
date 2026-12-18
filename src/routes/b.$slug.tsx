@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -74,6 +74,7 @@ function PublicBarbershop() {
   const [bookingError, setBookingError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [shopInactive, setShopInactive] = useState(false);
+  const automaticBookingAttemptRef = useRef<string | null>(null);
 
   // Restore the public booking selection after the customer signs in.
   useEffect(() => {
@@ -220,19 +221,9 @@ function PublicBarbershop() {
     refetchOnWindowFocus: true,
   });
 
-  async function handleBooking(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function confirmBooking() {
+    if (!customerUser || submitting || booking) return;
     setBookingError("");
-    if (!customerUser) {
-      const destination = new URL(`/b/${slug}`, window.location.origin);
-      destination.searchParams.set("service", serviceId);
-      destination.searchParams.set("barber", barberId);
-      destination.searchParams.set("date", date);
-      destination.searchParams.set("time", time);
-      if (customerIsShopOwner) await supabase.auth.signOut();
-      window.location.assign(`/cliente/entrar?redirect=${encodeURIComponent(destination.pathname + destination.search)}`);
-      return;
-    }
     setSubmitting(true);
     try {
       if (customerProfileBlocked) {
@@ -252,6 +243,9 @@ function PublicBarbershop() {
       if (!confirmed) throw new Error("Não foi possível confirmar o agendamento. Escolha outro horário.");
       setBooking(confirmed);
       setTime("");
+      const cleanUrl = new URL(window.location.href);
+      ["service", "barber", "date", "time"].forEach((key) => cleanUrl.searchParams.delete(key));
+      window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
       await slotsQuery.refetch();
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "";
@@ -265,6 +259,32 @@ function PublicBarbershop() {
       setSubmitting(false);
     }
   }
+
+  async function handleBooking(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBookingError("");
+    if (!customerUser) {
+      const destination = new URL(`/b/${slug}`, window.location.origin);
+      destination.searchParams.set("service", serviceId);
+      destination.searchParams.set("barber", barberId);
+      destination.searchParams.set("date", date);
+      destination.searchParams.set("time", time);
+      if (customerIsShopOwner) await supabase.auth.signOut();
+      window.location.assign(`/cliente/entrar?redirect=${encodeURIComponent(destination.pathname + destination.search)}`);
+      return;
+    }
+    await confirmBooking();
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const hasRestoredIntent = ["service", "barber", "date", "time"].every((key) => Boolean(params.get(key)));
+    if (!hasRestoredIntent || !customerUser || customerProfileBlocked || !serviceId || !barberId || !date || !time || booking || submitting) return;
+    const intentKey = [customerUser.id, slug, serviceId, barberId, date, time].join(":");
+    if (automaticBookingAttemptRef.current === intentKey) return;
+    automaticBookingAttemptRef.current = intentKey;
+    void confirmBooking();
+  }, [confirmBooking, customerUser, customerProfileBlocked, serviceId, barberId, date, time, booking, submitting, slug]);
 
   if (isPending) return <main className="grid min-h-screen place-items-center p-6 text-muted-foreground">Carregando barbearia...</main>;
   if (error) return <main className="grid min-h-screen place-items-center p-6"><div role="alert" className="panel max-w-lg p-8 text-center text-destructive">{error instanceof Error ? error.message : "Não foi possível carregar esta página."}</div></main>;

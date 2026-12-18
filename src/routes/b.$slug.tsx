@@ -284,7 +284,7 @@ function PublicBarbershop() {
     if (automaticBookingAttemptRef.current === intentKey) return;
     automaticBookingAttemptRef.current = intentKey;
     void confirmBooking();
-  }, [customerUser, customerProfileBlocked, serviceId, barberId, date, time, booking, submitting, slug]);
+  }, [confirmBooking, customerUser, customerProfileBlocked, serviceId, barberId, date, time, booking, submitting, slug]);
 
   if (isPending) return <main className="grid min-h-screen place-items-center p-6 text-muted-foreground">Carregando barbearia...</main>;
   if (error) return <main className="grid min-h-screen place-items-center p-6"><div role="alert" className="panel max-w-lg p-8 text-center text-destructive">{error instanceof Error ? error.message : "Não foi possível carregar esta página."}</div></main>;

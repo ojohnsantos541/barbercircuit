@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { billingPlans, billingStatusLabels } from "@/lib/billing-rules";
 import { brl, dateBR } from "@/lib/format";
-import { checkMyBilling, createMyHostedPaymentLink, createMyPixSubscription, getMyBilling, getMyPixCode } from "@/lib/billing.functions";
+import { checkMyBilling, createMyCustomerChoiceSubscription, createMyPixSubscription, getMyBilling, getMyPixCode } from "@/lib/billing.functions";
 
 export const Route = createFileRoute("/_authenticated/painel/assinatura")({
   head: () => ({ meta: [{ title: "Assinatura — BarberCircuit" }, { name: "description", content: "Consulte seu plano, pagamentos e período de teste." }] }),
@@ -22,12 +22,11 @@ function SubscriptionPage() {
   const [plan, setPlan] = useState<"monthly" | "yearly">("monthly");
   const [cpfCnpj, setCpfCnpj] = useState("");
   const [documentType, setDocumentType] = useState<"cpf" | "cnpj">("cpf");
-  const [billingType, setBillingType] = useState<"PIX" | "BOLETO" | "CREDIT_CARD">("PIX");
-  const documentDigits = cpfCnpj.replace(/\D/g, "");
+    const documentDigits = cpfCnpj.replace(/\D/g, "");
   const queryClient = useQueryClient();
   const getBilling = useServerFn(getMyBilling);
   const createPayment = useServerFn(createMyPixSubscription);
-  const createHostedPayment = useServerFn(createMyHostedPaymentLink);
+  const createCustomerChoicePayment = useServerFn(createMyCustomerChoiceSubscription);
   const checkPayment = useServerFn(checkMyBilling);
   const getPixCode = useServerFn(getMyPixCode);
 
@@ -38,7 +37,7 @@ function SubscriptionPage() {
   });
   const billing = billingQuery.data;
   const billingEnabled = billing?.billingEnabled === true;
-  const hostedPaymentLinksEnabled = billing?.hostedPaymentLinksEnabled === true;
+  const customerChoiceEnabled = billing?.customerChoiceEnabled === true;
   const subscription = billing?.ready ? billing.subscription : null;
   const pendingPayment = billing?.ready
     ? billing.payments.find((payment) => ["PENDING", "OVERDUE"].includes(payment.status))
@@ -46,7 +45,7 @@ function SubscriptionPage() {
   const pixQuery = useQuery({
     queryKey: ["my-billing-pix", pendingPayment?.asaas_payment_id],
     queryFn: () => getPixCode({ data: { paymentId: pendingPayment!.asaas_payment_id } }),
-    enabled: billingEnabled && !subscription?.asaas_payment_link_id && Boolean(pendingPayment?.asaas_payment_id),
+    enabled: billingEnabled && !customerChoiceEnabled && !subscription?.asaas_payment_link_id && Boolean(pendingPayment?.asaas_payment_id),
     staleTime: 60_000,
     retry: 1,
   });
@@ -60,16 +59,17 @@ function SubscriptionPage() {
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Não foi possível iniciar a assinatura."),
   });
-  const hostedPaymentMutation = useMutation({
-    mutationFn: () => createHostedPayment({ data: { plan, billingType } }),
+  const customerChoiceMutation = useMutation({
+    mutationFn: () => createCustomerChoicePayment({ data: { plan, cpfCnpj } }),
     onSuccess: async (result) => {
       if ("courtesy" in result && result.courtesy) {
         toast.info("A cortesia está ativa. Nenhuma cobrança será mantida.");
         await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
         return;
       }
-      if ("url" in result && result.url) window.location.assign(result.url);
-      else toast.error("O link de pagamento não está disponível. Atualize a página.");
+      await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
+      if ("invoiceUrl" in result && result.invoiceUrl) window.location.assign(result.invoiceUrl);
+      else toast.info("Sua assinatura foi preparada. Atualize a página para abrir a fatura quando o Asaas disponibilizá-la.");
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Não foi possível iniciar a contratação."),
   });
@@ -190,66 +190,34 @@ function SubscriptionPage() {
                   <p className="mt-2 text-xs text-muted-foreground">Equivale a 10 mensalidades, com 2 meses de economia.</p>
                 </button>
               </div>
-              <>{hostedPaymentLinksEnabled ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" />Forma de pagamento</CardTitle>
-                    <CardDescription>Escolha como deseja pagar. A finalização acontece no ambiente seguro do Asaas.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Forma de pagamento">
-                      {([
-                        { value: "PIX", label: "Pix", description: "Pagamento via Pix" },
-                        { value: "CREDIT_CARD", label: "Cartão de crédito", description: "Cobrança recorrente" },
-                        { value: "BOLETO", label: "Boleto", description: "Cobrança recorrente" },
-                      ] as const).map((method) => (
-                        <button key={method.value} type="button" onClick={() => setBillingType(method.value)} aria-pressed={billingType === method.value}
-                          className={`rounded-xl border p-3 text-left transition-colors ${billingType === method.value ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border bg-card hover:border-primary/50"}`}>
-                          <span className="flex items-center justify-between gap-2 text-sm font-semibold">{method.label}{billingType === method.value && <CheckCircle2 className="size-4 text-primary" />}</span>
-                          <span className="mt-1 block text-xs text-muted-foreground">{method.description}</span>
-                        </button>
-                      ))}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" />Identificação do titular</CardTitle>
+                  <CardDescription>Informe o CPF ou CNPJ do responsável pela assinatura. Você escolherá a forma de pagamento no ambiente seguro do Asaas.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="space-y-2">
+                    <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
+                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
+                      <Button type="button" variant={documentType === "cpf" ? "default" : "outline"} onClick={() => { setDocumentType("cpf"); setCpfCnpj(""); }} aria-pressed={documentType === "cpf"}>Pessoa física · CPF</Button>
+                      <Button type="button" variant={documentType === "cnpj" ? "default" : "outline"} onClick={() => { setDocumentType("cnpj"); setCpfCnpj(""); }} aria-pressed={documentType === "cnpj"}>Empresa · CNPJ</Button>
                     </div>
-                    <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
-                      <div className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Pagamento protegido pelo Asaas</div>
-                      <p className="mt-1 text-xs text-muted-foreground">Seus dados de pagamento serão informados diretamente ao Asaas. O BarberCircuit só libera a assinatura após validar a confirmação.</p>
-                    </div>
-                    <Button className="w-full sm:w-auto" onClick={() => hostedPaymentMutation.mutate()} disabled={!canStart || hostedPaymentMutation.isPending}>
-                      {hostedPaymentMutation.isPending ? "Preparando pagamento..." : `Continuar para pagamento · ${brl(billingPlans[plan].cents / 100)}`}
-                    </Button>
-                    <p className="text-xs text-muted-foreground">A cobrança será processada pela conta Asaas configurada pelo administrador.</p>
-                  </CardContent>
-                </Card>
-              ) : (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" />Identificação do titular</CardTitle>
-                    <CardDescription>Precisamos deste documento para registrar o responsável pela cobrança no Asaas. Informe apenas o documento do titular.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="space-y-2">
-                      <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
-                      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
-                        <Button type="button" variant={documentType === "cpf" ? "default" : "outline"} onClick={() => { setDocumentType("cpf"); setCpfCnpj(""); }} aria-pressed={documentType === "cpf"}>Pessoa física · CPF</Button>
-                        <Button type="button" variant={documentType === "cnpj" ? "default" : "outline"} onClick={() => { setDocumentType("cnpj"); setCpfCnpj(""); }} aria-pressed={documentType === "cnpj"}>Empresa · CNPJ</Button>
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
-                      <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
-                      <p className="text-xs text-muted-foreground">Usamos o documento somente para identificar o pagador e processar sua assinatura.</p>
-                    </div>
-                    <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
-                      <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="size-4 text-primary" />Pix disponível</div>
-                      <p className="mt-1 text-xs text-muted-foreground">No momento, o pagamento da assinatura é feito por Pix. Outras formas serão disponibilizadas após a integração e validação.</p>
-                    </div>
-                    <Button className="w-full sm:w-auto" onClick={() => createMutation.mutate()} disabled={!canStart || documentDigits.length !== (documentType === "cpf" ? 11 : 14) || createMutation.isPending}>
-                      {createMutation.isPending ? "Gerando cobrança..." : `Assinar via Pix · ${brl(billingPlans[plan].cents / 100)}`}
-                    </Button>
-                    <p className="text-xs text-muted-foreground">As cobranças são processadas pela conta Asaas configurada pelo administrador.</p>
-                  </CardContent>
-                </Card>
-              )}</>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
+                    <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
+                    <p className="text-xs text-muted-foreground">O documento identifica o titular da cobrança no Asaas.</p>
+                  </div>
+                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+                    <div className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Escolha no Asaas</div>
+                    <p className="mt-1 text-xs text-muted-foreground">Na próxima etapa, o Asaas exibirá as formas de pagamento disponíveis para sua conta, como Pix, cartão e boleto. A disponibilidade pode variar conforme a conta.</p>
+                  </div>
+                  <Button className="w-full sm:w-auto" onClick={() => customerChoiceMutation.mutate()} disabled={!canStart || documentDigits.length !== (documentType === "cpf" ? 11 : 14) || customerChoiceMutation.isPending}>
+                    {customerChoiceMutation.isPending ? "Preparando pagamento..." : `Continuar para pagamento · ${brl(billingPlans[plan].cents / 100)}`}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">A assinatura só será liberada após a confirmação do Asaas.</p>
+                </CardContent>
+              </Card>
             </section>
           )}
 
@@ -257,16 +225,16 @@ function SubscriptionPage() {
             <Card>
               <CardHeader>
                 <CardTitle>{billingEnabled ? "Assinatura em andamento" : "Assinatura em preparação"}</CardTitle>
-                <CardDescription>{billingEnabled ? subscription.asaas_payment_link_id ? "Seu checkout do Asaas já está preparado. Se ainda não concluiu o pagamento, use o botão de continuar contratação para retomar com o mesmo link." : "Já existe uma solicitação vinculada a esta barbearia. Confira o Pix abaixo ou verifique o status antes de iniciar outra." : "A integração de pagamentos está em preparação. A consulta e a emissão de Pix estarão disponíveis quando a configuração for concluída."}</CardDescription>
+                <CardDescription>{billingEnabled ? subscription.asaas_payment_link_id ? "Existe um checkout anterior vinculado. Solicite a conferência antes de iniciar outra contratação." : "Já existe uma solicitação vinculada a esta barbearia. Confira a fatura abaixo ou verifique o status antes de iniciar outra." : "A integração de pagamentos está em preparação. A consulta e a emissão de Pix estarão disponíveis quando a configuração for concluída."}</CardDescription>
               </CardHeader>
               {billingEnabled && pendingPayment && (
                 <CardContent>
-                  {subscription.asaas_payment_link_id ? (
+                  {subscription.asaas_payment_link_id || customerChoiceEnabled ? (
                     <div className="space-y-3">
                       <p className="text-sm text-muted-foreground">Valor: {brl(pendingPayment.value_cents / 100)} · Vencimento: {dateBR(pendingPayment.due_date, { day: "2-digit", month: "long", year: "numeric" })}</p>
                       {pendingPayment.invoice_url ? (
                         <a href={pendingPayment.invoice_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
-                          <ExternalLink className="size-4" />Abrir pagamento no Asaas
+                          <ExternalLink className="size-4" />Escolher forma de pagamento no Asaas
                         </a>
                       ) : (
                         <p className="text-sm text-muted-foreground">A fatura ainda está sendo disponibilizada pelo Asaas. Atualize o status em alguns instantes.</p>

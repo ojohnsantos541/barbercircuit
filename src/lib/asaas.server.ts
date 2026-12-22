@@ -6,7 +6,7 @@ const paymentSchema = z.object({
 });
 export type AsaasPayment = z.infer<typeof paymentSchema>;
 export const asaasPaymentSchema = paymentSchema;
-export const asaasSubscriptionSchema = z.object({ id: z.string().startsWith('sub_'), externalReference: z.string().nullable().optional(), status: z.string().optional(), customer: z.string().optional() });
+export const asaasSubscriptionSchema = z.object({ id: z.string().startsWith('sub_'), externalReference: z.string().nullable().optional(), status: z.string().optional(), customer: z.string().optional(), billingType: z.enum(['UNDEFINED', 'PIX', 'BOLETO', 'CREDIT_CARD']).optional(), value: z.number().optional(), cycle: z.string().optional() });
 const ASAAS_API_BASE_URLS = {
   sandbox: 'https://api-sandbox.asaas.com/v3',
   production: 'https://api.asaas.com/v3',
@@ -34,10 +34,9 @@ export function isAsaasBillingEnabled() {
   return process.env['ASAAS_BILLING_ENABLED'] === 'true';
 }
 
-// Hosted recurring links remain opt-in until the provider's recurring-method
-// behavior is verified for this merchant account.
-export function isAsaasHostedRecurringLinksEnabled() {
-  return isAsaasBillingEnabled() && process.env['ASAAS_HOSTED_RECURRING_LINKS_ENABLED'] === 'true';
+// Customer-choice checkout stays disabled until the merchant account and production settings are explicitly validated.
+export function isAsaasCustomerChoiceEnabled() {
+  return isAsaasBillingEnabled() && process.env['ASAAS_CUSTOMER_CHOICE_ENABLED'] === 'true';
 }
 
 export const asaasPaymentLinkSchema = z.object({

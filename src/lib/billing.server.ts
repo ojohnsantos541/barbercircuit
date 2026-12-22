@@ -64,6 +64,18 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
     }
   }
 
+  // Native subscriptions (billingType UNDEFINED) are already linked locally
+  // before the first hosted invoice is opened. Resolve their payment events by
+  // subscription ID so the first invoice does not depend on a billing_payments row.
+  if (payment.subscription && !localSubscription) {
+    const linked = await runReconciliationQuery(db.from('billing_subscriptions')
+      .select('id,asaas_subscription_id')
+      .eq('asaas_subscription_id', payment.subscription)
+      .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
+    if (linked.error) throw new Error('Não foi possível localizar a assinatura vinculada ao pagamento.');
+    localSubscription = linked.data;
+  }
+
   // A recurring link must produce a subscription. If this payment came from
   // one of our links but the subscription is not visible yet, keep the inbox
   // event retryable instead of acknowledging it as processed.
@@ -73,34 +85,33 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
   }
 
   if (localSubscription) {
-    // Re-check that this exact link is still current. Cancellation can archive
-    // it and a new checkout can start while an older webhook is in flight.
     const current = await runReconciliationQuery(db.from('billing_subscriptions')
       .select('asaas_payment_link_id,asaas_subscription_id')
       .eq('id', localSubscription.id).eq('environment', getAsaasEnvironment()).maybeSingle(),
     deadlineAt, 'webhook_inbox');
-    if (current.error || !current.data) throw new Error('Não foi possível conferir o vínculo atual do link.');
-    if (current.data.asaas_payment_link_id !== payment.paymentLink) {
-      throw new Error('O link mudou durante a conciliação. A notificação será reprocessada pelo histórico.');
-    }
-    if (current.data.asaas_subscription_id && current.data.asaas_subscription_id !== payment.subscription) {
-      throw new Error('O link possui outro identificador de assinatura. A notificação precisa de conferência.');
-    }
-    if (!current.data.asaas_subscription_id) {
-      const saved = await runReconciliationQuery(db.from('billing_subscriptions')
-        .update({ asaas_subscription_id: payment.subscription })
-        .eq('id', localSubscription.id)
-        .eq('asaas_payment_link_id', payment.paymentLink!)
-        .is('asaas_subscription_id', null)
-        .select('id').maybeSingle(), deadlineAt, 'webhook_inbox');
-      if (saved.error) throw new Error('Não foi possível vincular a assinatura criada pelo link.');
-      if (!saved.data) {
-        throw new Error('O vínculo do link mudou durante a conciliação. A notificação será reprocessada.');
+    if (current.error || !current.data) throw new Error('Não foi possível conferir o vínculo atual da assinatura.');
+
+    if (payment.paymentLink) {
+      if (current.data.asaas_payment_link_id !== payment.paymentLink) {
+        throw new Error('O link mudou durante a conciliação. A notificação será reprocessada pelo histórico.');
       }
-      localSubscription = { ...localSubscription, asaas_subscription_id: payment.subscription };
-    } else {
-      localSubscription = { ...localSubscription, asaas_subscription_id: current.data.asaas_subscription_id };
+      if (current.data.asaas_subscription_id && current.data.asaas_subscription_id !== payment.subscription) {
+        throw new Error('O link possui outro identificador de assinatura. A notificação precisa de conferência.');
+      }
+      if (!current.data.asaas_subscription_id) {
+        const saved = await runReconciliationQuery(db.from('billing_subscriptions')
+          .update({ asaas_subscription_id: payment.subscription })
+          .eq('id', localSubscription.id)
+          .eq('asaas_payment_link_id', payment.paymentLink)
+          .is('asaas_subscription_id', null)
+          .select('id').maybeSingle(), deadlineAt, 'webhook_inbox');
+        if (saved.error) throw new Error('Não foi possível vincular a assinatura criada pelo link.');
+        if (!saved.data) throw new Error('O vínculo do link mudou durante a conciliação. A notificação será reprocessada.');
+      }
+    } else if (current.data.asaas_subscription_id !== payment.subscription) {
+      return false;
     }
+    localSubscription = { ...localSubscription, asaas_subscription_id: payment.subscription };
   }
 
   if (!localSubscription) {

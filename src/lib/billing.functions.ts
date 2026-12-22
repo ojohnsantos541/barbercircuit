@@ -268,7 +268,7 @@ export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requi
   const {row}=await ownedBilling(context);
   assertAsaasEnvironment(row.environment);
   if (!row.asaas_subscription_id && !row.asaas_payment_link_id) return {cancelled:true};
-  const {asaasRequest,listAsaasPayments}=await import('./asaas.server');
+  const {asaasRequest}=await import('./asaas.server');
   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
   const db=billingDb(supabaseAdmin);
 
@@ -284,16 +284,24 @@ export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requi
     if(archived.error) throw new Error('Não foi possível preservar o histórico do link. O cancelamento não foi iniciado.');
   }
 
-  if (row.asaas_subscription_id && row.status!=='cancelled') {
-    for (const payment of await listAsaasPayments(row.asaas_subscription_id)) {
-      if(['PENDING','OVERDUE'].includes(payment.status)) {
-        await asaasRequest(`payments/${encodeURIComponent(payment.id)}`,'DELETE');
-      }
+  // Asaas DELETE is not assumed to be idempotent. Read first so a retry after
+  // a successful DELETE with a lost response can recognize the resource is gone.
+  const deleteIfPresent = async (path: string) => {
+    try {
+      await asaasRequest(path);
+    } catch (error) {
+      if (error instanceof Error && /\\(404,/.test(error.message)) return;
+      throw error;
     }
-    await asaasRequest(`subscriptions/${encodeURIComponent(row.asaas_subscription_id)}`,'DELETE');
+    await asaasRequest(path,'DELETE');
+  };
+
+  if (row.asaas_subscription_id && row.status!=='cancelled') {
+    // Deleting a subscription also removes its pending and overdue payments.
+    await deleteIfPresent(`subscriptions/${encodeURIComponent(row.asaas_subscription_id)}`);
   }
   if (row.asaas_payment_link_id) {
-    await asaasRequest(`paymentLinks/${encodeURIComponent(row.asaas_payment_link_id)}`,'DELETE');
+    await deleteIfPresent(`paymentLinks/${encodeURIComponent(row.asaas_payment_link_id)}`);
   }
   const result=await db.from('billing_subscriptions').update({
     status:'cancelled',

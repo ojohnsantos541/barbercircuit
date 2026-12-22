@@ -44,7 +44,7 @@ const benefits = [
   {
     icon: CalendarCheck2,
     label: "Agendamento online",
-    description: "Clientes podem reservar pelo link da barbearia.",
+    description: "Clientes escolhem serviço, profissional e horário antes de entrar; confirmam com Google ou e-mail.",
   },
   {
     icon: UserRound,
@@ -82,7 +82,7 @@ const features = [
     number: "02",
     title: "Agendamento online",
     description:
-      "Uma página pública exclusiva para sua barbearia, onde clientes autenticados escolhem serviço, profissional, data e horário.",
+      "Uma página pública exclusiva para sua barbearia: o cliente escolhe serviço, profissional, data e horário livre sem precisar entrar. A confirmação acontece no final, com Google ou e-mail.",
     detail: "Seu link, seus serviços e sua equipe.",
   },
   {
@@ -158,6 +158,11 @@ const differentiators = [
     title: "Mais controle",
     description: "Notificações em tempo real e acompanhamento dos resultados da barbearia.",
   },
+  {
+    icon: UserRound,
+    title: "Acesso rápido com Google",
+    description: "O cliente escolhe tudo primeiro e confirma o agendamento com sua conta Google ou e-mail.",
+  },
 ];
 
 const faqs = [
@@ -182,9 +187,14 @@ const faqs = [
       "Clique em “Começar agora”, crie sua conta e confirme o e-mail. Depois, acesse o painel e configure sua barbearia para começar a usar a agenda.",
   },
   {
-    question: "O cliente precisa entrar em uma conta para agendar?",
+    question: "O cliente precisa ter conta para ver os horários?",
     answer:
-      "Sim. Atualmente, o cliente precisa criar uma conta e entrar nela para consultar os horários disponíveis e confirmar uma reserva.",
+      "Não! O cliente acessa o link da sua barbearia, escolhe o serviço, o profissional, a data e o horário livre sem nenhuma barreira. Apenas na etapa final ele confirma a reserva com 1 clique usando a conta Google ou e-mail.",
+  },
+  {
+    question: "Como funciona o período de teste de 14 dias?",
+    answer:
+      "Ao se cadastrar, sua barbearia tem 14 dias de acesso irrestrito a todos os recursos (agenda, relatórios, equipe e agendamento online). Não exigimos cartão de crédito para começar.",
   },
 ];
 
@@ -481,7 +491,10 @@ export function LandingPage() {
                   </a>
                 </Button>
               </div>
-              <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
+              <p className="mt-4 text-sm font-medium text-primary">
+                Teste grátis por 14 dias • Sem cartão de crédito • Cancele quando quiser
+              </p>
+              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-2">
                   <Check className="size-3.5 text-primary" /> Acesso pelo navegador
                 </span>
@@ -601,7 +614,8 @@ export function LandingPage() {
                 {[
                   "Página exclusiva para cada barbearia",
                   "Serviços, preços e profissionais organizados",
-                  "Horários calculados conforme a disponibilidade real",
+                  "Horários livres atualizados conforme a disponibilidade real",
+                  "Acesso rápido com Google ou e-mail na confirmação",
                 ].map((item) => (
                   <li
                     key={item}
@@ -616,8 +630,7 @@ export function LandingPage() {
               </ul>
               <div className="mt-8 flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-xs leading-5 text-muted-foreground">
                 <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                Para consultar horários e reservar, o cliente entra em sua conta BarberCircuit. O
-                acesso identificado faz parte do fluxo atual de agendamento.
+                Seus clientes consultam horários livres em tempo real e agendam em menos de 1 minuto, direto pelo celular e com confirmação rápida via Google ou e-mail.
               </div>
             </div>
 
@@ -735,8 +748,7 @@ export function LandingPage() {
                 <span className="text-gold">bem organizada.</span>
               </h2>
               <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-muted-foreground">
-                Crie sua conta de proprietário e configure o BarberCircuit para a realidade do seu
-                negócio.
+                Crie sua conta de proprietário e experimente 14 dias de acesso completo ao BarberCircuit, sem cadastrar cartão de crédito.
               </p>
               <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
                 <SignupButton className="w-full sm:w-auto" />

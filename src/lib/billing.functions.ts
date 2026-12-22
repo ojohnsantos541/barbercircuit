@@ -35,7 +35,7 @@ async function ownedBilling(context: { supabase: Parameters<typeof billingDb>[0]
 export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({
     plan: planSchema,
-    cpfCnpj: z.string().max(20).transform((value) => value.replace(/\\D/g, '')).refine(validTaxId, 'Informe um CPF ou CNPJ válido.'),
+    cpfCnpj: z.string().max(20).transform((value) => value.replace(/\D/g, '')).refine(validTaxId, 'Informe um CPF ou CNPJ válido.'),
   }).parse(input))
   .handler(async ({ data, context }) => {
     requireAsaasBillingEnabled();

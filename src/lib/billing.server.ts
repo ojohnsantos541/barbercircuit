@@ -34,7 +34,7 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
         .eq('asaas_payment_link_id', payment.paymentLink)
         .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
       if (archived.error) throw new Error('Não foi possível consultar o histórico do link de pagamento.');
-      if (archived.data?.asaas_subscription_id === payment.subscription && payment.subscription) {
+      if (archived.data && archived.data.asaas_subscription_id === payment.subscription && payment.subscription) {
         localSubscription = { id: archived.data.subscription_id, asaas_subscription_id: archived.data.asaas_subscription_id };
       }
     }

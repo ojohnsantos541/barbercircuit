@@ -91,7 +91,7 @@ function SubscriptionPage() {
     ? "Plano Cortesia / Isento"
     : access === "paid"
       ? "Ativo"
-      : subscription?.status === "pending" && subscription.asaas_subscription_id
+      : subscription?.status === "pending" && (subscription.asaas_subscription_id || subscription.asaas_payment_link_id)
         ? "Pendente"
         : access === "trial"
           ? `Trial — ${daysRemaining} ${daysRemaining === 1 ? "dia restante" : "dias restantes"}`
@@ -253,11 +253,11 @@ function SubscriptionPage() {
             </section>
           )}
 
-          {subscription.asaas_subscription_id && access !== "paid" && access !== "courtesy" && (
+          {(subscription.asaas_subscription_id || subscription.asaas_payment_link_id) && access !== "paid" && access !== "courtesy" && (
             <Card>
               <CardHeader>
                 <CardTitle>{billingEnabled ? "Assinatura em andamento" : "Assinatura em preparação"}</CardTitle>
-                <CardDescription>{billingEnabled ? "Já existe uma solicitação vinculada a esta barbearia. Confira o Pix abaixo ou verifique o status antes de iniciar outra." : "A integração de pagamentos está em preparação. A consulta e a emissão de Pix estarão disponíveis quando a configuração for concluída."}</CardDescription>
+                <CardDescription>{billingEnabled ? subscription.asaas_payment_link_id ? "Seu checkout do Asaas já está preparado. Se ainda não concluiu o pagamento, use o botão de continuar contratação para retomar com o mesmo link." : "Já existe uma solicitação vinculada a esta barbearia. Confira o Pix abaixo ou verifique o status antes de iniciar outra." : "A integração de pagamentos está em preparação. A consulta e a emissão de Pix estarão disponíveis quando a configuração for concluída."}</CardDescription>
               </CardHeader>
               {billingEnabled && pendingPayment && (
                 <CardContent>

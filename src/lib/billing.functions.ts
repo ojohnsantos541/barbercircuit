@@ -267,12 +267,32 @@ export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requi
   requireAsaasBillingEnabled();
   const {row}=await ownedBilling(context);
   assertAsaasEnvironment(row.environment);
-  if (!row.asaas_subscription_id || row.status==='cancelled') return {cancelled:true};
+  if (!row.asaas_subscription_id && !row.asaas_payment_link_id) return {cancelled:true};
   const {asaasRequest}=await import('./asaas.server');
-  await asaasRequest(`subscriptions/${row.asaas_subscription_id}`,'DELETE');
   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
-  const result=await billingDb(supabaseAdmin).from('billing_subscriptions').update({status:'cancelled'}).eq('id',row.id);
-  if(result.error) throw new Error('Renovação cancelada no Asaas; não foi possível atualizar a tela. Solicite uma conferência.');
+  const db=billingDb(supabaseAdmin);
+
+  // Archive the association before retiring the provider link. This preserves
+  // safe reconciliation for delayed events from the cancelled checkout.
+  if (row.asaas_payment_link_id) {
+    const archived=await db.from('billing_payment_link_history').upsert({
+      asaas_payment_link_id:row.asaas_payment_link_id,
+      subscription_id:row.id,
+      environment:row.environment,
+      asaas_subscription_id:row.asaas_subscription_id,
+    },{onConflict:'asaas_payment_link_id',ignoreDuplicates:true});
+    if(archived.error) throw new Error('Não foi possível preservar o histórico do link. O cancelamento não foi iniciado.');
+    await asaasRequest(`paymentLinks/${encodeURIComponent(row.asaas_payment_link_id)}`,'DELETE');
+  }
+
+  if (row.asaas_subscription_id && row.status!=='cancelled') {
+    await asaasRequest(`subscriptions/${encodeURIComponent(row.asaas_subscription_id)}`,'DELETE');
+  }
+  const result=await db.from('billing_subscriptions').update({
+    status:'cancelled',
+    asaas_payment_link_id:null,
+  }).eq('id',row.id);
+  if(result.error) throw new Error('A renovação foi cancelada no Asaas, mas não foi possível atualizar o registro local. Solicite uma conferência.');
   return {cancelled:true};
 });
 

@@ -103,7 +103,7 @@ function Config() {
       setOtpSent(true);
       setOtpCode("");
       setOtpResendSeconds(60);
-      toast.success("Código de confirmação enviado para seu e-mail.");
+      toast.success("Código de confirmação enviado. Verifique sua caixa de entrada e, se não encontrar, confira também o Spam ou Lixo eletrônico.");
     } catch {
       toast.error("Não foi possível enviar o código. Tente novamente.");
     } finally {

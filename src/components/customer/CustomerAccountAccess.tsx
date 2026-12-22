@@ -225,7 +225,7 @@ export function CustomerAccountAccess({
         normalized.includes("email not confirmed") ||
         normalized.includes("email_not_confirmed")
       ) {
-        setError("Confirme seu e-mail antes de entrar. Confira também a pasta de spam.");
+        setError("Confirme seu e-mail antes de entrar. Confira sua caixa de entrada e também o Spam ou Lixo eletrônico.");
       } else if (
         normalized.includes("rate limit") ||
         normalized.includes("over_email_send_rate_limit")
@@ -508,8 +508,7 @@ export function CustomerAccountAccess({
           <div className="space-y-2">
             {recoverySent ? (
               <p role="status" className="text-sm text-muted-foreground">
-                Se este e-mail estiver cadastrado, você receberá um link para criar uma nova senha.
-                Confira também a pasta de spam.
+                Se este e-mail estiver cadastrado, você receberá um link para criar uma nova senha. Se não encontrar na caixa de entrada, confira também o Spam ou Lixo eletrônico.
               </p>
             ) : (
               <Button

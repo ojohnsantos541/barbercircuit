@@ -192,7 +192,7 @@ function MyCustomerAccount() {
           { emailRedirectTo: `${window.location.origin}/minha-conta` },
         );
         if (emailError) throw emailError;
-        toast.success("Solicitação enviada. Verifique as caixas de entrada do e-mail atual e do novo endereço para confirmar a alteração.");
+        toast.success("Solicitação enviada. Verifique as caixas de entrada do e-mail atual e do novo endereço para confirmar a alteração. Se não encontrar a mensagem, confira também o Spam ou Lixo eletrônico.");
       } else {
         setProfileEmail(normalizedEmail);
         setSavedProfileEmail(normalizedEmail);

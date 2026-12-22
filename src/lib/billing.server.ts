@@ -79,8 +79,8 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
       .select('asaas_payment_link_id,asaas_subscription_id')
       .eq('id', localSubscription.id).eq('environment', getAsaasEnvironment()).maybeSingle(),
     deadlineAt, 'webhook_inbox');
-    if (current.error) throw new Error('Não foi possível conferir o vínculo atual do link.');
-    if (current.data?.asaas_payment_link_id !== payment.paymentLink) {
+    if (current.error || !current.data) throw new Error('Não foi possível conferir o vínculo atual do link.');
+    if (current.data.asaas_payment_link_id !== payment.paymentLink) {
       throw new Error('O link mudou durante a conciliação. A notificação será reprocessada pelo histórico.');
     }
     if (current.data.asaas_subscription_id && current.data.asaas_subscription_id !== payment.subscription) {

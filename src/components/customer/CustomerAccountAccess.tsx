@@ -383,7 +383,7 @@ export function CustomerAccountAccess({
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
           Enviamos um link para {email}. Depois de confirmar, volte a esta página e escolha “Já
-          tenho conta” para entrar e concluir o agendamento.
+          tenho conta” para entrar e concluir o agendamento. Se não encontrar o e-mail na caixa de entrada, verifique também o Spam ou Lixo eletrônico.
         </p>
         <Button
           type="button"

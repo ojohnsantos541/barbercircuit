@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const paymentSchema = z.object({
-  id: z.string().startsWith('pay_'), subscription: z.string().nullable().optional(), externalReference: z.string().nullable().optional(),
+  id: z.string().startsWith('pay_'), subscription: z.string().nullable().optional(), paymentLink: z.string().nullable().optional(), externalReference: z.string().nullable().optional(),
   status: z.string(), value: z.number(), originalValue: z.number().nullable().optional(), dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), invoiceUrl: z.string().nullable().optional(),
 });
 export type AsaasPayment = z.infer<typeof paymentSchema>;

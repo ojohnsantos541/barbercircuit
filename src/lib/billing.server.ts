@@ -13,14 +13,53 @@ export function secureTokenEqual(actual: string | null, expected: string | undef
 
 export async function confirmAsaasPayment(paymentId: string, eventId?: string, deadlineAt?: number, client = supabaseAdmin) {
   const db = billingDb(client);
-  const localPayment = await runReconciliationQuery(db.from('billing_payments').select('subscription_id').eq('asaas_payment_id', paymentId).maybeSingle(), deadlineAt, 'webhook_inbox');
-  if (localPayment.error) throw new Error('Não foi possível localizar o pagamento.');
-  if (!localPayment.data) return false;
-  const localSubscription = await runReconciliationQuery(db.from('billing_subscriptions').select('id')
-    .eq('id', localPayment.data.subscription_id).eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
-  if (localSubscription.error) throw new Error('Não foi possível conferir o ambiente do pagamento.');
-  if (!localSubscription.data) return false;
+  // Fetch the provider's canonical payment first. Payment Link-originated
+  // recurring charges may arrive before a local billing_payments row exists.
   const payment = asaasPaymentSchema.parse(await asaasRequest(`payments/${encodeURIComponent(paymentId)}`));
+  if (!payment.subscription) return false;
+
+  let localSubscription: { id: string; asaas_subscription_id: string | null } | null = null;
+  if (payment.paymentLink) {
+    const linked = await runReconciliationQuery(db.from('billing_subscriptions')
+      .select('id,asaas_subscription_id')
+      .eq('asaas_payment_link_id', payment.paymentLink)
+      .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
+    if (linked.error) throw new Error('Não foi possível localizar o vínculo do link de pagamento.');
+    localSubscription = linked.data;
+    if (localSubscription) {
+      if (localSubscription.asaas_subscription_id && localSubscription.asaas_subscription_id !== payment.subscription) {
+        // A late event from a previous checkout must never replace a newer subscription.
+        return false;
+      }
+      if (!localSubscription.asaas_subscription_id) {
+        const saved = await runReconciliationQuery(db.from('billing_subscriptions')
+          .update({ asaas_subscription_id: payment.subscription })
+          .eq('id', localSubscription.id).is('asaas_subscription_id', null)
+          .select('id').maybeSingle(), deadlineAt, 'webhook_inbox');
+        if (saved.error) throw new Error('Não foi possível vincular a assinatura criada pelo link.');
+        if (!saved.data) {
+          const current = await runReconciliationQuery(db.from('billing_subscriptions')
+            .select('asaas_subscription_id').eq('id', localSubscription.id)
+            .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
+          if (current.error || current.data?.asaas_subscription_id !== payment.subscription) return false;
+        }
+      }
+    }
+  }
+
+  if (!localSubscription) {
+    const localPayment = await runReconciliationQuery(db.from('billing_payments')
+      .select('subscription_id').eq('asaas_payment_id', paymentId).maybeSingle(), deadlineAt, 'webhook_inbox');
+    if (localPayment.error) throw new Error('Não foi possível localizar o pagamento.');
+    if (!localPayment.data) return false;
+    const existing = await runReconciliationQuery(db.from('billing_subscriptions').select('id,asaas_subscription_id')
+      .eq('id', localPayment.data.subscription_id).eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
+    if (existing.error) throw new Error('Não foi possível conferir o ambiente do pagamento.');
+    localSubscription = existing.data;
+  }
+
+  if (!localSubscription) return false;
+  if (localSubscription.asaas_subscription_id !== payment.subscription) return false;
   return applyVerifiedPayment(payment, eventId, deadlineAt, client);
 }
 

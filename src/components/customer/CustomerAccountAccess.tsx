@@ -225,7 +225,7 @@ export function CustomerAccountAccess({
         normalized.includes("email not confirmed") ||
         normalized.includes("email_not_confirmed")
       ) {
-        setError("Confirme seu e-mail antes de entrar. Confira também a pasta de spam.");
+        setError("Confirme seu e-mail antes de entrar. Confira sua caixa de entrada e também o Spam ou Lixo eletrônico.");
       } else if (
         normalized.includes("rate limit") ||
         normalized.includes("over_email_send_rate_limit")

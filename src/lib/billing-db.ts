@@ -13,10 +13,11 @@ export type BillingPayment = {
   id: string; subscription_id: string; asaas_payment_id: string; value_cents: number; due_date: string;
   status: string; invoice_url: string | null; coverage_until: string; created_at: string; updated_at: string;
 };
+type BillingPaymentLinkHistory = { asaas_payment_link_id: string; subscription_id: string; environment: string; asaas_subscription_id: string | null; created_at: string };
 type BillingWebhookInbox = { event_id: string; event_type: string; payment_id: string | null; subscription_id: string | null; status: 'pending' | 'processing' | 'processed'; attempts: number; last_error: string | null; received_at: string; processed_at: string | null; updated_at: string };
 type Table<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
 type BillingDatabase = Database & { public: {
-  Tables: { billing_subscriptions: Table<BillingSubscription>; billing_payments: Table<BillingPayment>; billing_events: Table<{ event_id: string; created_at: string }>; billing_webhook_inbox: Table<BillingWebhookInbox> };
+  Tables: { billing_subscriptions: Table<BillingSubscription>; billing_payments: Table<BillingPayment>; billing_events: Table<{ event_id: string; created_at: string }>; billing_payment_link_history: Table<BillingPaymentLinkHistory>; billing_webhook_inbox: Table<BillingWebhookInbox> };
   Functions: {
     get_admin_billing_metrics: { Args: { p_plan: 'monthly' | 'yearly' | null }; Returns: { active_shops: number; revenue_cents: number; overdue_subscriptions: number; expiring_soon: number }[] };
     claim_billing_creation: { Args: { p_id: string }; Returns: boolean };

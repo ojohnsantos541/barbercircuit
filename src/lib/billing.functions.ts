@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { requirePlatformAdmin } from './admin-middleware';
 import { billingDb } from './billing-db';
 import { assertCourtesyCanChangeWithoutAsaas, billingAccess, billingPlans, planSchema, safeAsaasUrl, validTaxId } from './billing-rules';
-import { assertAsaasEnvironment, isAsaasBillingEnabled } from './asaas.server';
+import { assertAsaasEnvironment, isAsaasBillingEnabled, isAsaasHostedRecurringLinksEnabled } from './asaas.server';
 
 function requireAsaasBillingEnabled() {
   if (!isAsaasBillingEnabled()) {
@@ -17,11 +17,11 @@ export const getMyBilling = createServerFn({ method: 'GET' }).middleware([requir
   if (shopError || !shop) throw new Error('Cadastre sua barbearia para consultar a assinatura.');
   const db = billingDb(context.supabase);
   const { data: row, error } = await db.from('billing_subscriptions').select('*').eq('barbershop_id', shop.id).maybeSingle();
-  if (error?.code === 'PGRST205' || error?.code === '42P01' || (!error && !row)) return { ready: false as const, subscription: null, access: null, payments: [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled() };
+  if (error?.code === 'PGRST205' || error?.code === '42P01' || (!error && !row)) return { ready: false as const, subscription: null, access: null, payments: [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled(), hostedPaymentLinksEnabled: isAsaasHostedRecurringLinksEnabled() };
   if (error || !row) throw new Error('Não foi possível consultar a assinatura.');
   const history = await db.from('billing_payments').select('*').eq('subscription_id', row.id).order('due_date', { ascending: false }).limit(20);
   if (history.error) throw new Error('Não foi possível consultar os pagamentos.');
-  return { ready: true as const, subscription: row, access: billingAccess(row), payments: history.data ?? [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled() };
+  return { ready: true as const, subscription: row, access: billingAccess(row), payments: history.data ?? [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled(), hostedPaymentLinksEnabled: isAsaasHostedRecurringLinksEnabled() };
 });
 
 async function ownedBilling(context: { supabase: Parameters<typeof billingDb>[0]; userId: string }) {
@@ -31,6 +31,80 @@ async function ownedBilling(context: { supabase: Parameters<typeof billingDb>[0]
   if (row.error || !row.data) throw new Error('A estrutura de assinaturas ainda aguarda implantação autorizada.');
   return { shop: shop.data, row: row.data };
 }
+
+export const createMyHostedPaymentLink = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    plan: planSchema,
+    billingType: z.enum(['PIX', 'BOLETO', 'CREDIT_CARD']),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    requireAsaasBillingEnabled();
+    if (!isAsaasHostedRecurringLinksEnabled()) throw new Error('A contratação por link hospedado ainda não foi liberada.');
+    const { shop, row } = await ownedBilling(context);
+    assertAsaasEnvironment(row.environment);
+    if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
+    if (billingAccess(row) === 'paid') throw new Error('Sua assinatura já está ativa.');
+    if (row.asaas_subscription_id) throw new Error('Já existe uma assinatura vinculada. Confira o status antes de iniciar outra.');
+
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { asaasRequest, asaasPaymentLinkSchema } = await import('./asaas.server');
+    const db = billingDb(supabaseAdmin);
+
+    // A previously saved link is returned instead of creating duplicates after a
+    // browser retry or an interrupted response.
+    if (row.asaas_payment_link_id) {
+      const existing = asaasPaymentLinkSchema.parse(await asaasRequest(
+        `paymentLinks/${encodeURIComponent(row.asaas_payment_link_id)}`,
+      ));
+      const url = safeAsaasUrl(existing.url);
+      if (!url) throw new Error('O link existente não pôde ser validado. Solicite uma conferência ao suporte.');
+      return { created: false, url };
+    }
+
+    const claimed = await db.rpc('claim_billing_creation', { p_id: row.id });
+    if (claimed.error || !claimed.data) throw new Error('Uma solicitação está em andamento. Aguarde dois minutos antes de tentar novamente.');
+    const savedPlan = await db.from('billing_subscriptions')
+      .update({ plan: data.plan, status: 'pending' }).eq('id', row.id);
+    if (savedPlan.error) throw new Error('Não foi possível preparar a assinatura.');
+
+    // Use an explicit billing type per hosted link. This avoids relying on
+    // UNDEFINED method selection for recurring links, which is not enabled here.
+    // The feature remains disabled by default until account-level validation.
+    const link = asaasPaymentLinkSchema.parse(await asaasRequest('paymentLinks', 'POST', {
+      name: `BarberCircuit — Plano ${billingPlans[data.plan].label}`,
+      description: `Assinatura recorrente BarberCircuit — ${shop.name}`,
+      value: billingPlans[data.plan].cents / 100,
+      billingType: data.billingType,
+      chargeType: 'RECURRENT',
+      subscriptionCycle: billingPlans[data.plan].cycle,
+      externalReference: row.id,
+      notificationEnabled: true,
+    }));
+
+    const url = safeAsaasUrl(link.url);
+    if (!url) {
+      try { await asaasRequest(`paymentLinks/${encodeURIComponent(link.id)}`, 'DELETE'); }
+      catch { console.error('[Asaas] Hosted payment link could not be disabled after URL validation failed.'); }
+      throw new Error('O Asaas retornou um endereço de pagamento inválido. Nenhum link foi disponibilizado.');
+    }
+
+    const saved = await db.from('billing_subscriptions')
+      .update({ asaas_payment_link_id: link.id, creation_started_at: null })
+      .eq('id', row.id)
+      .or(`courtesy.eq.false,courtesy_until.lte.${new Date().toISOString()}`)
+      .select('id').maybeSingle();
+    if (saved.error || !saved.data) {
+      try { await asaasRequest(`paymentLinks/${encodeURIComponent(link.id)}`, 'DELETE'); }
+      catch {
+        console.error('[Asaas] Hosted payment link cancellation failed after local state changed.');
+        throw new Error('A situação da assinatura mudou durante a criação e o link não pôde ser cancelado automaticamente. Contate o suporte.');
+      }
+      await db.from('billing_subscriptions').update({ creation_started_at: null }).eq('id', row.id);
+      if (saved.error) throw new Error('Não foi possível registrar o link; ele foi cancelado no Asaas.');
+      return { created: false, courtesy: true as const };
+    }
+    return { created: true, url };
+  });
 
 export const createMyPixSubscription = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ plan: planSchema, cpfCnpj: z.string().max(20).transform(s=>s.replace(/\D/g,'')).refine(validTaxId,'Informe um CPF ou CNPJ válido.') }).parse(input))

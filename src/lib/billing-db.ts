@@ -13,7 +13,7 @@ export type BillingPayment = {
   id: string; subscription_id: string; asaas_payment_id: string; value_cents: number; due_date: string;
   status: string; invoice_url: string | null; coverage_until: string; created_at: string; updated_at: string;
 };
-type BillingPaymentLinkHistory = { asaas_payment_link_id: string; subscription_id: string; environment: string; asaas_subscription_id: string | null; created_at: string };
+type BillingPaymentLinkHistory = { asaas_payment_link_id: string; external_reference_id: string; subscription_id: string | null; environment: string; asaas_subscription_id: string | null; created_at: string };
 type BillingPaymentLinkPaymentHistory = { asaas_payment_id: string; asaas_payment_link_id: string; subscription_id: string | null; environment: string; asaas_subscription_id: string; status: string; value_cents: number; due_date: string; invoice_url: string | null; last_event_id: string | null; created_at: string; updated_at: string };
 type BillingWebhookInbox = { event_id: string; event_type: string; payment_id: string | null; subscription_id: string | null; status: 'pending' | 'processing' | 'processed'; attempts: number; last_error: string | null; received_at: string; processed_at: string | null; updated_at: string };
 type Table<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };

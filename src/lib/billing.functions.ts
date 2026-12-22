@@ -57,7 +57,12 @@ export const createMyHostedPaymentLink = createServerFn({ method: 'POST' }).midd
         `paymentLinks/${encodeURIComponent(row.asaas_payment_link_id)}`,
       ));
       const url = safeAsaasUrl(existing.url);
-      if (!url) throw new Error('O link existente não pôde ser validado. Solicite uma conferência ao suporte.');
+      if (!url || (existing.status && existing.status !== 'ACTIVE')) {
+        throw new Error('O link anterior não está disponível. Solicite uma conferência ao suporte antes de iniciar outra cobrança.');
+      }
+      if (existing.billingType && existing.billingType !== data.billingType) {
+        throw new Error('Já existe um link pendente com outra forma de pagamento. Conclua ou solicite o cancelamento desse link antes de escolher outra modalidade.');
+      }
       return { created: false, url };
     }
 
@@ -113,6 +118,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
     const { shop, row } = await ownedBilling(context);
     assertAsaasEnvironment(row.environment);
     if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
+    if (row.asaas_payment_link_id) throw new Error('Já existe um link de pagamento hospedado para esta assinatura. Conclua ou solicite o cancelamento antes de iniciar uma cobrança Pix direta.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');
     const db = billingDb(supabaseAdmin);

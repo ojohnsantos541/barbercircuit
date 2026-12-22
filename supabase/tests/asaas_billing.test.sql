@@ -97,18 +97,42 @@ SELECT ok(
   'a later paid event does not erase an unresolved chargeback'
 );
 
+-- A second independent dispute must also keep access blocked.
+SELECT ok(
+  public.apply_billing_payment(
+    (SELECT id FROM public.billing_subscriptions WHERE barbershop_id = '92000000-0000-4000-8000-000000000001'),
+    'pay_asaas_billing_second', 'CHARGEBACK_DISPUTE', 5990, DATE '2026-12-22', NULL,
+    TIMESTAMPTZ '2099-02-01 00:00:00+00', 'evt_asaas_billing_second_chargeback'
+  ),
+  'a second independent chargeback is recorded'
+);
+
 SELECT ok(
   public.apply_billing_payment(
     (SELECT id FROM public.billing_subscriptions WHERE barbershop_id = '92000000-0000-4000-8000-000000000001'),
     'pay_asaas_billing_paid', 'AWAITING_CHARGEBACK_REVERSAL', 5990, DATE '2026-12-22', NULL,
     TIMESTAMPTZ '2099-01-01 00:00:00+00', 'evt_asaas_billing_reversal'
   ),
-  'a chargeback reversal event is recorded'
+  'the first chargeback reversal event is recorded'
+);
+
+SELECT ok(
+  (SELECT status = 'disputed' FROM public.billing_subscriptions WHERE barbershop_id = '92000000-0000-4000-8000-000000000001'),
+  'resolving one chargeback does not clear another unresolved dispute'
+);
+
+SELECT ok(
+  public.apply_billing_payment(
+    (SELECT id FROM public.billing_subscriptions WHERE barbershop_id = '92000000-0000-4000-8000-000000000001'),
+    'pay_asaas_billing_second', 'AWAITING_CHARGEBACK_REVERSAL', 5990, DATE '2026-12-22', NULL,
+    TIMESTAMPTZ '2099-02-01 00:00:00+00', 'evt_asaas_billing_second_reversal'
+  ),
+  'the final chargeback reversal event is recorded'
 );
 
 SELECT ok(
   (SELECT status = 'active' FROM public.billing_subscriptions WHERE barbershop_id = '92000000-0000-4000-8000-000000000001'),
-  'the subscription can return to active after all disputes are resolved'
+  'the subscription can return to active after every dispute is resolved'
 );
 
 INSERT INTO public.billing_webhook_inbox (event_id, event_type, payment_id)

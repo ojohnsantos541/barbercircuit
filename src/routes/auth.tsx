@@ -129,7 +129,7 @@ export function AuthPage() {
         normalized.includes("email_not_confirmed") ||
         normalized.includes("confirmed")
       ) {
-        userMessage = "Confirme seu e-mail antes de entrar.";
+        userMessage = "Confirme seu e-mail antes de entrar. Confira sua caixa de entrada e também o Spam ou Lixo eletrônico.";
       } else if (
         normalized.includes("password") &&
         (normalized.includes("at least") ||

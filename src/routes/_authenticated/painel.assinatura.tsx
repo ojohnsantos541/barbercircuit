@@ -21,6 +21,8 @@ export const Route = createFileRoute("/_authenticated/painel/assinatura")({
 function SubscriptionPage() {
   const [plan, setPlan] = useState<"monthly" | "yearly">("monthly");
   const [cpfCnpj, setCpfCnpj] = useState("");
+  const [documentType, setDocumentType] = useState<"cpf" | "cnpj">("cpf");
+  const documentDigits = cpfCnpj.replace(/\D/g, "");
   const queryClient = useQueryClient();
   const getBilling = useServerFn(getMyBilling);
   const createPayment = useServerFn(createMyPixSubscription);
@@ -174,13 +176,27 @@ function SubscriptionPage() {
               </div>
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" />Pagamento seguro via Pix</CardTitle>
-                  <CardDescription>Informe o CPF ou CNPJ do responsável pela cobrança para gerar a assinatura no Asaas.</CardDescription>
+                  <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" />Identificação do titular</CardTitle>
+                  <CardDescription>Precisamos deste documento para registrar o responsável pela cobrança no Asaas. Informe apenas o documento do titular.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  <label htmlFor="billing-tax-id" className="text-sm font-medium">CPF ou CNPJ</label>
-                  <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value)} placeholder="Digite somente números ou use a pontuação" inputMode="numeric" autoComplete="off" maxLength={18} />
-                  <Button className="w-full sm:w-auto" onClick={() => createMutation.mutate()} disabled={!canStart || cpfCnpj.replace(/\D/g, "").length < 11 || createMutation.isPending}>
+                  <div className="space-y-2">
+                    <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
+                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
+                      <Button type="button" variant={documentType === "cpf" ? "default" : "outline"} onClick={() => { setDocumentType("cpf"); setCpfCnpj(""); }} aria-pressed={documentType === "cpf"}>Pessoa física · CPF</Button>
+                      <Button type="button" variant={documentType === "cnpj" ? "default" : "outline"} onClick={() => { setDocumentType("cnpj"); setCpfCnpj(""); }} aria-pressed={documentType === "cnpj"}>Empresa · CNPJ</Button>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
+                    <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
+                    <p className="text-xs text-muted-foreground">Usamos o documento somente para identificar o pagador e processar sua assinatura.</p>
+                  </div>
+                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+                    <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="size-4 text-primary" />Pix disponível</div>
+                    <p className="mt-1 text-xs text-muted-foreground">No momento, o pagamento da assinatura é feito por Pix. Outras formas serão disponibilizadas após a integração e validação.</p>
+                  </div>
+                  <Button className="w-full sm:w-auto" onClick={() => createMutation.mutate()} disabled={!canStart || documentDigits.length !== (documentType === "cpf" ? 11 : 14) || createMutation.isPending}>
                     {createMutation.isPending ? "Gerando cobrança..." : `Assinar via Pix · ${brl(billingPlans[plan].cents / 100)}`}
                   </Button>
                   <p className="text-xs text-muted-foreground">As cobranças são processadas pela conta Asaas configurada pelo administrador.</p>

@@ -6,7 +6,7 @@ export type BillingSubscription = {
   id: string; barbershop_id: string; environment: string; plan: 'monthly' | 'yearly' | null; status: string;
   trial_ends_at: string; paid_until: string | null; courtesy: boolean; courtesy_until: string | null;
   courtesy_reason: string | null; courtesy_by: string | null; asaas_customer_id: string | null;
-  asaas_subscription_id: string | null; creation_started_at: string | null; last_checked_at: string | null;
+  asaas_subscription_id: string | null; asaas_payment_link_id: string | null; creation_started_at: string | null; last_checked_at: string | null;
   created_at: string; updated_at: string;
 };
 export type BillingPayment = {

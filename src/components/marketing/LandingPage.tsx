@@ -75,7 +75,7 @@ const features = [
     number: "01",
     title: "Agenda inteligente",
     description:
-      "Horários calculados pela disponibilidade de cada profissional, pela duração real dos serviços e pelo intervalo de 5 minutos entre atendimentos.",
+      "Horários organizados conforme a disponibilidade e a duração de cada serviço.",
     detail: "Disponibilidade, duração e intervalo trabalhando juntos.",
   },
   {
@@ -83,7 +83,7 @@ const features = [
     number: "02",
     title: "Agendamento online",
     description:
-      "Uma página pública exclusiva para sua barbearia: o cliente escolhe serviço, profissional, data e horário livre sem precisar entrar. A confirmação acontece no final, com Google ou e-mail.",
+      "Seu cliente escolhe serviço, profissional e horário disponível e confirma com Google ou e-mail.",
     detail: "Seu link, seus serviços e sua equipe.",
   },
   {
@@ -91,7 +91,7 @@ const features = [
     number: "03",
     title: "Gestão de clientes",
     description:
-      "Cadastre clientes, encontre contatos rapidamente e consulte o histórico de agendamentos para acompanhar cada relacionamento.",
+      "Consulte contatos e histórico de atendimentos em um só lugar.",
     detail: "Informações centralizadas e fáceis de consultar.",
   },
   {
@@ -99,7 +99,7 @@ const features = [
     number: "04",
     title: "Equipe e serviços",
     description:
-      "Organize barbeiros, especialidades, serviços, preços e durações. Configure expedientes e bloqueios individuais de agenda.",
+      "Gerencie barbeiros, serviços, preços e disponibilidade da equipe.",
     detail: "A operação configurada do seu jeito.",
   },
   {
@@ -107,7 +107,7 @@ const features = [
     number: "05",
     title: "Notificações",
     description:
-      "Acompanhe novos agendamentos e mudanças na agenda em tempo real, com alerta sonoro no painel depois de ativado.",
+      "Receba avisos de novos agendamentos e mudanças na agenda.",
     detail: "Novidades da agenda sem precisar atualizar a página.",
   },
   {
@@ -115,7 +115,7 @@ const features = [
     number: "06",
     title: "Relatórios",
     description:
-      "Consulte faturamento por período e por barbeiro, com receitas calculadas somente a partir dos serviços concluídos.",
+      "Acompanhe o faturamento por período e profissional.",
     detail: "Uma leitura clara do que foi realizado.",
   },
 ];
@@ -138,65 +138,23 @@ const steps = [
   },
 ];
 
-const differentiators = [
-  {
-    icon: CalendarCheck2,
-    title: "Tudo em um só lugar",
-    description: "Agenda, clientes, equipe e faturamento reunidos em uma única plataforma.",
-  },
-  {
-    icon: ChartNoAxesCombined,
-    title: "Acesso de qualquer lugar",
-    description: "Use o BarberCircuit pelo celular ou computador, direto no navegador.",
-  },
-  {
-    icon: UsersRound,
-    title: "Mais organização",
-    description: "Cada barbeiro conta com sua própria disponibilidade e horários.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Mais controle",
-    description: "Notificações em tempo real e acompanhamento dos resultados da barbearia.",
-  },
-  {
-    icon: UserRound,
-    title: "Acesso rápido com Google",
-    description: "O cliente escolhe tudo primeiro e confirma o agendamento com sua conta Google ou e-mail.",
-  },
-];
-
 const faqs = [
   {
-    question: "Preciso instalar algum programa?",
-    answer:
-      "Não. O BarberCircuit funciona pelo navegador, sem instalação de programa no computador ou aplicativo no celular.",
-  },
-  {
     question: "Funciona no celular?",
-    answer:
-      "Sim. O painel e a página de agendamento foram desenvolvidos para se adaptar a celulares, tablets e computadores.",
+    answer: "Sim. Você pode acessar o painel e a página de agendamento pelo celular, tablet ou computador."
   },
   {
     question: "Posso cadastrar meus barbeiros e serviços?",
-    answer:
-      "Sim. Você cadastra sua equipe e seus serviços com preço e duração, além de configurar a disponibilidade de cada profissional.",
-  },
-  {
-    question: "Como começo a usar?",
-    answer:
-      "Clique em “Começar agora”, crie sua conta e confirme o e-mail. Depois, acesse o painel e configure sua barbearia para começar a usar a agenda.",
+    answer: "Sim. Cadastre sua equipe, serviços, preços, duração e disponibilidade de cada profissional."
   },
   {
     question: "O cliente precisa ter conta para ver os horários?",
-    answer:
-      "Não! O cliente acessa o link da sua barbearia, escolhe o serviço, o profissional, a data e o horário livre sem nenhuma barreira. Apenas na etapa final ele confirma a reserva com 1 clique usando a conta Google ou e-mail.",
+    answer: "Não. O cliente consulta os horários livremente e confirma o agendamento com Google ou e-mail."
   },
   {
     question: "Como funciona o período de teste de 14 dias?",
-    answer:
-      "Ao se cadastrar, sua barbearia tem 14 dias de acesso irrestrito a todos os recursos (agenda, relatórios, equipe e agendamento online). Não exigimos cartão de crédito para começar.",
-  },
+    answer: "Você começa com acesso completo por 14 dias, sem precisar cadastrar cartão de crédito."
+  }
 ];
 
 function SignupButton({
@@ -476,8 +434,7 @@ export function LandingPage() {
                 Sua barbearia organizada. Sua agenda sob controle.
               </p>
               <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
-                Organize seus agendamentos, gerencie seus barbeiros, acompanhe seus clientes e tenha
-                o controle da sua barbearia em um só lugar.
+                Gerencie agenda, equipe e clientes em um só lugar — e tenha mais controle da rotina da sua barbearia.
               </p>
               <div className="mt-9 flex flex-col gap-3 min-[420px]:flex-row">
                 <SignupButton className="w-full min-[420px]:w-auto" />
@@ -684,30 +641,6 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="border-y border-border/70 bg-card/30 px-5 py-24 sm:px-8 sm:py-28">
-          <div className="mx-auto max-w-[1200px]">
-            <SectionHeading
-              eyebrow="Por que escolher o BarberCircuit?"
-              title="Mais controle, mais organização."
-              description="Uma visão completa da rotina da sua barbearia, com ferramentas que trabalham juntas para facilitar sua gestão."
-            />
-            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {differentiators.map(({ icon: Icon, title, description }) => (
-                <article
-                  key={title}
-                  className="rounded-2xl border border-border/70 bg-background/60 p-6"
-                >
-                  <span className="grid size-11 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
-                    <Icon className="size-5" aria-hidden="true" />
-                  </span>
-                  <h3 className="mt-5 font-sans text-base font-semibold">{title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
         <section
           id="planos"
           className="scroll-mt-24 border-y border-border/70 bg-card/30 px-5 py-24 sm:px-8 sm:py-28"
@@ -757,12 +690,10 @@ export function LandingPage() {
                 <p className="text-sm font-semibold">Tudo incluso:</p>
                 <ul className="mt-4 flex-1 space-y-3">
                   {[
-                    "Link exclusivo de agendamento online",
-                    "Confirmação rápida com Google ou e-mail",
-                    "Gestão de equipe, barbeiros e comissões",
-                    "Controle financeiro, fluxo de caixa e relatórios",
-                    "Agenda inteligente com bloqueio de conflitos",
-                    "Clientes e agendamentos ilimitados",
+                    "Agendamento online com link exclusivo",
+                    "Agenda, equipe e clientes em um só lugar",
+                    "Controle financeiro e relatórios",
+                    "Agendamentos ilimitados",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-3 text-sm leading-6 text-secondary-foreground">
                       <Check className="mt-1 size-4 shrink-0 text-primary" aria-hidden="true" />
@@ -771,9 +702,6 @@ export function LandingPage() {
                   ))}
                 </ul>
                 <SignupButton className="mt-8 w-full" />
-                <p className="mt-3 text-center text-xs text-muted-foreground">
-                  Experimente por 14 dias grátis.
-                </p>
               </article>
 
               <article className="relative flex flex-col overflow-hidden rounded-2xl border border-primary/50 bg-card p-7 shadow-xl shadow-primary/5 sm:p-8">
@@ -806,12 +734,10 @@ export function LandingPage() {
                 <p className="text-sm font-semibold">Tudo incluso:</p>
                 <ul className="mt-4 flex-1 space-y-3">
                   {[
-                    "Link exclusivo de agendamento online",
-                    "Confirmação rápida com Google ou e-mail",
-                    "Gestão de equipe, barbeiros e comissões",
-                    "Controle financeiro, fluxo de caixa e relatórios",
-                    "Agenda inteligente com bloqueio de conflitos",
-                    "Clientes e agendamentos ilimitados",
+                    "Agendamento online com link exclusivo",
+                    "Agenda, equipe e clientes em um só lugar",
+                    "Controle financeiro e relatórios",
+                    "Agendamentos ilimitados",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-3 text-sm leading-6 text-secondary-foreground">
                       <Check className="mt-1 size-4 shrink-0 text-primary" aria-hidden="true" />
@@ -820,9 +746,6 @@ export function LandingPage() {
                   ))}
                 </ul>
                 <SignupButton className="mt-8 w-full" />
-                <p className="mt-3 text-center text-xs text-muted-foreground">
-                  Experimente por 14 dias grátis.
-                </p>
               </article>
             </div>
 

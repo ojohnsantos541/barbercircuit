@@ -25,6 +25,19 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
       .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
     if (linked.error) throw new Error('Não foi possível localizar o vínculo do link de pagamento.');
     localSubscription = linked.data;
+
+    // Retired links remain in the audit table so late provider events can be
+    // reconciled without ever attaching an old subscription to a new checkout.
+    if (!localSubscription) {
+      const archived = await runReconciliationQuery(db.from('billing_payment_link_history')
+        .select('subscription_id,asaas_subscription_id')
+        .eq('asaas_payment_link_id', payment.paymentLink)
+        .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
+      if (archived.error) throw new Error('Não foi possível consultar o histórico do link de pagamento.');
+      if (archived.data?.asaas_subscription_id === payment.subscription && payment.subscription) {
+        localSubscription = { id: archived.data.subscription_id, asaas_subscription_id: archived.data.asaas_subscription_id };
+      }
+    }
   }
 
   // A recurring link must produce a subscription. If this payment came from

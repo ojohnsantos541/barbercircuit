@@ -49,6 +49,9 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');
     const db = billingDb(supabaseAdmin);
+    // Keep the creation lease on provider errors/timeouts. A retry must first
+    // recover the provider subscription by externalReference instead of creating
+    // another subscription after an ambiguous response.
     const claimed = await db.rpc('claim_billing_creation', { p_id: row.id });
     if (claimed.error || !claimed.data) throw new Error('Uma solicitação está em andamento. Aguarde dois minutos antes de tentar novamente.');
     const savedPlan = await db.from('billing_subscriptions').update({ plan: data.plan, status: 'pending' }).eq('id', row.id);
@@ -95,19 +98,23 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
         if (customerSave.error) throw new Error('Não foi possível registrar o cliente de cobrança.');
       }
       await asaasRequest(`customers/${encodeURIComponent(customerId)}`, 'PUT', { notificationDisabled: false });
-      const dueDate = new Intl.DateTimeFormat('en-CA', {
+      // Give the customer a full day to review the hosted invoice before its first due date.
+      const saoPauloToday = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
       }).format(new Date());
+      const dueDate = new Date(`${saoPauloToday}T12:00:00-03:00`);
+      dueDate.setUTCDate(dueDate.getUTCDate() + 1);
+      const nextDueDate = dueDate.toISOString().slice(0, 10);
       subscription = asaasSubscriptionSchema.parse(await asaasRequest('subscriptions', 'POST', {
         customer: customerId,
         billingType: 'UNDEFINED',
         value: billingPlans[data.plan].cents / 100,
-        nextDueDate: dueDate,
+        nextDueDate,
         cycle: billingPlans[data.plan].cycle,
         pixAutomaticAuthorizationMode: 'DISABLED',
         description: `BarberCircuit — Plano ${billingPlans[data.plan].label}`,
         externalReference: row.id,
-      }));
+      }, 60000));
     }
 
     const saved = await db.from('billing_subscriptions')

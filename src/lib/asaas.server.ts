@@ -50,7 +50,7 @@ export const asaasPaymentLinkSchema = z.object({
   value: z.number().nullable().optional(),
 });
 
-export async function asaasRequest(path: string, method = 'GET', body?: unknown) {
+export async function asaasRequest(path: string, method = 'GET', body?: unknown, timeoutMs = 20000) {
   if (!isAsaasBillingEnabled()) {
     throw new Error('Cobranças Asaas estão desativadas neste ambiente.');
   }
@@ -78,12 +78,12 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
     // that optional API prevent the Asaas request from being sent.
     let timeoutSignal: AbortSignal | undefined;
     if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-      timeoutSignal = AbortSignal.timeout(20000);
+      timeoutSignal = AbortSignal.timeout(timeoutMs);
     } else {
       // Keep the request bounded even in runtimes without AbortSignal.timeout.
       const controller = new AbortController();
       timeoutSignal = controller.signal;
-      fallbackTimeout = setTimeout(() => controller.abort(), 20000);
+      fallbackTimeout = setTimeout(() => controller.abort(), timeoutMs);
     }
     // Asaas requires User-Agent for root accounts created on or after 2024-06-13.
     // Keep network diagnostics strictly allowlisted; never log request details or provider data.

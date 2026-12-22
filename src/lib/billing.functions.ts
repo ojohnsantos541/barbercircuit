@@ -290,7 +290,7 @@ export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requi
     try {
       await asaasRequest(path);
     } catch (error) {
-      if (error instanceof Error && /\\(404,/.test(error.message)) return;
+      if (error instanceof Error && /\(404,/.test(error.message)) return;
       throw error;
     }
     await asaasRequest(path,'DELETE');

@@ -44,6 +44,7 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
     assertAsaasEnvironment(row.environment);
     if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
     if (billingAccess(row) === 'paid') throw new Error('Sua assinatura já está ativa.');
+    if (row.asaas_payment_link_id) throw new Error('Existe um checkout antigo vinculado a esta assinatura. Solicite o cancelamento e a conferência antes de iniciar outro.');
 
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');

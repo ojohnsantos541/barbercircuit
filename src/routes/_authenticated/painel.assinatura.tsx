@@ -46,7 +46,7 @@ function SubscriptionPage() {
   const pixQuery = useQuery({
     queryKey: ["my-billing-pix", pendingPayment?.asaas_payment_id],
     queryFn: () => getPixCode({ data: { paymentId: pendingPayment!.asaas_payment_id } }),
-    enabled: billingEnabled && Boolean(pendingPayment?.asaas_payment_id),
+    enabled: billingEnabled && !subscription?.asaas_payment_link_id && Boolean(pendingPayment?.asaas_payment_id),
     staleTime: 60_000,
     retry: 1,
   });
@@ -260,16 +260,31 @@ function SubscriptionPage() {
                 <CardDescription>{billingEnabled ? "Já existe uma solicitação vinculada a esta barbearia. Confira o Pix abaixo ou verifique o status antes de iniciar outra." : "A integração de pagamentos está em preparação. A consulta e a emissão de Pix estarão disponíveis quando a configuração for concluída."}</CardDescription>
               </CardHeader>
               {billingEnabled && pendingPayment && (
-                <CardContent className="grid gap-5 sm:grid-cols-[180px_1fr]">
-                  {pixQuery.data?.encodedImage ? <img src={`data:image/png;base64,${pixQuery.data.encodedImage}`} alt="QR Code Pix para pagamento" className="mx-auto aspect-square w-44 rounded-lg border bg-white p-2" /> : <div className="grid aspect-square w-44 place-items-center rounded-lg border bg-muted text-center text-xs text-muted-foreground">{pixQuery.isLoading ? "Carregando QR Code..." : "QR Code indisponível"}</div>}
-                  <div className="min-w-0 space-y-3">
-                    <p className="text-sm font-medium">Pagamento {pendingPayment.asaas_payment_id}</p>
-                    <p className="text-sm text-muted-foreground">Valor: {brl(pendingPayment.value_cents / 100)} · Vencimento: {dateBR(pendingPayment.due_date, { day: "2-digit", month: "long", year: "numeric" })}</p>
-                    <label htmlFor="pix-copy-paste" className="text-xs font-medium text-muted-foreground">Pix Copia e Cola</label>
-                    <textarea id="pix-copy-paste" readOnly value={pixQuery.data?.payload ?? ""} className="min-h-24 w-full rounded-lg border border-input bg-muted/40 p-3 text-xs" />
-                    <Button onClick={copyPix} disabled={!pixQuery.data?.payload}><Copy className="mr-2 size-4" />Copiar código Pix (Copia e Cola)</Button>
-                    {pixQuery.error && <p role="alert" className="text-xs text-destructive">Não foi possível carregar o QR Code. Atualize o status ou tente novamente.</p>}
-                  </div>
+                <CardContent>
+                  {subscription.asaas_payment_link_id ? (
+                    <div className="space-y-3">
+                      <p className="text-sm text-muted-foreground">Valor: {brl(pendingPayment.value_cents / 100)} · Vencimento: {dateBR(pendingPayment.due_date, { day: "2-digit", month: "long", year: "numeric" })}</p>
+                      {pendingPayment.invoice_url ? (
+                        <a href={pendingPayment.invoice_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+                          <ExternalLink className="size-4" />Abrir pagamento no Asaas
+                        </a>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">A fatura ainda está sendo disponibilizada pelo Asaas. Atualize o status em alguns instantes.</p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="grid gap-5 sm:grid-cols-[180px_1fr]">
+                      {pixQuery.data?.encodedImage ? <img src={`data:image/png;base64,${pixQuery.data.encodedImage}`} alt="QR Code Pix para pagamento" className="mx-auto aspect-square w-44 rounded-lg border bg-white p-2" /> : <div className="grid aspect-square w-44 place-items-center rounded-lg border bg-muted text-center text-xs text-muted-foreground">{pixQuery.isLoading ? "Carregando QR Code..." : "QR Code indisponível"}</div>}
+                      <div className="min-w-0 space-y-3">
+                        <p className="text-sm font-medium">Pagamento {pendingPayment.asaas_payment_id}</p>
+                        <p className="text-sm text-muted-foreground">Valor: {brl(pendingPayment.value_cents / 100)} · Vencimento: {dateBR(pendingPayment.due_date, { day: "2-digit", month: "long", year: "numeric" })}</p>
+                        <label htmlFor="pix-copy-paste" className="text-xs font-medium text-muted-foreground">Pix Copia e Cola</label>
+                        <textarea id="pix-copy-paste" readOnly value={pixQuery.data?.payload ?? ""} className="min-h-24 w-full rounded-lg border border-input bg-muted/40 p-3 text-xs" />
+                        <Button onClick={copyPix} disabled={!pixQuery.data?.payload}><Copy className="mr-2 size-4" />Copiar código Pix (Copia e Cola)</Button>
+                        {pixQuery.error && <p role="alert" className="text-xs text-destructive">Não foi possível carregar o QR Code. Atualize o status ou tente novamente.</p>}
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               )}
             </Card>

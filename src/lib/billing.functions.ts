@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { requirePlatformAdmin } from './admin-middleware';
 import { billingDb } from './billing-db';
 import { assertCourtesyCanChangeWithoutAsaas, billingAccess, billingPlans, planSchema, safeAsaasUrl, validTaxId } from './billing-rules';
-import { assertAsaasEnvironment, isAsaasBillingEnabled, isAsaasHostedRecurringLinksEnabled } from './asaas.server';
+import { assertAsaasEnvironment, isAsaasBillingEnabled, isAsaasCustomerChoiceEnabled } from './asaas.server';
 
 function requireAsaasBillingEnabled() {
   if (!isAsaasBillingEnabled()) {
@@ -17,11 +17,11 @@ export const getMyBilling = createServerFn({ method: 'GET' }).middleware([requir
   if (shopError || !shop) throw new Error('Cadastre sua barbearia para consultar a assinatura.');
   const db = billingDb(context.supabase);
   const { data: row, error } = await db.from('billing_subscriptions').select('*').eq('barbershop_id', shop.id).maybeSingle();
-  if (error?.code === 'PGRST205' || error?.code === '42P01' || (!error && !row)) return { ready: false as const, subscription: null, access: null, payments: [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled(), hostedPaymentLinksEnabled: isAsaasHostedRecurringLinksEnabled() };
+  if (error?.code === 'PGRST205' || error?.code === '42P01' || (!error && !row)) return { ready: false as const, subscription: null, access: null, payments: [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled(), customerChoiceEnabled: isAsaasCustomerChoiceEnabled() };
   if (error || !row) throw new Error('Não foi possível consultar a assinatura.');
   const history = await db.from('billing_payments').select('*').eq('subscription_id', row.id).order('due_date', { ascending: false }).limit(20);
   if (history.error) throw new Error('Não foi possível consultar os pagamentos.');
-  return { ready: true as const, subscription: row, access: billingAccess(row), payments: history.data ?? [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled(), hostedPaymentLinksEnabled: isAsaasHostedRecurringLinksEnabled() };
+  return { ready: true as const, subscription: row, access: billingAccess(row), payments: history.data ?? [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled(), customerChoiceEnabled: isAsaasCustomerChoiceEnabled() };
 });
 
 async function ownedBilling(context: { supabase: Parameters<typeof billingDb>[0]; userId: string }) {
@@ -32,122 +32,103 @@ async function ownedBilling(context: { supabase: Parameters<typeof billingDb>[0]
   return { shop: shop.data, row: row.data };
 }
 
-export const createMyHostedPaymentLink = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({
     plan: planSchema,
-    billingType: z.enum(['PIX', 'BOLETO', 'CREDIT_CARD']),
+    cpfCnpj: z.string().max(20).transform((value) => value.replace(/\\D/g, '')).refine(validTaxId, 'Informe um CPF ou CNPJ válido.'),
   }).parse(input))
   .handler(async ({ data, context }) => {
     requireAsaasBillingEnabled();
-    if (!isAsaasHostedRecurringLinksEnabled()) throw new Error('A contratação por link hospedado ainda não foi liberada.');
+    if (!isAsaasCustomerChoiceEnabled()) throw new Error('A escolha de pagamento pelo Asaas ainda não foi liberada.');
     const { shop, row } = await ownedBilling(context);
     assertAsaasEnvironment(row.environment);
     if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
     if (billingAccess(row) === 'paid') throw new Error('Sua assinatura já está ativa.');
-    if (row.asaas_subscription_id) throw new Error('Já existe uma assinatura vinculada. Confira o status antes de iniciar outra.');
 
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { asaasRequest, asaasPaymentLinkSchema } = await import('./asaas.server');
+    const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');
     const db = billingDb(supabaseAdmin);
-
-    // A previously saved link is returned instead of creating duplicates after a
-    // browser retry or an interrupted response.
-    if (row.asaas_payment_link_id) {
-      const existing = asaasPaymentLinkSchema.parse(await asaasRequest(
-        `paymentLinks/${encodeURIComponent(row.asaas_payment_link_id)}`,
-      ));
-      const url = safeAsaasUrl(existing.url);
-      const expectedValue = billingPlans[data.plan].cents / 100;
-      if (!url || existing.active !== true) {
-        throw new Error('O link anterior está inativo ou indisponível. Solicite uma conferência ao suporte antes de iniciar outra cobrança.');
-      }
-      if (existing.externalReference !== row.id
-        || existing.billingType !== data.billingType
-        || existing.chargeType !== 'RECURRENT'
-        || existing.subscriptionCycle !== billingPlans[data.plan].cycle
-        || existing.value !== expectedValue) {
-        throw new Error('Já existe um link com configuração diferente desta contratação. Solicite uma conferência ao suporte antes de iniciar outra cobrança.');
-      }
-      return { created: false, url };
-    }
-
     const claimed = await db.rpc('claim_billing_creation', { p_id: row.id });
     if (claimed.error || !claimed.data) throw new Error('Uma solicitação está em andamento. Aguarde dois minutos antes de tentar novamente.');
-    const savedPlan = await db.from('billing_subscriptions')
-      .update({ plan: data.plan, status: 'pending' }).eq('id', row.id);
+    const savedPlan = await db.from('billing_subscriptions').update({ plan: data.plan, status: 'pending' }).eq('id', row.id);
     if (savedPlan.error) throw new Error('Não foi possível preparar a assinatura.');
 
-    // Recover a link that Asaas may have created before a network timeout
-    // prevented the original response from being persisted locally.
-    const linkList = z.object({ data: z.array(asaasPaymentLinkSchema) }).parse(await asaasRequest(
-      `paymentLinks?externalReference=${encodeURIComponent(row.id)}&limit=100`,
-    ));
-    const relatedLinks = linkList.data.filter((item) => item.externalReference === row.id);
-    if (relatedLinks.some((item) => item.active === undefined)) {
-      throw new Error('Não foi possível confirmar a situação de um link anterior. Solicite uma conferência ao suporte antes de tentar novamente.');
+    const remoteSubscriptions = z.object({ data: z.array(asaasSubscriptionSchema) }).parse(
+      await asaasRequest(`subscriptions?externalReference=${encodeURIComponent(row.id)}&limit=100`),
+    ).data.filter((item) => item.status !== 'INACTIVE' && item.status !== 'DELETED');
+    if (remoteSubscriptions.length > 1) throw new Error('Mais de uma assinatura ativa foi localizada. Solicite a conferência ao administrador.');
+    let subscription = remoteSubscriptions[0];
+    if (row.asaas_subscription_id && subscription && row.asaas_subscription_id !== subscription.id) {
+      throw new Error('A assinatura local e a assinatura do Asaas não correspondem. Solicite uma conferência ao suporte.');
     }
-    const activeLinks = relatedLinks.filter((item) => item.active === true);
-    if (activeLinks.length > 1) {
-      throw new Error('Mais de um link ativo foi localizado para esta assinatura. Solicite uma conferência ao suporte.');
-    }
-    const expectedValue = billingPlans[data.plan].cents / 100;
-    const existingRemoteLink = activeLinks[0];
-    if (existingRemoteLink) {
-      if (!safeAsaasUrl(existingRemoteLink.url)
-        || existingRemoteLink.billingType !== data.billingType
-        || existingRemoteLink.chargeType !== 'RECURRENT'
-        || existingRemoteLink.subscriptionCycle !== billingPlans[data.plan].cycle
-        || existingRemoteLink.value !== expectedValue) {
-        throw new Error('Foi localizado um link anterior com configuração diferente. Solicite uma conferência ao suporte antes de tentar novamente.');
-      }
-      const recovered = await db.from('billing_subscriptions')
-        .update({ asaas_payment_link_id: existingRemoteLink.id, creation_started_at: null })
-        .eq('id', row.id)
-        .or(`courtesy.eq.false,courtesy_until.lte.${new Date().toISOString()}`)
-        .select('id').maybeSingle();
-      if (recovered.error || !recovered.data) {
-        throw new Error('O link anterior foi localizado, mas não foi possível vinculá-lo à assinatura. Contate o suporte antes de tentar novamente.');
-      }
-      return { created: false, url: safeAsaasUrl(existingRemoteLink.url)! };
+    if (row.asaas_subscription_id && !subscription) {
+      const previous = asaasSubscriptionSchema.parse(await asaasRequest(`subscriptions/${encodeURIComponent(row.asaas_subscription_id)}`));
+      if (previous.status !== 'INACTIVE' && previous.status !== 'DELETED') subscription = previous;
+      else throw new Error('A assinatura anterior está encerrada. Solicite a conferência antes de iniciar outra contratação.');
     }
 
-    // Use an explicit billing type per hosted link. Boleto links require a
-    // business-day payment window according to the Asaas API contract.
-    const link = asaasPaymentLinkSchema.parse(await asaasRequest('paymentLinks', 'POST', {
-      name: `BarberCircuit — Plano ${billingPlans[data.plan].label}`,
-      description: `Assinatura recorrente BarberCircuit — ${shop.name}`,
-      value: expectedValue,
-      billingType: data.billingType,
-      chargeType: 'RECURRENT',
-      subscriptionCycle: billingPlans[data.plan].cycle,
-      ...(data.billingType === 'BOLETO' ? { dueDateLimitDays: 5 } : {}),
-      externalReference: row.id,
-      notificationEnabled: true,
-    }));
-
-    const url = safeAsaasUrl(link.url);
-    if (!url) {
-      try { await asaasRequest(`paymentLinks/${encodeURIComponent(link.id)}`, 'DELETE'); }
-      catch { console.error('[Asaas] Hosted payment link could not be disabled after URL validation failed.'); }
-      throw new Error('O Asaas retornou um endereço de pagamento inválido. Nenhum link foi disponibilizado.');
+    let customerId = row.asaas_customer_id;
+    if (!subscription) {
+      if (!customerId) {
+        const customers = z.object({ data: z.array(z.object({ id: z.string().startsWith('cus_') })) }).parse(
+          await asaasRequest(`customers?cpfCnpj=${encodeURIComponent(data.cpfCnpj)}&limit=1`),
+        );
+        customerId = customers.data[0]?.id ?? null;
+        if (!customerId) {
+          const user = await context.supabase.auth.getUser();
+          if (user.error || !user.data.user?.email) throw new Error('Não foi possível conferir seu e-mail.');
+          customerId = z.object({ id: z.string().startsWith('cus_') }).parse(await asaasRequest('customers', 'POST', {
+            name: shop.name, cpfCnpj: data.cpfCnpj, email: user.data.user.email, notificationDisabled: false,
+          })).id;
+        }
+        const customerSave = await db.from('billing_subscriptions').update({ asaas_customer_id: customerId }).eq('id', row.id);
+        if (customerSave.error) throw new Error('Não foi possível registrar o cliente de cobrança.');
+      }
+      await asaasRequest(`customers/${encodeURIComponent(customerId)}`, 'PUT', { notificationDisabled: false });
+      const dueDate = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+      }).format(new Date());
+      subscription = asaasSubscriptionSchema.parse(await asaasRequest('subscriptions', 'POST', {
+        customer: customerId,
+        billingType: 'UNDEFINED',
+        value: billingPlans[data.plan].cents / 100,
+        nextDueDate: dueDate,
+        cycle: billingPlans[data.plan].cycle,
+        pixAutomaticAuthorizationMode: 'DISABLED',
+        description: `BarberCircuit — Plano ${billingPlans[data.plan].label}`,
+        externalReference: row.id,
+      }));
     }
 
     const saved = await db.from('billing_subscriptions')
-      .update({ asaas_payment_link_id: link.id, creation_started_at: null })
+      .update({ asaas_subscription_id: subscription.id, creation_started_at: null })
       .eq('id', row.id)
       .or(`courtesy.eq.false,courtesy_until.lte.${new Date().toISOString()}`)
       .select('id').maybeSingle();
     if (saved.error || !saved.data) {
-      try { await asaasRequest(`paymentLinks/${encodeURIComponent(link.id)}`, 'DELETE'); }
-      catch {
-        console.error('[Asaas] Hosted payment link cancellation failed after local state changed.');
-        throw new Error('A situação da assinatura mudou durante a criação e o link não pôde ser cancelado automaticamente. Contate o suporte.');
+      try {
+        for (const pending of await listAsaasPayments(subscription.id)) {
+          if (['PENDING', 'OVERDUE'].includes(pending.status)) {
+            await asaasRequest(`payments/${encodeURIComponent(pending.id)}`, 'DELETE');
+          }
+        }
+        await asaasRequest(`subscriptions/${encodeURIComponent(subscription.id)}`, 'DELETE');
+      } catch {
+        console.error('[Asaas] Could not cancel customer-choice subscription after local billing state changed.');
+        throw new Error('A situação da assinatura mudou durante a contratação e o cancelamento automático no Asaas falhou. Contate o suporte.');
       }
-      await db.from('billing_subscriptions').update({ creation_started_at: null }).eq('id', row.id);
-      if (saved.error) throw new Error('Não foi possível registrar o link; ele foi cancelado no Asaas.');
+      await db.from('billing_subscriptions').update({ asaas_subscription_id: null, creation_started_at: null }).eq('id', row.id);
+      if (saved.error) throw new Error('Não foi possível salvar a assinatura; a cobrança foi cancelada no Asaas.');
       return { created: false, courtesy: true as const };
     }
-    return { created: true, url };
+
+    const payments = await listAsaasPayments(subscription.id);
+    const { applyVerifiedPayment } = await import('./billing.server');
+    for (const payment of payments) await applyVerifiedPayment(payment);
+    const firstPending = payments
+      .filter((payment) => ['PENDING', 'OVERDUE'].includes(payment.status))
+      .sort((left, right) => left.dueDate.localeCompare(right.dueDate))[0];
+    return { created: true, invoiceUrl: firstPending ? safeAsaasUrl(firstPending.invoiceUrl) : null };
   });
 
 export const createMyPixSubscription = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
@@ -157,7 +138,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
     const { shop, row } = await ownedBilling(context);
     assertAsaasEnvironment(row.environment);
     if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
-    if (row.asaas_payment_link_id) throw new Error('Já existe um link de pagamento hospedado para esta assinatura. Conclua ou solicite o cancelamento antes de iniciar uma cobrança Pix direta.');
+    if (row.asaas_payment_link_id) throw new Error('Existe um checkout anterior vinculado a esta assinatura. Solicite a conferência antes de iniciar outra cobrança.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');
     const db = billingDb(supabaseAdmin);

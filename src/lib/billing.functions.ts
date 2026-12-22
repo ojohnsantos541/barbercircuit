@@ -87,24 +87,24 @@ export const createMyHostedPaymentLink = createServerFn({ method: 'POST' }).midd
       throw new Error('Mais de um link ativo foi localizado para esta assinatura. Solicite uma conferência ao suporte.');
     }
     const expectedValue = billingPlans[data.plan].cents / 100;
-    let link = activeLinks[0];
-    if (link) {
-      if (!safeAsaasUrl(link.url)
-        || link.billingType !== data.billingType
-        || link.chargeType !== 'RECURRENT'
-        || link.subscriptionCycle !== billingPlans[data.plan].cycle
-        || link.value !== expectedValue) {
+    const existingRemoteLink = activeLinks[0];
+    if (existingRemoteLink) {
+      if (!safeAsaasUrl(existingRemoteLink.url)
+        || existingRemoteLink.billingType !== data.billingType
+        || existingRemoteLink.chargeType !== 'RECURRENT'
+        || existingRemoteLink.subscriptionCycle !== billingPlans[data.plan].cycle
+        || existingRemoteLink.value !== expectedValue) {
         throw new Error('Foi localizado um link anterior com configuração diferente. Solicite uma conferência ao suporte antes de tentar novamente.');
       }
       const recovered = await db.from('billing_subscriptions')
-        .update({ asaas_payment_link_id: link.id, creation_started_at: null })
+        .update({ asaas_payment_link_id: existingRemoteLink.id, creation_started_at: null })
         .eq('id', row.id)
         .or(`courtesy.eq.false,courtesy_until.lte.${new Date().toISOString()}`)
         .select('id').maybeSingle();
       if (recovered.error || !recovered.data) {
         throw new Error('O link anterior foi localizado, mas não foi possível vinculá-lo à assinatura. Contate o suporte antes de tentar novamente.');
       }
-      return { created: false, url: safeAsaasUrl(link.url)! };
+      return { created: false, url: safeAsaasUrl(existingRemoteLink.url)! };
     }
 
     // Use an explicit billing type per hosted link. Boleto links require a

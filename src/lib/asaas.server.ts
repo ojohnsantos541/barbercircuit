@@ -34,10 +34,9 @@ export function isAsaasBillingEnabled() {
   return process.env['ASAAS_BILLING_ENABLED'] === 'true';
 }
 
-// Hosted recurring links remain opt-in until the provider's recurring-method
-// behavior is verified for this merchant account.
-export function isAsaasHostedRecurringLinksEnabled() {
-  return isAsaasBillingEnabled() && process.env['ASAAS_HOSTED_RECURRING_LINKS_ENABLED'] === 'true';
+// Customer-choice checkout stays disabled until the merchant account and production settings are explicitly validated.
+export function isAsaasCustomerChoiceEnabled() {
+  return isAsaasBillingEnabled() && process.env['ASAAS_CUSTOMER_CHOICE_ENABLED'] === 'true';
 }
 
 export const asaasPaymentLinkSchema = z.object({

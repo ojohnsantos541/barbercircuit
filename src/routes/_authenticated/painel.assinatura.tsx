@@ -190,34 +190,65 @@ function SubscriptionPage() {
                   <p className="mt-2 text-xs text-muted-foreground">Equivale a 10 mensalidades, com 2 meses de economia.</p>
                 </button>
               </div>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" />Identificação do titular</CardTitle>
-                  <CardDescription>Informe o CPF ou CNPJ do responsável pela assinatura. Você escolherá a forma de pagamento no ambiente seguro do Asaas.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="space-y-2">
-                    <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
-                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
-                      <Button type="button" variant={documentType === "cpf" ? "default" : "outline"} onClick={() => { setDocumentType("cpf"); setCpfCnpj(""); }} aria-pressed={documentType === "cpf"}>Pessoa física · CPF</Button>
-                      <Button type="button" variant={documentType === "cnpj" ? "default" : "outline"} onClick={() => { setDocumentType("cnpj"); setCpfCnpj(""); }} aria-pressed={documentType === "cnpj"}>Empresa · CNPJ</Button>
+              {customerChoiceEnabled ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" />Identificação do titular</CardTitle>
+                    <CardDescription>Informe o CPF ou CNPJ do responsável pela assinatura. Você escolherá a forma de pagamento no ambiente seguro do Asaas.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="space-y-2">
+                      <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
+                      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
+                        <Button type="button" variant={documentType === "cpf" ? "default" : "outline"} onClick={() => { setDocumentType("cpf"); setCpfCnpj(""); }} aria-pressed={documentType === "cpf"}>Pessoa física · CPF</Button>
+                        <Button type="button" variant={documentType === "cnpj" ? "default" : "outline"} onClick={() => { setDocumentType("cnpj"); setCpfCnpj(""); }} aria-pressed={documentType === "cnpj"}>Empresa · CNPJ</Button>
+                      </div>
                     </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
-                    <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
-                    <p className="text-xs text-muted-foreground">O documento identifica o titular da cobrança no Asaas.</p>
-                  </div>
-                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
-                    <div className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Escolha no Asaas</div>
-                    <p className="mt-1 text-xs text-muted-foreground">Na próxima etapa, o Asaas exibirá as formas de pagamento disponíveis para sua conta, como Pix, cartão e boleto. A disponibilidade pode variar conforme a conta.</p>
-                  </div>
-                  <Button className="w-full sm:w-auto" onClick={() => customerChoiceMutation.mutate()} disabled={!canStart || documentDigits.length !== (documentType === "cpf" ? 11 : 14) || customerChoiceMutation.isPending}>
-                    {customerChoiceMutation.isPending ? "Preparando pagamento..." : `Continuar para pagamento · ${brl(billingPlans[plan].cents / 100)}`}
-                  </Button>
-                  <p className="text-xs text-muted-foreground">A assinatura só será liberada após a confirmação do Asaas.</p>
-                </CardContent>
-              </Card>
+                    <div className="space-y-1.5">
+                      <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
+                      <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
+                      <p className="text-xs text-muted-foreground">O documento identifica o titular da cobrança no Asaas.</p>
+                    </div>
+                    <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+                      <div className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Escolha no Asaas</div>
+                      <p className="mt-1 text-xs text-muted-foreground">Na próxima etapa, o Asaas exibirá as formas de pagamento disponíveis para sua conta, como Pix, cartão e boleto. A disponibilidade pode variar conforme a conta.</p>
+                    </div>
+                    <Button className="w-full sm:w-auto" onClick={() => customerChoiceMutation.mutate()} disabled={!canStart || documentDigits.length !== (documentType === "cpf" ? 11 : 14) || customerChoiceMutation.isPending}>
+                      {customerChoiceMutation.isPending ? "Preparando pagamento..." : `Continuar para pagamento · ${brl(billingPlans[plan].cents / 100)}`}
+                    </Button>
+                    <p className="text-xs text-muted-foreground">A assinatura só será liberada após a confirmação do Asaas.</p>
+                  </CardContent>
+                </Card>
+  
+              ) : (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" />Identificação do titular</CardTitle>
+                    <CardDescription>Informe o documento do responsável pela cobrança. O pagamento atual continua sendo via Pix.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="space-y-2">
+                      <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
+                      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
+                        <Button type="button" variant={documentType === "cpf" ? "default" : "outline"} onClick={() => { setDocumentType("cpf"); setCpfCnpj(""); }} aria-pressed={documentType === "cpf"}>Pessoa física · CPF</Button>
+                        <Button type="button" variant={documentType === "cnpj" ? "default" : "outline"} onClick={() => { setDocumentType("cnpj"); setCpfCnpj(""); }} aria-pressed={documentType === "cnpj"}>Empresa · CNPJ</Button>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
+                      <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
+                      <p className="text-xs text-muted-foreground">Usamos o documento somente para identificar o pagador.</p>
+                    </div>
+                    <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+                      <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="size-4 text-primary" />Pix disponível</div>
+                      <p className="mt-1 text-xs text-muted-foreground">Outras formas serão disponibilizadas após a validação da integração.</p>
+                    </div>
+                    <Button className="w-full sm:w-auto" onClick={() => createMutation.mutate()} disabled={!canStart || documentDigits.length !== (documentType === "cpf" ? 11 : 14) || createMutation.isPending}>
+                      {createMutation.isPending ? "Gerando cobrança..." : `Assinar via Pix · ${brl(billingPlans[plan].cents / 100)}`}
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
             </section>
           )}
 

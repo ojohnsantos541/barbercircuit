@@ -161,7 +161,7 @@ export function AuthPage() {
             <p role="status" className="mt-2 text-sm text-muted-foreground">
               {mode === "recuperar"
                 ? "Se este e-mail estiver cadastrado, você receberá um link para criar uma nova senha. Confira também a pasta de spam."
-                : "Enviamos um link de confirmação. Depois de confirmar, entre com seu e-mail e senha."}
+                : "Enviamos um link de confirmação. Depois de confirmar, entre com seu e-mail e senha. Se não encontrar a mensagem na caixa de entrada, verifique também o Spam ou Lixo eletrônico."}
             </p>
             <Button
               variant="outline"

@@ -67,6 +67,15 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
       else throw new Error('A assinatura anterior está encerrada. Solicite a conferência antes de iniciar outra contratação.');
     }
 
+    if (subscription && (
+      subscription.externalReference !== row.id
+      || subscription.billingType !== 'UNDEFINED'
+      || subscription.value !== billingPlans[data.plan].cents / 100
+      || subscription.cycle !== billingPlans[data.plan].cycle
+    )) {
+      throw new Error('Foi encontrada uma assinatura anterior com configuração diferente. Solicite a conferência antes de continuar.');
+    }
+
     let customerId = row.asaas_customer_id;
     if (!subscription) {
       if (!customerId) {

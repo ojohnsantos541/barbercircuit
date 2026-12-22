@@ -16,7 +16,6 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
   // Fetch the provider's canonical payment first. Payment Link-originated
   // recurring charges may arrive before a local billing_payments row exists.
   const payment = asaasPaymentSchema.parse(await asaasRequest(`payments/${encodeURIComponent(paymentId)}`));
-  if (!payment.subscription) return false;
 
   let localSubscription: { id: string; asaas_subscription_id: string | null } | null = null;
   if (payment.paymentLink) {
@@ -26,25 +25,34 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
       .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
     if (linked.error) throw new Error('Não foi possível localizar o vínculo do link de pagamento.');
     localSubscription = linked.data;
-    if (localSubscription) {
-      if (localSubscription.asaas_subscription_id && localSubscription.asaas_subscription_id !== payment.subscription) {
-        // A late event from a previous checkout must never replace a newer subscription.
-        return false;
+  }
+
+  // A recurring link must produce a subscription. If this payment came from
+  // one of our links but the subscription is not visible yet, keep the inbox
+  // event retryable instead of acknowledging it as processed.
+  if (!payment.subscription) {
+    if (localSubscription) throw new Error('A cobrança do link ainda não possui assinatura vinculada no Asaas.');
+    return false;
+  }
+
+  if (localSubscription) {
+    if (localSubscription.asaas_subscription_id && localSubscription.asaas_subscription_id !== payment.subscription) {
+      // A late event from a previous checkout must never replace a newer subscription.
+      return false;
+    }
+    if (!localSubscription.asaas_subscription_id) {
+      const saved = await runReconciliationQuery(db.from('billing_subscriptions')
+        .update({ asaas_subscription_id: payment.subscription })
+        .eq('id', localSubscription.id).is('asaas_subscription_id', null)
+        .select('id').maybeSingle(), deadlineAt, 'webhook_inbox');
+      if (saved.error) throw new Error('Não foi possível vincular a assinatura criada pelo link.');
+      if (!saved.data) {
+        const current = await runReconciliationQuery(db.from('billing_subscriptions')
+          .select('asaas_subscription_id').eq('id', localSubscription.id)
+          .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
+        if (current.error || current.data?.asaas_subscription_id !== payment.subscription) return false;
       }
-      if (!localSubscription.asaas_subscription_id) {
-        const saved = await runReconciliationQuery(db.from('billing_subscriptions')
-          .update({ asaas_subscription_id: payment.subscription })
-          .eq('id', localSubscription.id).is('asaas_subscription_id', null)
-          .select('id').maybeSingle(), deadlineAt, 'webhook_inbox');
-        if (saved.error) throw new Error('Não foi possível vincular a assinatura criada pelo link.');
-        if (!saved.data) {
-          const current = await runReconciliationQuery(db.from('billing_subscriptions')
-            .select('asaas_subscription_id').eq('id', localSubscription.id)
-            .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
-          if (current.error || current.data?.asaas_subscription_id !== payment.subscription) return false;
-        }
-        localSubscription = { ...localSubscription, asaas_subscription_id: payment.subscription };
-      }
+      localSubscription = { ...localSubscription, asaas_subscription_id: payment.subscription };
     }
   }
 

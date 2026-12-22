@@ -32,6 +32,7 @@ const ownerSignupSearch = { mode: "cadastrar", redirect: "/painel" } as const;
 const navigation = [
   { label: "Funcionalidades", href: "#funcionalidades" },
   { label: "Como funciona", href: "#como-funciona" },
+  { label: "Planos", href: "#planos" },
   { label: "FAQ", href: "#faq" },
 ];
 
@@ -704,6 +705,130 @@ export function LandingPage() {
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section
+          id="planos"
+          className="scroll-mt-24 border-y border-border/70 bg-card/30 px-5 py-24 sm:px-8 sm:py-28"
+        >
+          <div className="mx-auto max-w-[1200px]">
+            <div className="mx-auto max-w-2xl text-center">
+              <p className="mb-4 flex items-center justify-center gap-3 text-xs font-bold uppercase tracking-[0.22em] text-primary">
+                <span className="h-px w-8 bg-primary" aria-hidden="true" />
+                Planos e preços
+                <span className="h-px w-8 bg-primary" aria-hidden="true" />
+              </p>
+              <h2 className="text-balance text-4xl font-semibold leading-[1.05] sm:text-5xl">
+                Gestão completa por um preço simples.
+              </h2>
+              <p className="mt-5 text-base leading-7 text-muted-foreground">
+                Escolha a forma de pagamento que combina com sua barbearia. Todos os recursos já estão inclusos.
+              </p>
+              <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-2 text-xs font-medium text-secondary-foreground">
+                <span className="inline-flex items-center gap-2">
+                  <Check className="size-3.5 text-primary" aria-hidden="true" />
+                  14 dias grátis
+                </span>
+                <span className="text-border" aria-hidden="true">•</span>
+                <span>Sem cartão de crédito</span>
+                <span className="text-border" aria-hidden="true">•</span>
+                <span>Ativação imediata</span>
+              </div>
+            </div>
+
+            <div className="mx-auto mt-14 grid max-w-5xl items-stretch gap-5 lg:grid-cols-2">
+              <article className="flex flex-col rounded-2xl border border-border/70 bg-background/70 p-7 sm:p-8">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                    Mensal
+                  </p>
+                  <h3 className="mt-3 font-sans text-2xl font-semibold">Flexibilidade para sua rotina.</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    Ideal para quem quer flexibilidade, sem fidelidade.
+                  </p>
+                  <div className="mt-7 flex items-baseline gap-2">
+                    <span className="text-4xl font-semibold tracking-tight">R$ 59,90</span>
+                    <span className="text-sm text-muted-foreground">/ mês</span>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">Cobrança mensal via Pix.</p>
+                </div>
+                <div className="my-7 h-px bg-border/70" />
+                <p className="text-sm font-semibold">Tudo incluso:</p>
+                <ul className="mt-4 flex-1 space-y-3">
+                  {[
+                    "Link exclusivo de agendamento online",
+                    "Confirmação rápida com Google ou e-mail",
+                    "Gestão de equipe, barbeiros e comissões",
+                    "Controle financeiro, fluxo de caixa e relatórios",
+                    "Agenda inteligente com bloqueio de conflitos",
+                    "Clientes e agendamentos ilimitados",
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-3 text-sm leading-6 text-secondary-foreground">
+                      <Check className="mt-1 size-4 shrink-0 text-primary" aria-hidden="true" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <SignupButton className="mt-8 w-full" />
+                <p className="mt-3 text-center text-xs text-muted-foreground">
+                  Experimente por 14 dias grátis.
+                </p>
+              </article>
+
+              <article className="relative flex flex-col overflow-hidden rounded-2xl border border-primary/50 bg-card p-7 shadow-xl shadow-primary/5 sm:p-8">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary/40 via-gold to-primary/40" aria-hidden="true" />
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
+                    Anual
+                  </p>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+                    <Sparkles className="size-3" aria-hidden="true" />
+                    Recomendado
+                  </span>
+                </div>
+                <h3 className="mt-3 font-sans text-2xl font-semibold">Mais economia o ano todo.</h3>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Tenha todos os recursos com o melhor custo-benefício.
+                </p>
+                <div className="mt-5 inline-flex w-fit rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">
+                  2 meses grátis (Economize 16%)
+                </div>
+                <div className="mt-5 flex items-baseline gap-2">
+                  <span className="text-4xl font-semibold tracking-tight">R$ 599,00</span>
+                  <span className="text-sm text-muted-foreground">/ ano</span>
+                </div>
+                <p className="mt-1 text-sm font-medium text-primary">
+                  Equivale a R$ 49,92 por mês.
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">Cobrança anual única via Pix.</p>
+                <div className="my-7 h-px bg-border/70" />
+                <p className="text-sm font-semibold">Tudo incluso:</p>
+                <ul className="mt-4 flex-1 space-y-3">
+                  {[
+                    "Link exclusivo de agendamento online",
+                    "Confirmação rápida com Google ou e-mail",
+                    "Gestão de equipe, barbeiros e comissões",
+                    "Controle financeiro, fluxo de caixa e relatórios",
+                    "Agenda inteligente com bloqueio de conflitos",
+                    "Clientes e agendamentos ilimitados",
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-3 text-sm leading-6 text-secondary-foreground">
+                      <Check className="mt-1 size-4 shrink-0 text-primary" aria-hidden="true" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <SignupButton className="mt-8 w-full" />
+                <p className="mt-3 text-center text-xs text-muted-foreground">
+                  Experimente por 14 dias grátis.
+                </p>
+              </article>
+            </div>
+
+            <p className="mx-auto mt-8 max-w-2xl text-center text-xs leading-5 text-muted-foreground">
+              Os dois formatos incluem 14 dias de teste grátis com acesso completo. Cadastre-se sem cartão de crédito e ative sua barbearia imediatamente.
+            </p>
           </div>
         </section>
 

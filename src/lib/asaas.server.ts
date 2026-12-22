@@ -34,6 +34,18 @@ export function isAsaasBillingEnabled() {
   return process.env['ASAAS_BILLING_ENABLED'] === 'true';
 }
 
+// Hosted recurring links remain opt-in until the provider's recurring-method
+// behavior is verified for this merchant account.
+export function isAsaasHostedRecurringLinksEnabled() {
+  return isAsaasBillingEnabled() && process.env['ASAAS_HOSTED_RECURRING_LINKS_ENABLED'] === 'true';
+}
+
+export const asaasPaymentLinkSchema = z.object({
+  id: z.string().min(1).max(100),
+  url: z.string().url().max(2000),
+  status: z.string().optional(),
+});
+
 export async function asaasRequest(path: string, method = 'GET', body?: unknown) {
   if (!isAsaasBillingEnabled()) {
     throw new Error('Cobranças Asaas estão desativadas neste ambiente.');

@@ -508,8 +508,7 @@ export function CustomerAccountAccess({
           <div className="space-y-2">
             {recoverySent ? (
               <p role="status" className="text-sm text-muted-foreground">
-                Se este e-mail estiver cadastrado, você receberá um link para criar uma nova senha.
-                Confira também a pasta de spam.
+                Se este e-mail estiver cadastrado, você receberá um link para criar uma nova senha. Se não encontrar na caixa de entrada, confira também o Spam ou Lixo eletrônico.
               </p>
             ) : (
               <Button

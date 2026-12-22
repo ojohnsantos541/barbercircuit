@@ -603,78 +603,83 @@ export function LandingPage() {
         </section>
 
         <section className="px-5 py-24 sm:px-8 sm:py-32">
-          <div className="mx-auto max-w-[1200px]">
-            <div className="mx-auto max-w-3xl text-center">
-              <p className="mb-4 flex items-center justify-center gap-3 text-xs font-bold uppercase tracking-[0.22em] text-primary">
-                <span className="h-px w-8 bg-primary" aria-hidden="true" />
-                Por dentro do BarberCircuit
-                <span className="h-px w-8 bg-primary" aria-hidden="true" />
-              </p>
-              <h2 className="text-balance text-4xl font-semibold leading-[1.05] sm:text-5xl">
-                Veja como sua barbearia fica <span className="text-gold">mais organizada.</span>
-              </h2>
-              <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">
-                Conheça as telas reais da plataforma: do controle da agenda à experiência simples de agendamento para seus clientes.
-              </p>
+          <div className="mx-auto grid max-w-[1200px] items-center gap-14 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
+            <div>
+              <SectionHeading
+                eyebrow="Sua vitrine de horários"
+                title="Um link com a identidade da sua barbearia."
+                description="Compartilhe sua página pública e ofereça uma jornada clara: o cliente escolhe o serviço, o profissional e o melhor horário disponível."
+              />
+              <ul className="mt-8 space-y-4">
+                {[
+                  "Página exclusiva para cada barbearia",
+                  "Serviços, preços e profissionais organizados",
+                  "Horários livres atualizados conforme a disponibilidade real",
+                  "Acesso rápido com Google ou e-mail na confirmação",
+                ].map((item) => (
+                  <li
+                    key={item}
+                    className="flex items-start gap-3 text-sm leading-6 text-secondary-foreground"
+                  >
+                    <span className="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
+                      <Check className="size-3" />
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-8 flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-xs leading-5 text-muted-foreground">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                Seus clientes consultam horários livres em tempo real e agendam em menos de 1 minuto, direto pelo celular e com confirmação rápida via Google ou e-mail.
+              </div>
             </div>
 
-            <div className="mt-14 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {[
-                {
-                  title: "Painel de controle",
-                  description: "Acompanhe faturamento, clientes e o movimento da barbearia.",
-                  src: "/images/product/dashboard.webp",
-                  alt: "Tela real do painel principal do BarberCircuit",
-                },
-                {
-                  title: "Agenda inteligente",
-                  description: "Visualize os dias, horários e atendimentos da equipe.",
-                  src: "/images/product/agenda.webp",
-                  alt: "Tela real da agenda de agendamentos do BarberCircuit",
-                },
-                {
-                  title: "Agendamento online",
-                  description: "Uma jornada prática para escolher serviço, profissional e data.",
-                  src: "/images/product/booking.webp",
-                  alt: "Tela real da página pública de agendamento do BarberCircuit",
-                },
-                {
-                  title: "Gestão de clientes",
-                  description: "Consulte cadastros e acompanhe o relacionamento com seus clientes.",
-                  src: "/images/product/clients.webp",
-                  alt: "Tela real da gestão de clientes do BarberCircuit",
-                },
-                {
-                  title: "Relatórios e resultados",
-                  description: "Tenha uma visão dos serviços concluídos e dos indicadores.",
-                  src: "/images/product/reports.webp",
-                  alt: "Tela real dos relatórios do BarberCircuit",
-                },
-              ].map((screen) => (
-                <article
-                  key={screen.title}
-                  className="group overflow-hidden rounded-2xl border border-border/80 bg-card/65 transition-colors hover:border-primary/35"
-                >
-                  <div className="flex min-h-[420px] items-center justify-center overflow-hidden border-b border-border/70 bg-[#090807] p-3 sm:min-h-[460px]">
-                    <img
-                      src={screen.src}
-                      alt={screen.alt}
-                      width="420"
-                      height="640"
-                      loading="lazy"
-                      className="h-[400px] w-full object-contain transition-transform duration-500 group-hover:scale-[1.015] sm:h-[440px]"
-                    />
+            <div className="relative">
+              <div className="overflow-hidden rounded-2xl border border-primary/20 bg-card">
+                <img
+                  src="/images/barbershop.jpg"
+                  alt="Interior elegante de uma barbearia com cadeiras e espelhos"
+                  width="1536"
+                  height="1024"
+                  loading="lazy"
+                  className="aspect-[4/3] w-full object-cover"
+                />
+                <div
+                  className="absolute inset-0 bg-gradient-to-t from-background via-background/25 to-transparent"
+                  aria-hidden="true"
+                />
+                <div className="absolute inset-x-5 bottom-5 rounded-xl border border-primary/25 bg-popover/95 p-5 shadow-2xl backdrop-blur-md sm:inset-x-8 sm:bottom-8 sm:p-6">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
+                        Página pública
+                      </p>
+                      <p className="mt-1 truncate text-sm font-semibold">/b/sua-barbearia</p>
+                    </div>
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gold text-primary-foreground">
+                      <Link2 className="size-4" />
+                    </span>
                   </div>
-                  <div className="p-6">
-                    <h3 className="font-sans text-lg font-semibold">{screen.title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{screen.description}</p>
+                  <div className="mt-5 grid grid-cols-3 gap-2">
+                    {["Serviço", "Profissional", "Horário"].map((item, index) => (
+                      <div
+                        key={item}
+                        className="rounded-lg border border-border/70 bg-background/60 px-2 py-3 text-center"
+                      >
+                        <span className="mx-auto grid size-5 place-items-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
+                          {index + 1}
+                        </span>
+                        <p className="mt-2 text-[10px] text-muted-foreground sm:text-xs">{item}</p>
+                      </div>
+                    ))}
                   </div>
-                </article>
-              ))}
+                </div>
+              </div>
+              <div
+                className="absolute -right-5 -top-5 -z-10 size-32 rounded-full border border-primary/20"
+                aria-hidden="true"
+              />
             </div>
-            <p className="mt-6 text-center text-xs text-muted-foreground">
-              Imagens reais do sistema BarberCircuit. Algumas informações de identificação foram ocultadas.
-            </p>
           </div>
         </section>
 

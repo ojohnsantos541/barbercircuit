@@ -43,6 +43,7 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
             .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
           if (current.error || current.data?.asaas_subscription_id !== payment.subscription) return false;
         }
+        localSubscription = { ...localSubscription, asaas_subscription_id: payment.subscription };
       }
     }
   }

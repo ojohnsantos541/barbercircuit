@@ -19,8 +19,8 @@ const items = [
   { to: "/painel/barbeiros", label: "Barbeiros", icon: UserSquare2 },
   { to: "/painel/disponibilidade", label: "Disponibilidade", icon: CalendarClock },
   { to: "/painel/financeiro", label: "Financeiro", icon: Wallet },
-  { to: "/painel/assinatura", label: "Assinatura", icon: Crown },
   { to: "/painel/relatorios", label: "Relatórios", icon: BarChart3 },
+  { to: "/painel/assinatura", label: "Assinatura", icon: Crown },
   { to: "/painel/configuracoes", label: "Configurações", icon: Settings },
   { to: "/painel/suporte", label: "Suporte", icon: LifeBuoy },
 ] as const;

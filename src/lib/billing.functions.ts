@@ -57,11 +57,16 @@ export const createMyHostedPaymentLink = createServerFn({ method: 'POST' }).midd
         `paymentLinks/${encodeURIComponent(row.asaas_payment_link_id)}`,
       ));
       const url = safeAsaasUrl(existing.url);
-      if (!url || (existing.status && existing.status !== 'ACTIVE')) {
-        throw new Error('O link anterior não está disponível. Solicite uma conferência ao suporte antes de iniciar outra cobrança.');
+      const expectedValue = billingPlans[data.plan].cents / 100;
+      if (!url || existing.active !== true) {
+        throw new Error('O link anterior está inativo ou indisponível. Solicite uma conferência ao suporte antes de iniciar outra cobrança.');
       }
-      if (existing.billingType && existing.billingType !== data.billingType) {
-        throw new Error('Já existe um link pendente com outra forma de pagamento. Conclua ou solicite o cancelamento desse link antes de escolher outra modalidade.');
+      if (existing.externalReference !== row.id
+        || existing.billingType !== data.billingType
+        || existing.chargeType !== 'RECURRENT'
+        || existing.subscriptionCycle !== billingPlans[data.plan].cycle
+        || existing.value !== expectedValue) {
+        throw new Error('Já existe um link com configuração diferente desta contratação. Solicite uma conferência ao suporte antes de iniciar outra cobrança.');
       }
       return { created: false, url };
     }
@@ -72,16 +77,46 @@ export const createMyHostedPaymentLink = createServerFn({ method: 'POST' }).midd
       .update({ plan: data.plan, status: 'pending' }).eq('id', row.id);
     if (savedPlan.error) throw new Error('Não foi possível preparar a assinatura.');
 
-    // Use an explicit billing type per hosted link. This avoids relying on
-    // UNDEFINED method selection for recurring links, which is not enabled here.
-    // The feature remains disabled by default until account-level validation.
+    // Recover a link that Asaas may have created before a network timeout
+    // prevented the original response from being persisted locally.
+    const linkList = z.object({ data: z.array(asaasPaymentLinkSchema) }).parse(await asaasRequest(
+      `paymentLinks?externalReference=${encodeURIComponent(row.id)}&limit=100`,
+    ));
+    const activeLinks = linkList.data.filter((item) => item.externalReference === row.id && item.active === true);
+    if (activeLinks.length > 1) {
+      throw new Error('Mais de um link ativo foi localizado para esta assinatura. Solicite uma conferência ao suporte.');
+    }
+    const expectedValue = billingPlans[data.plan].cents / 100;
+    let link = activeLinks[0];
+    if (link) {
+      if (!safeAsaasUrl(link.url)
+        || link.billingType !== data.billingType
+        || link.chargeType !== 'RECURRENT'
+        || link.subscriptionCycle !== billingPlans[data.plan].cycle
+        || link.value !== expectedValue) {
+        throw new Error('Foi localizado um link anterior com configuração diferente. Solicite uma conferência ao suporte antes de tentar novamente.');
+      }
+      const recovered = await db.from('billing_subscriptions')
+        .update({ asaas_payment_link_id: link.id, creation_started_at: null })
+        .eq('id', row.id)
+        .or(`courtesy.eq.false,courtesy_until.lte.${new Date().toISOString()}`)
+        .select('id').maybeSingle();
+      if (recovered.error || !recovered.data) {
+        throw new Error('O link anterior foi localizado, mas não foi possível vinculá-lo à assinatura. Contate o suporte antes de tentar novamente.');
+      }
+      return { created: false, url: safeAsaasUrl(link.url)! };
+    }
+
+    // Use an explicit billing type per hosted link. Boleto links require a
+    // business-day payment window according to the Asaas API contract.
     const link = asaasPaymentLinkSchema.parse(await asaasRequest('paymentLinks', 'POST', {
       name: `BarberCircuit — Plano ${billingPlans[data.plan].label}`,
       description: `Assinatura recorrente BarberCircuit — ${shop.name}`,
-      value: billingPlans[data.plan].cents / 100,
+      value: expectedValue,
       billingType: data.billingType,
       chargeType: 'RECURRENT',
       subscriptionCycle: billingPlans[data.plan].cycle,
+      ...(data.billingType === 'BOLETO' ? { dueDateLimitDays: 5 } : {}),
       externalReference: row.id,
       notificationEnabled: true,
     }));

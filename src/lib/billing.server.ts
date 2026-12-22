@@ -34,21 +34,32 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
         .eq('asaas_payment_link_id', payment.paymentLink)
         .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
       if (archived.error) throw new Error('Não foi possível consultar o histórico do link de pagamento.');
-      if (archived.data && payment.subscription) {
-        if (archived.data.asaas_subscription_id === payment.subscription) {
-          localSubscription = { id: archived.data.subscription_id, asaas_subscription_id: archived.data.asaas_subscription_id };
-        } else if (archived.data.asaas_subscription_id === null) {
-          // The link can be retired before its first payment webhook reveals the
-          // provider subscription ID. Resolve the provider's externalReference
-          // against the archived local row, then apply the payment without
-          // attaching that old provider ID to a row that may have a new checkout.
-          const remote = asaasSubscriptionSchema.parse(
-            await asaasRequest(`subscriptions/${encodeURIComponent(payment.subscription)}`),
-          );
-          if (remote.externalReference === archived.data.subscription_id) {
-            return applyVerifiedPayment(payment, eventId, deadlineAt, client, false);
-          }
+      if (archived.data) {
+        if (!payment.subscription) {
+          throw new Error('A cobrança do link arquivado ainda não possui assinatura vinculada no Asaas.');
         }
+        // A retired checkout is audit-only. Verify ownership with the provider,
+        // then persist the canonical payment separately without touching access,
+        // paid_until, or the current subscription identifiers.
+        const remote = asaasSubscriptionSchema.parse(
+          await asaasRequest(`subscriptions/${encodeURIComponent(payment.subscription)}`),
+        );
+        if (remote.externalReference !== archived.data.subscription_id) return false;
+        const { error } = await runReconciliationQuery(db.from('billing_payment_link_payment_history').upsert({
+          asaas_payment_id: payment.id,
+          asaas_payment_link_id: payment.paymentLink,
+          subscription_id: archived.data.subscription_id,
+          environment: getAsaasEnvironment(),
+          asaas_subscription_id: payment.subscription,
+          status: payment.status,
+          value_cents: Math.round((payment.originalValue ?? payment.value) * 100),
+          due_date: payment.dueDate,
+          invoice_url: safeAsaasUrl(payment.invoiceUrl),
+          last_event_id: eventId ?? null,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'asaas_payment_id' }), deadlineAt, 'webhook_inbox');
+        if (error) throw new Error('Não foi possível registrar o pagamento no histórico da contratação anterior.');
+        return true;
       }
     }
   }
@@ -151,7 +162,7 @@ type WebhookInboxEvent = {
 async function processAsaasWebhookEvent(event: WebhookInboxEvent, deadlineAt?: number, client = supabaseAdmin) {
   if (paymentEvents.has(event.event_type)) {
     if (!event.payment_id) throw new Error('Missing payment id');
-    await confirmAsaasPayment(event.payment_id, undefined, deadlineAt, client);
+    await confirmAsaasPayment(event.payment_id, event.event_id, deadlineAt, client);
     return;
   }
   if (event.event_type === 'SUBSCRIPTION_DELETED' || event.event_type === 'SUBSCRIPTION_INACTIVATED') {

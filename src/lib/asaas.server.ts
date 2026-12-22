@@ -44,6 +44,7 @@ export const asaasPaymentLinkSchema = z.object({
   id: z.string().min(1).max(100),
   url: z.string().url().max(2000),
   status: z.string().optional(),
+  billingType: z.enum(['PIX', 'BOLETO', 'CREDIT_CARD', 'UNDEFINED']).optional(),
 });
 
 export async function asaasRequest(path: string, method = 'GET', body?: unknown) {

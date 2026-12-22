@@ -102,18 +102,19 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
       const saoPauloToday = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
       }).format(new Date());
-      const [year, month, day] = saoPauloToday.split('-').map(Number);
-      const dueDate = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+      const dueDate = new Date(`${saoPauloToday}T12:00:00-03:00`);
+      dueDate.setUTCDate(dueDate.getUTCDate() + 1);
+      const nextDueDate = dueDate.toISOString().slice(0, 10);
       subscription = asaasSubscriptionSchema.parse(await asaasRequest('subscriptions', 'POST', {
         customer: customerId,
         billingType: 'UNDEFINED',
         value: billingPlans[data.plan].cents / 100,
-        nextDueDate: dueDate,
+        nextDueDate,
         cycle: billingPlans[data.plan].cycle,
         pixAutomaticAuthorizationMode: 'DISABLED',
         description: `BarberCircuit — Plano ${billingPlans[data.plan].label}`,
         externalReference: row.id,
-      }), 60000);
+      }, 60000));
     }
 
     const saved = await db.from('billing_subscriptions')

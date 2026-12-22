@@ -268,7 +268,7 @@ export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requi
   const {row}=await ownedBilling(context);
   assertAsaasEnvironment(row.environment);
   if (!row.asaas_subscription_id && !row.asaas_payment_link_id) return {cancelled:true};
-  const {asaasRequest}=await import('./asaas.server');
+  const {asaasRequest,listAsaasPayments}=await import('./asaas.server');
   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
   const db=billingDb(supabaseAdmin);
 
@@ -282,11 +282,18 @@ export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requi
       asaas_subscription_id:row.asaas_subscription_id,
     },{onConflict:'asaas_payment_link_id',ignoreDuplicates:true});
     if(archived.error) throw new Error('Não foi possível preservar o histórico do link. O cancelamento não foi iniciado.');
-    await asaasRequest(`paymentLinks/${encodeURIComponent(row.asaas_payment_link_id)}`,'DELETE');
   }
 
   if (row.asaas_subscription_id && row.status!=='cancelled') {
+    for (const payment of await listAsaasPayments(row.asaas_subscription_id)) {
+      if(['PENDING','OVERDUE'].includes(payment.status)) {
+        await asaasRequest(`payments/${encodeURIComponent(payment.id)}`,'DELETE');
+      }
+    }
     await asaasRequest(`subscriptions/${encodeURIComponent(row.asaas_subscription_id)}`,'DELETE');
+  }
+  if (row.asaas_payment_link_id) {
+    await asaasRequest(`paymentLinks/${encodeURIComponent(row.asaas_payment_link_id)}`,'DELETE');
   }
   const result=await db.from('billing_subscriptions').update({
     status:'cancelled',

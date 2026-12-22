@@ -277,6 +277,7 @@ export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requi
   if (row.asaas_payment_link_id) {
     const archived=await db.from('billing_payment_link_history').upsert({
       asaas_payment_link_id:row.asaas_payment_link_id,
+      external_reference_id:row.id,
       subscription_id:row.id,
       environment:row.environment,
       asaas_subscription_id:row.asaas_subscription_id,

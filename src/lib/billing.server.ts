@@ -34,8 +34,21 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
         .eq('asaas_payment_link_id', payment.paymentLink)
         .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
       if (archived.error) throw new Error('Não foi possível consultar o histórico do link de pagamento.');
-      if (archived.data && archived.data.asaas_subscription_id === payment.subscription && payment.subscription) {
-        localSubscription = { id: archived.data.subscription_id, asaas_subscription_id: archived.data.asaas_subscription_id };
+      if (archived.data && payment.subscription) {
+        if (archived.data.asaas_subscription_id === payment.subscription) {
+          localSubscription = { id: archived.data.subscription_id, asaas_subscription_id: archived.data.asaas_subscription_id };
+        } else if (archived.data.asaas_subscription_id === null) {
+          // The link can be retired before its first payment webhook reveals the
+          // provider subscription ID. Resolve the provider's externalReference
+          // against the archived local row, then apply the payment without
+          // attaching that old provider ID to a row that may have a new checkout.
+          const remote = asaasSubscriptionSchema.parse(
+            await asaasRequest(`subscriptions/${encodeURIComponent(payment.subscription)}`),
+          );
+          if (remote.externalReference === archived.data.subscription_id) {
+            return applyVerifiedPayment(payment, eventId, deadlineAt, client, false);
+          }
+        }
       }
     }
   }
@@ -85,7 +98,10 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
   return applyVerifiedPayment(payment, eventId, deadlineAt, client);
 }
 
-export async function applyVerifiedPayment(payment: AsaasPayment, eventId?: string, deadlineAt?: number, client = supabaseAdmin) {
+export async function applyVerifiedPayment(
+  payment: AsaasPayment, eventId?: string, deadlineAt?: number, client = supabaseAdmin,
+  allowSubscriptionBinding = true,
+) {
   if (!payment.subscription) return false; // The account may contain charges from other applications.
   const db = billingDb(client);
   let result = await runReconciliationQuery(db.from('billing_subscriptions').select('*').eq('asaas_subscription_id', payment.subscription).maybeSingle(), deadlineAt, 'asaas_due_date_subscription_lookup');
@@ -101,7 +117,7 @@ export async function applyVerifiedPayment(payment: AsaasPayment, eventId?: stri
       // Late events from a previously cancelled subscription must not overwrite a newer subscription.
       return false;
     }
-    if (remote.status === 'ACTIVE' && !result.data.asaas_subscription_id) {
+    if (allowSubscriptionBinding && remote.status === 'ACTIVE' && !result.data.asaas_subscription_id) {
       const save = await runReconciliationQuery(db.from('billing_subscriptions').update({ asaas_subscription_id: payment.subscription })
         .eq('id', result.data.id).is('asaas_subscription_id', null), deadlineAt, 'asaas_due_date_subscription_lookup');
       if (save.error) throw new Error('Não foi possível vincular a assinatura.');

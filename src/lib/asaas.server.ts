@@ -195,5 +195,12 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
   }
 }
 export async function listAsaasPayments(subscriptionId: string) {
-  return z.object({ data: z.array(paymentSchema) }).parse(await asaasRequest(`subscriptions/${encodeURIComponent(subscriptionId)}/payments?limit=100`)).data;
+  const payments: AsaasPayment[] = [];
+  for (let offset = 0; ; offset += 100) {
+    const page = z.object({ data: z.array(paymentSchema), hasMore: z.boolean() }).parse(
+      await asaasRequest(`subscriptions/${encodeURIComponent(subscriptionId)}/payments?limit=100&offset=${offset}`),
+    );
+    payments.push(...page.data);
+    if (!page.hasMore) return payments;
+  }
 }

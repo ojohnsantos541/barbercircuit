@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const paymentSchema = z.object({
-  id: z.string().startsWith('pay_'), subscription: z.string().nullable().optional(), externalReference: z.string().nullable().optional(),
+  id: z.string().startsWith('pay_'), subscription: z.string().nullable().optional(), paymentLink: z.string().nullable().optional(), externalReference: z.string().nullable().optional(),
   status: z.string(), value: z.number(), originalValue: z.number().nullable().optional(), dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), invoiceUrl: z.string().nullable().optional(),
 });
 export type AsaasPayment = z.infer<typeof paymentSchema>;
@@ -33,6 +33,23 @@ function getAsaasApiBaseUrl() {
 export function isAsaasBillingEnabled() {
   return process.env['ASAAS_BILLING_ENABLED'] === 'true';
 }
+
+// Hosted recurring links remain opt-in until the provider's recurring-method
+// behavior is verified for this merchant account.
+export function isAsaasHostedRecurringLinksEnabled() {
+  return isAsaasBillingEnabled() && process.env['ASAAS_HOSTED_RECURRING_LINKS_ENABLED'] === 'true';
+}
+
+export const asaasPaymentLinkSchema = z.object({
+  id: z.string().min(1).max(100),
+  url: z.string().url().max(2000),
+  active: z.boolean().optional(),
+  billingType: z.enum(['PIX', 'BOLETO', 'CREDIT_CARD', 'UNDEFINED']).optional(),
+  chargeType: z.enum(['DETACHED', 'RECURRENT', 'INSTALLMENT']).optional(),
+  subscriptionCycle: z.string().optional(),
+  externalReference: z.string().nullable().optional(),
+  value: z.number().nullable().optional(),
+});
 
 export async function asaasRequest(path: string, method = 'GET', body?: unknown) {
   if (!isAsaasBillingEnabled()) {
@@ -178,5 +195,12 @@ export async function asaasRequest(path: string, method = 'GET', body?: unknown)
   }
 }
 export async function listAsaasPayments(subscriptionId: string) {
-  return z.object({ data: z.array(paymentSchema) }).parse(await asaasRequest(`subscriptions/${encodeURIComponent(subscriptionId)}/payments?limit=100`)).data;
+  const payments: AsaasPayment[] = [];
+  for (let offset = 0; ; offset += 100) {
+    const page = z.object({ data: z.array(paymentSchema), hasMore: z.boolean() }).parse(
+      await asaasRequest(`subscriptions/${encodeURIComponent(subscriptionId)}/payments?limit=100&offset=${offset}`),
+    );
+    payments.push(...page.data);
+    if (!page.hasMore) return payments;
+  }
 }

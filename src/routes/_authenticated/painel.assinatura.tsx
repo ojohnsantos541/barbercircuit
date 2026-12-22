@@ -22,7 +22,7 @@ function SubscriptionPage() {
   const [plan, setPlan] = useState<"monthly" | "yearly">("monthly");
   const [cpfCnpj, setCpfCnpj] = useState("");
   const [documentType, setDocumentType] = useState<"cpf" | "cnpj">("cpf");
-    const documentDigits = cpfCnpj.replace(/\D/g, "");
+  const documentDigits = cpfCnpj.replace(/\D/g, "");
   const queryClient = useQueryClient();
   const getBilling = useServerFn(getMyBilling);
   const createPayment = useServerFn(createMyPixSubscription);

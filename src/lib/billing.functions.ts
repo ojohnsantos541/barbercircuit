@@ -291,6 +291,7 @@ export const cancelMyRenewal = createServerFn({method:'POST'}).middleware([requi
   const result=await db.from('billing_subscriptions').update({
     status:'cancelled',
     asaas_payment_link_id:null,
+    asaas_subscription_id:null,
   }).eq('id',row.id);
   if(result.error) throw new Error('A renovação foi cancelada no Asaas, mas não foi possível atualizar o registro local. Solicite uma conferência.');
   return {cancelled:true};

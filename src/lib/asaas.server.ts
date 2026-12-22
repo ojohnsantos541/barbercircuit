@@ -43,8 +43,12 @@ export function isAsaasHostedRecurringLinksEnabled() {
 export const asaasPaymentLinkSchema = z.object({
   id: z.string().min(1).max(100),
   url: z.string().url().max(2000),
-  status: z.string().optional(),
+  active: z.boolean().optional(),
   billingType: z.enum(['PIX', 'BOLETO', 'CREDIT_CARD', 'UNDEFINED']).optional(),
+  chargeType: z.enum(['DETACHED', 'RECURRENT', 'INSTALLMENT']).optional(),
+  subscriptionCycle: z.string().optional(),
+  externalReference: z.string().nullable().optional(),
+  value: z.number().nullable().optional(),
 });
 
 export async function asaasRequest(path: string, method = 'GET', body?: unknown) {

@@ -690,10 +690,10 @@ export function LandingPage() {
                 <p className="text-sm font-semibold">Tudo incluso:</p>
                 <ul className="mt-4 flex-1 space-y-3">
                   {[
-                    "Agendamento online com link exclusivo",
-                    "Agenda, equipe e clientes em um só lugar",
-                    "Controle financeiro e relatórios",
-                    "Agendamentos ilimitados",
+                    "Link exclusivo com confirmação Google ou e-mail",
+                    "Gestão da equipe, barbeiros e comissões",
+                    "Financeiro, fluxo de caixa e relatórios",
+                    "Agenda inteligente, clientes e agendamentos ilimitados",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-3 text-sm leading-6 text-secondary-foreground">
                       <Check className="mt-1 size-4 shrink-0 text-primary" aria-hidden="true" />
@@ -734,10 +734,10 @@ export function LandingPage() {
                 <p className="text-sm font-semibold">Tudo incluso:</p>
                 <ul className="mt-4 flex-1 space-y-3">
                   {[
-                    "Agendamento online com link exclusivo",
-                    "Agenda, equipe e clientes em um só lugar",
-                    "Controle financeiro e relatórios",
-                    "Agendamentos ilimitados",
+                    "Link exclusivo com confirmação Google ou e-mail",
+                    "Gestão da equipe, barbeiros e comissões",
+                    "Financeiro, fluxo de caixa e relatórios",
+                    "Agenda inteligente, clientes e agendamentos ilimitados",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-3 text-sm leading-6 text-secondary-foreground">
                       <Check className="mt-1 size-4 shrink-0 text-primary" aria-hidden="true" />

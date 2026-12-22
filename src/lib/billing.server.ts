@@ -73,23 +73,33 @@ export async function confirmAsaasPayment(paymentId: string, eventId?: string, d
   }
 
   if (localSubscription) {
-    if (localSubscription.asaas_subscription_id && localSubscription.asaas_subscription_id !== payment.subscription) {
-      // A late event from a previous checkout must never replace a newer subscription.
-      return false;
+    // Re-check that this exact link is still current. Cancellation can archive
+    // it and a new checkout can start while an older webhook is in flight.
+    const current = await runReconciliationQuery(db.from('billing_subscriptions')
+      .select('asaas_payment_link_id,asaas_subscription_id')
+      .eq('id', localSubscription.id).eq('environment', getAsaasEnvironment()).maybeSingle(),
+    deadlineAt, 'webhook_inbox');
+    if (current.error) throw new Error('Não foi possível conferir o vínculo atual do link.');
+    if (current.data?.asaas_payment_link_id !== payment.paymentLink) {
+      throw new Error('O link mudou durante a conciliação. A notificação será reprocessada pelo histórico.');
     }
-    if (!localSubscription.asaas_subscription_id) {
+    if (current.data.asaas_subscription_id && current.data.asaas_subscription_id !== payment.subscription) {
+      throw new Error('O link possui outro identificador de assinatura. A notificação precisa de conferência.');
+    }
+    if (!current.data.asaas_subscription_id) {
       const saved = await runReconciliationQuery(db.from('billing_subscriptions')
         .update({ asaas_subscription_id: payment.subscription })
-        .eq('id', localSubscription.id).is('asaas_subscription_id', null)
+        .eq('id', localSubscription.id)
+        .eq('asaas_payment_link_id', payment.paymentLink!)
+        .is('asaas_subscription_id', null)
         .select('id').maybeSingle(), deadlineAt, 'webhook_inbox');
       if (saved.error) throw new Error('Não foi possível vincular a assinatura criada pelo link.');
       if (!saved.data) {
-        const current = await runReconciliationQuery(db.from('billing_subscriptions')
-          .select('asaas_subscription_id').eq('id', localSubscription.id)
-          .eq('environment', getAsaasEnvironment()).maybeSingle(), deadlineAt, 'webhook_inbox');
-        if (current.error || current.data?.asaas_subscription_id !== payment.subscription) return false;
+        throw new Error('O vínculo do link mudou durante a conciliação. A notificação será reprocessada.');
       }
       localSubscription = { ...localSubscription, asaas_subscription_id: payment.subscription };
+    } else {
+      localSubscription = { ...localSubscription, asaas_subscription_id: current.data.asaas_subscription_id };
     }
   }
 

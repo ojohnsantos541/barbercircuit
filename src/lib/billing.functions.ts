@@ -82,7 +82,11 @@ export const createMyHostedPaymentLink = createServerFn({ method: 'POST' }).midd
     const linkList = z.object({ data: z.array(asaasPaymentLinkSchema) }).parse(await asaasRequest(
       `paymentLinks?externalReference=${encodeURIComponent(row.id)}&limit=100`,
     ));
-    const activeLinks = linkList.data.filter((item) => item.externalReference === row.id && item.active === true);
+    const relatedLinks = linkList.data.filter((item) => item.externalReference === row.id);
+    if (relatedLinks.some((item) => item.active === undefined)) {
+      throw new Error('Não foi possível confirmar a situação de um link anterior. Solicite uma conferência ao suporte antes de tentar novamente.');
+    }
+    const activeLinks = relatedLinks.filter((item) => item.active === true);
     if (activeLinks.length > 1) {
       throw new Error('Mais de um link ativo foi localizado para esta assinatura. Solicite uma conferência ao suporte.');
     }

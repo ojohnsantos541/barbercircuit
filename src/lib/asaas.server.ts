@@ -216,13 +216,15 @@ export async function getAsaasCustomerTaxId(customerId: string): Promise<string 
   return taxId || null;
 }
 
+export const ASAAS_CUSTOMER_DOCUMENT_REQUIRED = 'ASAAS_CUSTOMER_DOCUMENT_REQUIRED';
+
 export async function ensureAsaasCustomerTaxId(customerId: string, expectedTaxId: string) {
   const normalizedExpectedTaxId = expectedTaxId.replace(/\D/g, '');
   const actualTaxId = await getAsaasCustomerTaxId(customerId);
 
   if (!actualTaxId) {
     if (!normalizedExpectedTaxId) {
-      throw new Error('O cadastro do titular no Asaas não possui CPF/CNPJ. Informe o documento para completar o cadastro.');
+      throw new Error(`${ASAAS_CUSTOMER_DOCUMENT_REQUIRED}: O cadastro do titular no Asaas não possui CPF/CNPJ.`);
     }
     // Only fill a document confirmed to be absent. If the lookup itself fails,
     // getAsaasCustomerTaxId throws and this update is never attempted.

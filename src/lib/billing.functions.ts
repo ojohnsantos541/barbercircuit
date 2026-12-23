@@ -27,7 +27,7 @@ export const getMyBilling = createServerFn({ method: 'GET' }).middleware([requir
   let hasSavedBillingDocument = false;
   if (row.asaas_customer_id && isAsaasBillingEnabled()) {
     try {
-      const { assertAsaasEnvironment, ensureAsaasCustomerTaxId } = await import('./asaas.server');
+      const { assertAsaasEnvironment, getAsaasCustomerTaxId } = await import('./asaas.server');
       assertAsaasEnvironment(row.environment);
       await getAsaasCustomerTaxId(row.asaas_customer_id);
       hasSavedBillingDocument = true;

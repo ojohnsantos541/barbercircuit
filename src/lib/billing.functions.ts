@@ -27,7 +27,7 @@ export const getMyBilling = createServerFn({ method: 'GET' }).middleware([requir
   let hasSavedBillingDocument = false;
   if (row.asaas_customer_id && isAsaasBillingEnabled()) {
     try {
-      const { assertAsaasEnvironment, getAsaasCustomerTaxId } = await import('./asaas.server');
+      const { assertAsaasEnvironment, ensureAsaasCustomerTaxId } = await import('./asaas.server');
       assertAsaasEnvironment(row.environment);
       await getAsaasCustomerTaxId(row.asaas_customer_id);
       hasSavedBillingDocument = true;
@@ -62,7 +62,7 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
     if (row.asaas_payment_link_id) throw new Error('Existe um checkout antigo vinculado a esta assinatura. Solicite o cancelamento e a conferência antes de iniciar outro.');
 
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments, getAsaasCustomerTaxId } = await import('./asaas.server');
+    const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments, ensureAsaasCustomerTaxId } = await import('./asaas.server');
     const db = billingDb(supabaseAdmin);
     // Keep the creation lease on provider errors/timeouts. A retry must first
     // recover the provider subscription by externalReference instead of creating
@@ -116,8 +116,7 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
         const customerSave = await db.from('billing_subscriptions').update({ asaas_customer_id: customerId }).eq('id', row.id);
         if (customerSave.error) throw new Error('Não foi possível registrar o cliente de cobrança.');
       }
-      const registeredTaxId = await getAsaasCustomerTaxId(customerId);
-      if (data.cpfCnpj && data.cpfCnpj !== registeredTaxId) throw new Error('O CPF/CNPJ informado não corresponde ao titular cadastrado no Asaas.');
+      await ensureAsaasCustomerTaxId(customerId, data.cpfCnpj);
       await asaasRequest(`customers/${encodeURIComponent(customerId)}`, 'PUT', { notificationDisabled: false });
       // Give the customer a full day to review the hosted invoice before its first due date.
       const saoPauloToday = new Intl.DateTimeFormat('en-CA', {
@@ -138,8 +137,7 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
       }, 60000));
     } else {
       if (!customerId) throw new Error('Não foi possível identificar o titular da assinatura no Asaas. Solicite uma conferência ao suporte.');
-      const registeredTaxId = await getAsaasCustomerTaxId(customerId);
-      if (data.cpfCnpj && data.cpfCnpj !== registeredTaxId) throw new Error('O CPF/CNPJ informado não corresponde ao titular cadastrado no Asaas.');
+      await ensureAsaasCustomerTaxId(customerId, data.cpfCnpj);
     }
 
     const saved = await db.from('billing_subscriptions')
@@ -182,7 +180,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
     if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
     if (row.asaas_payment_link_id) throw new Error('Existe um checkout anterior vinculado a esta assinatura. Solicite a conferência antes de iniciar outra cobrança.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments, getAsaasCustomerTaxId } = await import('./asaas.server');
+    const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments, ensureAsaasCustomerTaxId } = await import('./asaas.server');
     const db = billingDb(supabaseAdmin);
     if (row.asaas_subscription_id) {
       const previous = asaasSubscriptionSchema.parse(await asaasRequest(`subscriptions/${encodeURIComponent(row.asaas_subscription_id)}`));
@@ -224,8 +222,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
         const customerSave = await db.from('billing_subscriptions').update({ asaas_customer_id:customerId }).eq('id',row.id);
         if (customerSave.error) throw new Error('Não foi possível registrar o cliente de cobrança.');
       }
-      const registeredTaxId = await getAsaasCustomerTaxId(customerId);
-      if (data.cpfCnpj && data.cpfCnpj !== registeredTaxId) throw new Error('O CPF/CNPJ informado não corresponde ao titular cadastrado no Asaas.');
+      await ensureAsaasCustomerTaxId(customerId, data.cpfCnpj);
       await asaasRequest(`customers/${encodeURIComponent(customerId)}`,'PUT',{notificationDisabled:false});
       const dueDate = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       subscription = asaasSubscriptionSchema.parse(await asaasRequest('subscriptions','POST',{
@@ -235,8 +232,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
       }));
     } else {
       if (!customerId) throw new Error('Não foi possível identificar o titular da assinatura no Asaas. Solicite uma conferência ao suporte.');
-      const registeredTaxId = await getAsaasCustomerTaxId(customerId);
-      if (data.cpfCnpj && data.cpfCnpj !== registeredTaxId) throw new Error('O CPF/CNPJ informado não corresponde ao titular cadastrado no Asaas.');
+      await ensureAsaasCustomerTaxId(customerId, data.cpfCnpj);
     }
     const saved = await db.from('billing_subscriptions')
       .update({asaas_subscription_id:subscription.id,creation_started_at:null})

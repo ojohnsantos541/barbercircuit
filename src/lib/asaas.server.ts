@@ -207,20 +207,42 @@ export async function listAsaasPayments(subscriptionId: string) {
  * Fail closed when a stored Asaas customer is reused: the provider record must
  * expose the same CPF/CNPJ submitted for this checkout.
  */
-export async function getAsaasCustomerTaxId(customerId: string) {
+export async function getAsaasCustomerTaxId(customerId: string): Promise<string | null> {
   const customer = z.object({
     id: z.string().startsWith('cus_'),
     cpfCnpj: z.string().nullable().optional(),
   }).parse(await asaasRequest(`customers/${encodeURIComponent(customerId)}`));
   const taxId = customer.cpfCnpj?.replace(/\D/g, '') ?? '';
-  if (!taxId) throw new Error('O cadastro do titular no Asaas não possui CPF/CNPJ. Solicite a conferência antes de continuar.');
-  return taxId;
+  return taxId || null;
+}
+
+export async function ensureAsaasCustomerTaxId(customerId: string, expectedTaxId: string) {
+  const normalizedExpectedTaxId = expectedTaxId.replace(/\D/g, '');
+  const actualTaxId = await getAsaasCustomerTaxId(customerId);
+
+  if (!actualTaxId) {
+    if (!normalizedExpectedTaxId) {
+      throw new Error('O cadastro do titular no Asaas não possui CPF/CNPJ. Informe o documento para completar o cadastro.');
+    }
+    // Only fill a document confirmed to be absent. If the lookup itself fails,
+    // getAsaasCustomerTaxId throws and this update is never attempted.
+    await asaasRequest(`customers/${encodeURIComponent(customerId)}`, 'PUT', { cpfCnpj: normalizedExpectedTaxId });
+    const updatedTaxId = await getAsaasCustomerTaxId(customerId);
+    if (updatedTaxId !== normalizedExpectedTaxId) {
+      throw new Error('Não foi possível confirmar o CPF/CNPJ atualizado no Asaas. Solicite uma conferência antes de continuar.');
+    }
+    return;
+  }
+
+  if (normalizedExpectedTaxId && actualTaxId !== normalizedExpectedTaxId) {
+    throw new Error('O CPF/CNPJ informado não corresponde ao titular cadastrado no Asaas. Solicite a conferência antes de continuar.');
+  }
 }
 
 export async function assertAsaasCustomerTaxId(customerId: string, expectedTaxId: string) {
   const actualTaxId = await getAsaasCustomerTaxId(customerId);
   const normalizedExpectedTaxId = expectedTaxId.replace(/\D/g, '');
-  if (actualTaxId !== normalizedExpectedTaxId) {
+  if (!actualTaxId || actualTaxId !== normalizedExpectedTaxId) {
     throw new Error('O CPF/CNPJ informado não corresponde ao titular cadastrado no Asaas. Solicite a conferência antes de continuar.');
   }
 }

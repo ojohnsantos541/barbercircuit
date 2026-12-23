@@ -89,10 +89,9 @@ describe("documento do cliente Asaas", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it("interrompe quando o Asaas retorna o documento vazio", async () => {
+  it("identifica quando o Asaas retorna o documento vazio", async () => {
     mockCustomer(null);
 
-    await expect(getAsaasCustomerTaxId("cus_test123"))
-      .rejects.toThrow("não possui CPF/CNPJ");
+    await expect(getAsaasCustomerTaxId("cus_test123")).resolves.toBeNull();
   });
 });

@@ -123,7 +123,7 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
       }, 60000));
     } else {
       if (!customerId) throw new Error('Não foi possível identificar o titular da assinatura no Asaas. Solicite uma conferência ao suporte.');
-      await ensureAsaasCustomerTaxId(customerId, data.cpfCnpj);
+      // Recovering an existing subscription: keep its original payer.
     }
 
     const saved = await db.from('billing_subscriptions')
@@ -218,7 +218,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
       }));
     } else {
       if (!customerId) throw new Error('Não foi possível identificar o titular da assinatura no Asaas. Solicite uma conferência ao suporte.');
-      await ensureAsaasCustomerTaxId(customerId, data.cpfCnpj);
+      // Recovering an existing subscription: keep its original payer.
     }
     const saved = await db.from('billing_subscriptions')
       .update({asaas_subscription_id:subscription.id,creation_started_at:null})

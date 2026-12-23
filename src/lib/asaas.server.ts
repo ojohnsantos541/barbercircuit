@@ -237,7 +237,13 @@ export async function ensureAsaasCustomerTaxId(customerId: string, expectedTaxId
   }
 
   if (normalizedExpectedTaxId && actualTaxId !== normalizedExpectedTaxId) {
-    throw new Error('O CPF/CNPJ informado não corresponde ao titular cadastrado no Asaas. Solicite a conferência antes de continuar.');
+    // Update the existing payer record instead of creating a duplicate or blocking
+    // the checkout. Asaas keeps the customer ID; already-issued payments remain unchanged.
+    await asaasRequest(`customers/${encodeURIComponent(customerId)}`, 'PUT', { cpfCnpj: normalizedExpectedTaxId });
+    const updatedTaxId = await getAsaasCustomerTaxId(customerId);
+    if (updatedTaxId !== normalizedExpectedTaxId) {
+      throw new Error('Não foi possível confirmar o CPF/CNPJ atualizado no Asaas. Tente novamente em instantes.');
+    }
   }
 }
 

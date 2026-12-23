@@ -47,7 +47,7 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
     if (row.asaas_payment_link_id) throw new Error('Existe um checkout antigo vinculado a esta assinatura. Solicite o cancelamento e a conferência antes de iniciar outro.');
 
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');
+    const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments, assertAsaasCustomerTaxId } = await import('./asaas.server');
     const db = billingDb(supabaseAdmin);
     // Keep the creation lease on provider errors/timeouts. A retry must first
     // recover the provider subscription by externalReference instead of creating
@@ -80,7 +80,10 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
       throw new Error('Foi encontrada uma assinatura anterior com configuração diferente. Solicite a conferência antes de continuar.');
     }
 
-    let customerId = row.asaas_customer_id;
+    let customerId = subscription?.customer ?? row.asaas_customer_id;
+    if (subscription && row.asaas_customer_id && subscription.customer && row.asaas_customer_id !== subscription.customer) {
+      throw new Error('O cliente da assinatura no Asaas não corresponde ao cadastro local. Solicite uma conferência ao suporte.');
+    }
     if (!subscription) {
       if (!customerId) {
         const customers = z.object({ data: z.array(z.object({ id: z.string().startsWith('cus_') })) }).parse(
@@ -97,6 +100,7 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
         const customerSave = await db.from('billing_subscriptions').update({ asaas_customer_id: customerId }).eq('id', row.id);
         if (customerSave.error) throw new Error('Não foi possível registrar o cliente de cobrança.');
       }
+      await assertAsaasCustomerTaxId(customerId, data.cpfCnpj);
       await asaasRequest(`customers/${encodeURIComponent(customerId)}`, 'PUT', { notificationDisabled: false });
       // Give the customer a full day to review the hosted invoice before its first due date.
       const saoPauloToday = new Intl.DateTimeFormat('en-CA', {
@@ -115,6 +119,9 @@ export const createMyCustomerChoiceSubscription = createServerFn({ method: 'POST
         description: `BarberCircuit — Plano ${billingPlans[data.plan].label}`,
         externalReference: row.id,
       }, 60000));
+    } else {
+      if (!customerId) throw new Error('Não foi possível identificar o titular da assinatura no Asaas. Solicite uma conferência ao suporte.');
+      await assertAsaasCustomerTaxId(customerId, data.cpfCnpj);
     }
 
     const saved = await db.from('billing_subscriptions')
@@ -157,7 +164,7 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
     if (billingAccess(row) === 'courtesy') throw new Error('Sua barbearia possui cortesia; nenhuma cobrança será criada.');
     if (row.asaas_payment_link_id) throw new Error('Existe um checkout anterior vinculado a esta assinatura. Solicite a conferência antes de iniciar outra cobrança.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments } = await import('./asaas.server');
+    const { asaasRequest, asaasSubscriptionSchema, listAsaasPayments, assertAsaasCustomerTaxId } = await import('./asaas.server');
     const db = billingDb(supabaseAdmin);
     if (row.asaas_subscription_id) {
       const previous = asaasSubscriptionSchema.parse(await asaasRequest(`subscriptions/${encodeURIComponent(row.asaas_subscription_id)}`));
@@ -179,7 +186,10 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
     const existing = remoteSubscriptions.filter(item => item.status !== 'INACTIVE' && item.status !== 'DELETED');
     if (existing.length>1) throw new Error('Mais de uma assinatura ativa foi localizada. Solicite a conferência ao administrador.');
     let subscription = existing[0];
-    let customerId = row.asaas_customer_id;
+    let customerId = subscription?.customer ?? row.asaas_customer_id;
+    if (subscription && row.asaas_customer_id && subscription.customer && row.asaas_customer_id !== subscription.customer) {
+      throw new Error('O cliente da assinatura no Asaas não corresponde ao cadastro local. Solicite uma conferência ao suporte.');
+    }
     if (!subscription) {
       // Pix cannot be displayed without an Asaas Pix key; fail before creating a charge.
       const pixKeys = z.object({ data:z.array(z.unknown()) }).parse(await asaasRequest('pix/addressKeys?status=ACTIVE&limit=1'));
@@ -195,13 +205,17 @@ export const createMyPixSubscription = createServerFn({ method: 'POST' }).middle
         const customerSave = await db.from('billing_subscriptions').update({ asaas_customer_id:customerId }).eq('id',row.id);
         if (customerSave.error) throw new Error('Não foi possível registrar o cliente de cobrança.');
       }
-      await asaasRequest(`customers/${customerId}`,'PUT',{notificationDisabled:false});
+      await assertAsaasCustomerTaxId(customerId, data.cpfCnpj);
+      await asaasRequest(`customers/${encodeURIComponent(customerId)}`,'PUT',{notificationDisabled:false});
       const dueDate = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       subscription = asaasSubscriptionSchema.parse(await asaasRequest('subscriptions','POST',{
         customer:customerId,billingType:'PIX',value:billingPlans[data.plan].cents/100,nextDueDate:dueDate,cycle:billingPlans[data.plan].cycle,
         pixAutomaticAuthorizationMode:'DISABLED',
         description:`BarberCircuit — Plano ${billingPlans[data.plan].label}`,externalReference:row.id,
       }));
+    } else {
+      if (!customerId) throw new Error('Não foi possível identificar o titular da assinatura no Asaas. Solicite uma conferência ao suporte.');
+      await assertAsaasCustomerTaxId(customerId, data.cpfCnpj);
     }
     const saved = await db.from('billing_subscriptions')
       .update({asaas_subscription_id:subscription.id,creation_started_at:null})

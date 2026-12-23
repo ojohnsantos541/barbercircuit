@@ -203,3 +203,18 @@ export async function listAsaasPayments(subscriptionId: string) {
     if (!page.hasMore) return payments;
   }
 }
+/**
+ * Fail closed when a stored Asaas customer is reused: the provider record must
+ * expose the same CPF/CNPJ submitted for this checkout.
+ */
+export async function assertAsaasCustomerTaxId(customerId: string, expectedTaxId: string) {
+  const customer = z.object({
+    id: z.string().startsWith('cus_'),
+    cpfCnpj: z.string().nullable().optional(),
+  }).parse(await asaasRequest(`customers/${encodeURIComponent(customerId)}`));
+  const actualTaxId = customer.cpfCnpj?.replace(/\D/g, '') ?? '';
+  const normalizedExpectedTaxId = expectedTaxId.replace(/\D/g, '');
+  if (!actualTaxId || actualTaxId !== normalizedExpectedTaxId) {
+    throw new Error('O CPF/CNPJ informado não corresponde ao titular cadastrado no Asaas. Solicite a conferência antes de continuar.');
+  }
+}

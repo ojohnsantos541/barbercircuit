@@ -21,6 +21,7 @@ export const Route = createFileRoute("/_authenticated/painel/assinatura")({
 function SubscriptionPage() {
   const [plan, setPlan] = useState<"monthly" | "yearly">("monthly");
   const [cpfCnpj, setCpfCnpj] = useState("");
+  const [requiresBillingDocument, setRequiresBillingDocument] = useState(false);
   const [documentType, setDocumentType] = useState<"cpf" | "cnpj">("cpf");
   const documentDigits = cpfCnpj.replace(/\D/g, "");
   const queryClient = useQueryClient();
@@ -57,7 +58,14 @@ function SubscriptionPage() {
       else toast.success("Solicitação enviada ao Asaas.");
       await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "Não foi possível iniciar a assinatura."),
+    onError: (error) => {
+      if (error instanceof Error && error.message.includes("ASAAS_CUSTOMER_DOCUMENT_REQUIRED")) {
+        setRequiresBillingDocument(true);
+        toast.info("Só precisamos do CPF/CNPJ para completar o cadastro do titular.");
+        return;
+      }
+      toast.error("Não foi possível iniciar a assinatura. Tente novamente em instantes.");
+    },
   });
   const customerChoiceMutation = useMutation({
     mutationFn: () => createCustomerChoicePayment({ data: { plan, cpfCnpj } }),
@@ -71,7 +79,14 @@ function SubscriptionPage() {
       if ("invoiceUrl" in result && result.invoiceUrl) window.location.assign(result.invoiceUrl);
       else toast.info("Sua assinatura foi preparada. Atualize a página para abrir a fatura quando o Asaas disponibilizá-la.");
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "Não foi possível iniciar a contratação."),
+    onError: (error) => {
+      if (error instanceof Error && error.message.includes("ASAAS_CUSTOMER_DOCUMENT_REQUIRED")) {
+        setRequiresBillingDocument(true);
+        toast.info("Só precisamos do CPF/CNPJ para completar o cadastro do titular.");
+        return;
+      }
+      toast.error("Não foi possível iniciar a contratação. Tente novamente em instantes.");
+    },
   });
   const checkMutation = useMutation({
     mutationFn: () => checkPayment(),
@@ -98,8 +113,7 @@ function SubscriptionPage() {
           : "Acesso expirado";
   const canStart = Boolean(subscription && !subscription.asaas_subscription_id && access !== "courtesy" && access !== "paid");
   const currentPlan = subscription?.plan ? billingPlans[subscription.plan] : null;
-  const hasSavedBillingDocument = billing?.hasSavedBillingDocument === true;
-  const hasAsaasCustomer = Boolean(subscription?.asaas_customer_id);
+  const hasSavedBillingDocument = Boolean(subscription?.asaas_customer_id) && !requiresBillingDocument;
 
   const copyPix = async () => {
     const payload = pixQuery.data?.payload;
@@ -206,11 +220,6 @@ function SubscriptionPage() {
                       </div>
                     ) : (
                       <>
-                        {hasAsaasCustomer && (
-                          <p className="text-xs text-amber-700 dark:text-amber-300">
-                            Não conseguimos confirmar automaticamente o documento salvo no Asaas. O campo continua disponível para conferência.
-                          </p>
-                        )}
                         <div className="space-y-2">
                           <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
                           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
@@ -250,11 +259,6 @@ function SubscriptionPage() {
                       </div>
                     ) : (
                       <>
-                        {hasAsaasCustomer && (
-                          <p className="text-xs text-amber-700 dark:text-amber-300">
-                            Não conseguimos confirmar automaticamente o documento salvo no Asaas. O campo continua disponível para conferência.
-                          </p>
-                        )}
                         <div className="space-y-2">
                           <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
                           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">

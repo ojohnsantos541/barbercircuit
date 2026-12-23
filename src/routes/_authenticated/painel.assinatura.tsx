@@ -98,7 +98,8 @@ function SubscriptionPage() {
           : "Acesso expirado";
   const canStart = Boolean(subscription && !subscription.asaas_subscription_id && access !== "courtesy" && access !== "paid");
   const currentPlan = subscription?.plan ? billingPlans[subscription.plan] : null;
-  const hasSavedBillingDocument = Boolean(subscription?.asaas_customer_id);
+  const hasSavedBillingDocument = billing?.hasSavedBillingDocument === true;
+  const hasAsaasCustomer = Boolean(subscription?.asaas_customer_id);
 
   const copyPix = async () => {
     const payload = pixQuery.data?.payload;
@@ -205,6 +206,11 @@ function SubscriptionPage() {
                       </div>
                     ) : (
                       <>
+                        {hasAsaasCustomer && (
+                          <p className="text-xs text-amber-700 dark:text-amber-300">
+                            Não conseguimos confirmar automaticamente o documento salvo no Asaas. O campo continua disponível para conferência.
+                          </p>
+                        )}
                         <div className="space-y-2">
                           <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
                           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
@@ -244,6 +250,11 @@ function SubscriptionPage() {
                       </div>
                     ) : (
                       <>
+                        {hasAsaasCustomer && (
+                          <p className="text-xs text-amber-700 dark:text-amber-300">
+                            Não conseguimos confirmar automaticamente o documento salvo no Asaas. O campo continua disponível para conferência.
+                          </p>
+                        )}
                         <div className="space-y-2">
                           <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
                           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">

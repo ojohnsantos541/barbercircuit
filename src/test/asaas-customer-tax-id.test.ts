@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assertAsaasCustomerTaxId, getAsaasCustomerTaxId } from "@/lib/asaas.server";
+import { assertAsaasCustomerTaxId, ensureAsaasCustomerTaxId, getAsaasCustomerTaxId } from "@/lib/asaas.server";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -47,11 +47,46 @@ describe("documento do cliente Asaas", () => {
       .rejects.toThrow("não corresponde ao titular cadastrado no Asaas");
   });
 
-  it("interrompe quando o cadastro Asaas não possui CPF/CNPJ", async () => {
+  it("identifica quando o cadastro Asaas ainda não possui CPF/CNPJ", async () => {
     mockCustomer(undefined);
 
-    await expect(getAsaasCustomerTaxId("cus_test123"))
+    await expect(getAsaasCustomerTaxId("cus_test123")).resolves.toBeNull();
+  });
+
+  it("completa um documento ausente somente após confirmar que ele não existe", async () => {
+    const fetchMock = mockCustomer(undefined);
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => ({ id: "cus_test123" }),
+    }).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => ({ id: "cus_test123", cpfCnpj: "12345678909" }),
+    }).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => ({ id: "cus_test123", cpfCnpj: "12345678909" }),
+    });
+
+    await expect(ensureAsaasCustomerTaxId("cus_test123", "123.456.789-09")).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      method: "PUT",
+      body: JSON.stringify({ cpfCnpj: "12345678909" }),
+    });
+  });
+
+  it("não altera o cadastro quando o documento está ausente e nenhum foi informado", async () => {
+    const fetchMock = mockCustomer(undefined);
+
+    await expect(ensureAsaasCustomerTaxId("cus_test123", ""))
       .rejects.toThrow("não possui CPF/CNPJ");
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("interrompe quando o Asaas retorna o documento vazio", async () => {

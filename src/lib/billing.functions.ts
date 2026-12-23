@@ -21,7 +21,22 @@ export const getMyBilling = createServerFn({ method: 'GET' }).middleware([requir
   if (error || !row) throw new Error('Não foi possível consultar a assinatura.');
   const history = await db.from('billing_payments').select('*').eq('subscription_id', row.id).order('due_date', { ascending: false }).limit(20);
   if (history.error) throw new Error('Não foi possível consultar os pagamentos.');
-  return { ready: true as const, subscription: row, access: billingAccess(row), payments: history.data ?? [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled(), customerChoiceEnabled: isAsaasCustomerChoiceEnabled() };
+
+  // Never hide the document field based only on a stored customer ID.
+  // Confirm on the server that Asaas actually returns a usable CPF/CNPJ.
+  let hasSavedBillingDocument = false;
+  if (row.asaas_customer_id && isAsaasBillingEnabled()) {
+    try {
+      const { assertAsaasEnvironment, getAsaasCustomerTaxId } = await import('./asaas.server');
+      assertAsaasEnvironment(row.environment);
+      await getAsaasCustomerTaxId(row.asaas_customer_id);
+      hasSavedBillingDocument = true;
+    } catch {
+      // Keep the input available when Asaas lookup fails or the document is absent.
+    }
+  }
+
+  return { ready: true as const, subscription: row, access: billingAccess(row), payments: history.data ?? [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled(), customerChoiceEnabled: isAsaasCustomerChoiceEnabled(), hasSavedBillingDocument };
 });
 
 async function ownedBilling(context: { supabase: Parameters<typeof billingDb>[0]; userId: string }) {

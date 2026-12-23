@@ -84,6 +84,16 @@ export function AuthPage() {
           },
         });
         if (error) throw error;
+        // With email confirmations enabled, Supabase can return an empty identities
+        // array when this email already belongs to an account. Reuse that account
+        // instead of showing a confirmation screen for an email that will not be sent.
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setMode("entrar");
+          toast.error(
+            "Este e-mail já possui uma conta no BarberCircuit. Entre com sua senha ou recupere o acesso. Depois, você poderá cadastrar sua barbearia usando essa mesma conta.",
+          );
+          return;
+        }
         if (data.session) navigate({ to: "/painel", replace: true });
         else setSent(true);
       }

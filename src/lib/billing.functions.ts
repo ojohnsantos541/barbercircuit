@@ -29,8 +29,8 @@ export const getMyBilling = createServerFn({ method: 'GET' }).middleware([requir
     try {
       const { assertAsaasEnvironment, getAsaasCustomerTaxId } = await import('./asaas.server');
       assertAsaasEnvironment(row.environment);
-      await getAsaasCustomerTaxId(row.asaas_customer_id);
-      hasSavedBillingDocument = true;
+      const savedTaxId = await getAsaasCustomerTaxId(row.asaas_customer_id);
+      hasSavedBillingDocument = Boolean(savedTaxId);
     } catch {
       // Keep the input available when Asaas lookup fails or the document is absent.
     }

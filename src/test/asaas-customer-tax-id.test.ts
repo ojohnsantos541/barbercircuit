@@ -89,6 +89,15 @@ describe("documento do cliente Asaas", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("não solicita CPF novamente nem altera o cadastro quando a consulta ao Asaas falha", async () => {
+    const fetchMock = mockCustomer(undefined);
+    fetchMock.mockRejectedValueOnce(new Error("network error"));
+
+    await expect(ensureAsaasCustomerTaxId("cus_test123", ""))
+      .rejects.toThrow("network error");
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("identifica quando o Asaas retorna o documento vazio", async () => {
     mockCustomer(null);
 

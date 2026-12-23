@@ -22,6 +22,7 @@ function SubscriptionPage() {
   const [plan, setPlan] = useState<"monthly" | "yearly">("monthly");
   const [cpfCnpj, setCpfCnpj] = useState("");
   const [requiresBillingDocument, setRequiresBillingDocument] = useState(false);
+  const [changeBillingDocument, setChangeBillingDocument] = useState(false);
   const [documentType, setDocumentType] = useState<"cpf" | "cnpj">("cpf");
   const documentDigits = cpfCnpj.replace(/\D/g, "");
   const queryClient = useQueryClient();
@@ -56,6 +57,8 @@ function SubscriptionPage() {
     onSuccess: async (result) => {
       if ("courtesy" in result && result.courtesy) toast.info("A cortesia está ativa. Nenhuma cobrança será mantida.");
       else toast.success("Solicitação enviada ao Asaas.");
+      setChangeBillingDocument(false);
+      setCpfCnpj("");
       await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
     },
     onError: (error) => {
@@ -75,6 +78,8 @@ function SubscriptionPage() {
         await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
         return;
       }
+      setChangeBillingDocument(false);
+      setCpfCnpj("");
       await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
       if ("invoiceUrl" in result && result.invoiceUrl) window.location.assign(result.invoiceUrl);
       else toast.info("Sua assinatura foi preparada. Atualize a página para abrir a fatura quando o Asaas disponibilizá-la.");
@@ -113,7 +118,7 @@ function SubscriptionPage() {
           : "Acesso expirado";
   const canStart = Boolean(subscription && !subscription.asaas_subscription_id && access !== "courtesy" && access !== "paid");
   const currentPlan = subscription?.plan ? billingPlans[subscription.plan] : null;
-  const hasSavedBillingDocument = Boolean(subscription?.asaas_customer_id) && !requiresBillingDocument;
+  const hasSavedBillingDocument = Boolean(subscription?.asaas_customer_id) && !requiresBillingDocument && !changeBillingDocument;
 
   const copyPix = async () => {
     const payload = pixQuery.data?.payload;
@@ -216,7 +221,8 @@ function SubscriptionPage() {
                     {hasSavedBillingDocument ? (
                       <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
                         <div className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Documento do titular já cadastrado</div>
-                        <p className="mt-1 text-xs text-muted-foreground">Vamos reutilizar o CPF/CNPJ já vinculado à sua assinatura no Asaas. Você não precisa digitá-lo novamente.</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Vamos reutilizar o CPF/CNPJ já vinculado ao Asaas. Você não precisa digitá-lo novamente.</p>
+                        <Button type="button" variant="link" className="mt-2 h-auto p-0" onClick={() => { setChangeBillingDocument(true); setCpfCnpj(""); }}>Trocar titular da cobrança</Button>
                       </div>
                     ) : (
                       <>
@@ -231,6 +237,7 @@ function SubscriptionPage() {
                           <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
                           <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
                           <p className="text-xs text-muted-foreground">O documento identifica o titular da cobrança no Asaas.</p>
+                          {changeBillingDocument && <p className="text-xs text-muted-foreground">O cadastro existente será atualizado para as próximas cobranças. Faturas já emitidas não serão alteradas.</p>}
                         </div>
                       </>
                     )}
@@ -255,7 +262,8 @@ function SubscriptionPage() {
                     {hasSavedBillingDocument ? (
                       <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
                         <div className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Documento do titular já cadastrado</div>
-                        <p className="mt-1 text-xs text-muted-foreground">Vamos reutilizar o CPF/CNPJ já vinculado à sua assinatura no Asaas. Você não precisa digitá-lo novamente.</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Vamos reutilizar o CPF/CNPJ já vinculado ao Asaas. Você não precisa digitá-lo novamente.</p>
+                        <Button type="button" variant="link" className="mt-2 h-auto p-0" onClick={() => { setChangeBillingDocument(true); setCpfCnpj(""); }}>Trocar titular da cobrança</Button>
                       </div>
                     ) : (
                       <>
@@ -270,6 +278,7 @@ function SubscriptionPage() {
                           <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
                           <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
                           <p className="text-xs text-muted-foreground">O documento identifica o titular da cobrança no Asaas.</p>
+                          {changeBillingDocument && <p className="text-xs text-muted-foreground">O cadastro existente será atualizado para as próximas cobranças. Faturas já emitidas não serão alteradas.</p>}
                         </div>
                       </>
                     )}

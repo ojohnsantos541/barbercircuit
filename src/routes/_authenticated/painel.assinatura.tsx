@@ -237,7 +237,12 @@ function SubscriptionPage() {
                           <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
                           <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
                           <p className="text-xs text-muted-foreground">O documento identifica o titular da cobrança no Asaas.</p>
-                          {changeBillingDocument && <p className="text-xs text-muted-foreground">O cadastro existente será atualizado para as próximas cobranças. Faturas já emitidas não serão alteradas.</p>}
+                          {changeBillingDocument && (
+                            <div className="space-y-1">
+                              <p className="text-xs text-muted-foreground">O cadastro existente será atualizado para as próximas cobranças. Faturas já emitidas não serão alteradas.</p>
+                              <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => { setChangeBillingDocument(false); setCpfCnpj(""); }}>Manter titular atual</Button>
+                            </div>
+                          )}
                         </div>
                       </>
                     )}
@@ -278,7 +283,12 @@ function SubscriptionPage() {
                           <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
                           <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
                           <p className="text-xs text-muted-foreground">O documento identifica o titular da cobrança no Asaas.</p>
-                          {changeBillingDocument && <p className="text-xs text-muted-foreground">O cadastro existente será atualizado para as próximas cobranças. Faturas já emitidas não serão alteradas.</p>}
+                          {changeBillingDocument && (
+                            <div className="space-y-1">
+                              <p className="text-xs text-muted-foreground">O cadastro existente será atualizado para as próximas cobranças. Faturas já emitidas não serão alteradas.</p>
+                              <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => { setChangeBillingDocument(false); setCpfCnpj(""); }}>Manter titular atual</Button>
+                            </div>
+                          )}
                         </div>
                       </>
                     )}

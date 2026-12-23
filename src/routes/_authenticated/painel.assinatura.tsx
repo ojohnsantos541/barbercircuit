@@ -21,6 +21,8 @@ export const Route = createFileRoute("/_authenticated/painel/assinatura")({
 function SubscriptionPage() {
   const [plan, setPlan] = useState<"monthly" | "yearly">("monthly");
   const [cpfCnpj, setCpfCnpj] = useState("");
+  const [requiresBillingDocument, setRequiresBillingDocument] = useState(false);
+  const [changeBillingDocument, setChangeBillingDocument] = useState(false);
   const [documentType, setDocumentType] = useState<"cpf" | "cnpj">("cpf");
   const documentDigits = cpfCnpj.replace(/\D/g, "");
   const queryClient = useQueryClient();
@@ -55,9 +57,18 @@ function SubscriptionPage() {
     onSuccess: async (result) => {
       if ("courtesy" in result && result.courtesy) toast.info("A cortesia está ativa. Nenhuma cobrança será mantida.");
       else toast.success("Solicitação enviada ao Asaas.");
+      setChangeBillingDocument(false);
+      setCpfCnpj("");
       await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "Não foi possível iniciar a assinatura."),
+    onError: (error) => {
+      if (error instanceof Error && error.message.includes("ASAAS_CUSTOMER_DOCUMENT_REQUIRED")) {
+        setRequiresBillingDocument(true);
+        toast.info("Só precisamos do CPF/CNPJ para completar o cadastro do titular.");
+        return;
+      }
+      toast.error("Não foi possível iniciar a assinatura. Tente novamente em instantes.");
+    },
   });
   const customerChoiceMutation = useMutation({
     mutationFn: () => createCustomerChoicePayment({ data: { plan, cpfCnpj } }),
@@ -67,11 +78,20 @@ function SubscriptionPage() {
         await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
         return;
       }
+      setChangeBillingDocument(false);
+      setCpfCnpj("");
       await queryClient.invalidateQueries({ queryKey: ["my-billing"] });
       if ("invoiceUrl" in result && result.invoiceUrl) window.location.assign(result.invoiceUrl);
       else toast.info("Sua assinatura foi preparada. Atualize a página para abrir a fatura quando o Asaas disponibilizá-la.");
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "Não foi possível iniciar a contratação."),
+    onError: (error) => {
+      if (error instanceof Error && error.message.includes("ASAAS_CUSTOMER_DOCUMENT_REQUIRED")) {
+        setRequiresBillingDocument(true);
+        toast.info("Só precisamos do CPF/CNPJ para completar o cadastro do titular.");
+        return;
+      }
+      toast.error("Não foi possível iniciar a contratação. Tente novamente em instantes.");
+    },
   });
   const checkMutation = useMutation({
     mutationFn: () => checkPayment(),
@@ -98,6 +118,7 @@ function SubscriptionPage() {
           : "Acesso expirado";
   const canStart = Boolean(subscription && !subscription.asaas_subscription_id && access !== "courtesy" && access !== "paid");
   const currentPlan = subscription?.plan ? billingPlans[subscription.plan] : null;
+  const hasSavedBillingDocument = Boolean(subscription?.asaas_customer_id) && !requiresBillingDocument && !changeBillingDocument;
 
   const copyPix = async () => {
     const payload = pixQuery.data?.payload;
@@ -197,23 +218,39 @@ function SubscriptionPage() {
                     <CardDescription>Informe o CPF ou CNPJ do responsável pela assinatura. Você escolherá a forma de pagamento no ambiente seguro do Asaas.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    <div className="space-y-2">
-                      <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
-                      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
-                        <Button type="button" variant={documentType === "cpf" ? "default" : "outline"} onClick={() => { setDocumentType("cpf"); setCpfCnpj(""); }} aria-pressed={documentType === "cpf"}>Pessoa física · CPF</Button>
-                        <Button type="button" variant={documentType === "cnpj" ? "default" : "outline"} onClick={() => { setDocumentType("cnpj"); setCpfCnpj(""); }} aria-pressed={documentType === "cnpj"}>Empresa · CNPJ</Button>
+                    {hasSavedBillingDocument ? (
+                      <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+                        <div className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Documento do titular já cadastrado</div>
+                        <p className="mt-1 text-xs text-muted-foreground">Vamos reutilizar o CPF/CNPJ já vinculado ao Asaas. Você não precisa digitá-lo novamente.</p>
+                        <Button type="button" variant="link" className="mt-2 h-auto p-0" onClick={() => { setChangeBillingDocument(true); setCpfCnpj(""); }}>Trocar titular da cobrança</Button>
                       </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
-                      <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
-                      <p className="text-xs text-muted-foreground">O documento identifica o titular da cobrança no Asaas.</p>
-                    </div>
+                    ) : (
+                      <>
+                        <div className="space-y-2">
+                          <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
+                          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
+                            <Button type="button" variant={documentType === "cpf" ? "default" : "outline"} onClick={() => { setDocumentType("cpf"); setCpfCnpj(""); }} aria-pressed={documentType === "cpf"}>Pessoa física · CPF</Button>
+                            <Button type="button" variant={documentType === "cnpj" ? "default" : "outline"} onClick={() => { setDocumentType("cnpj"); setCpfCnpj(""); }} aria-pressed={documentType === "cnpj"}>Empresa · CNPJ</Button>
+                          </div>
+                        </div>
+                        <div className="space-y-1.5">
+                          <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
+                          <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
+                          <p className="text-xs text-muted-foreground">O documento identifica o titular da cobrança no Asaas.</p>
+                          {changeBillingDocument && (
+                            <div className="space-y-1">
+                              <p className="text-xs text-muted-foreground">O cadastro existente será atualizado para as próximas cobranças. Faturas já emitidas não serão alteradas.</p>
+                              <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => { setChangeBillingDocument(false); setCpfCnpj(""); }}>Manter titular atual</Button>
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
                     <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
                       <div className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Escolha no Asaas</div>
                       <p className="mt-1 text-xs text-muted-foreground">Na próxima etapa, o Asaas exibirá as formas de pagamento disponíveis para sua conta, como Pix, cartão e boleto. A disponibilidade pode variar conforme a conta.</p>
                     </div>
-                    <Button className="w-full sm:w-auto" onClick={() => customerChoiceMutation.mutate()} disabled={!canStart || documentDigits.length !== (documentType === "cpf" ? 11 : 14) || customerChoiceMutation.isPending}>
+                    <Button className="w-full sm:w-auto" onClick={() => customerChoiceMutation.mutate()} disabled={!canStart || (!hasSavedBillingDocument && documentDigits.length !== (documentType === "cpf" ? 11 : 14)) || customerChoiceMutation.isPending}>
                       {customerChoiceMutation.isPending ? "Preparando pagamento..." : `Continuar para pagamento · ${brl(billingPlans[plan].cents / 100)}`}
                     </Button>
                     <p className="text-xs text-muted-foreground">A assinatura só será liberada após a confirmação do Asaas.</p>
@@ -227,23 +264,39 @@ function SubscriptionPage() {
                     <CardDescription>Informe o documento do responsável pela cobrança. O pagamento atual continua sendo via Pix.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    <div className="space-y-2">
-                      <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
-                      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
-                        <Button type="button" variant={documentType === "cpf" ? "default" : "outline"} onClick={() => { setDocumentType("cpf"); setCpfCnpj(""); }} aria-pressed={documentType === "cpf"}>Pessoa física · CPF</Button>
-                        <Button type="button" variant={documentType === "cnpj" ? "default" : "outline"} onClick={() => { setDocumentType("cnpj"); setCpfCnpj(""); }} aria-pressed={documentType === "cnpj"}>Empresa · CNPJ</Button>
+                    {hasSavedBillingDocument ? (
+                      <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+                        <div className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Documento do titular já cadastrado</div>
+                        <p className="mt-1 text-xs text-muted-foreground">Vamos reutilizar o CPF/CNPJ já vinculado ao Asaas. Você não precisa digitá-lo novamente.</p>
+                        <Button type="button" variant="link" className="mt-2 h-auto p-0" onClick={() => { setChangeBillingDocument(true); setCpfCnpj(""); }}>Trocar titular da cobrança</Button>
                       </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
-                      <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
-                      <p className="text-xs text-muted-foreground">Usamos o documento somente para identificar o pagador.</p>
-                    </div>
+                    ) : (
+                      <>
+                        <div className="space-y-2">
+                          <span className="text-sm font-medium">Quem será o titular da assinatura?</span>
+                          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de documento">
+                            <Button type="button" variant={documentType === "cpf" ? "default" : "outline"} onClick={() => { setDocumentType("cpf"); setCpfCnpj(""); }} aria-pressed={documentType === "cpf"}>Pessoa física · CPF</Button>
+                            <Button type="button" variant={documentType === "cnpj" ? "default" : "outline"} onClick={() => { setDocumentType("cnpj"); setCpfCnpj(""); }} aria-pressed={documentType === "cnpj"}>Empresa · CNPJ</Button>
+                          </div>
+                        </div>
+                        <div className="space-y-1.5">
+                          <label htmlFor="billing-tax-id" className="text-sm font-medium">{documentType === "cpf" ? "CPF do titular" : "CNPJ da empresa"}</label>
+                          <Input id="billing-tax-id" value={cpfCnpj} onChange={(event) => setCpfCnpj(event.target.value.replace(/\D/g, "").slice(0, documentType === "cpf" ? 11 : 14))} placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} inputMode="numeric" autoComplete="off" maxLength={documentType === "cpf" ? 11 : 14} />
+                          <p className="text-xs text-muted-foreground">O documento identifica o titular da cobrança no Asaas.</p>
+                          {changeBillingDocument && (
+                            <div className="space-y-1">
+                              <p className="text-xs text-muted-foreground">O cadastro existente será atualizado para as próximas cobranças. Faturas já emitidas não serão alteradas.</p>
+                              <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => { setChangeBillingDocument(false); setCpfCnpj(""); }}>Manter titular atual</Button>
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
                     <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
                       <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="size-4 text-primary" />Pix disponível</div>
                       <p className="mt-1 text-xs text-muted-foreground">Outras formas serão disponibilizadas após a validação da integração.</p>
                     </div>
-                    <Button className="w-full sm:w-auto" onClick={() => createMutation.mutate()} disabled={!canStart || documentDigits.length !== (documentType === "cpf" ? 11 : 14) || createMutation.isPending}>
+                    <Button className="w-full sm:w-auto" onClick={() => createMutation.mutate()} disabled={!canStart || (!hasSavedBillingDocument && documentDigits.length !== (documentType === "cpf" ? 11 : 14)) || createMutation.isPending}>
                       {createMutation.isPending ? "Gerando cobrança..." : `Assinar via Pix · ${brl(billingPlans[plan].cents / 100)}`}
                     </Button>
                   </CardContent>

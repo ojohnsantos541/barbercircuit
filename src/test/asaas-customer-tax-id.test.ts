@@ -47,6 +47,29 @@ describe("documento do cliente Asaas", () => {
       .rejects.toThrow("não corresponde ao titular cadastrado no Asaas");
   });
 
+  it("atualiza o CPF/CNPJ divergente no mesmo cadastro Asaas e confirma a alteração", async () => {
+    const fetchMock = mockCustomer("12345678909");
+    fetchMock.mockResolvedValueOnce({
+      ok: true, status: 200, headers: new Headers(),
+      json: async () => ({ id: "cus_test123", cpfCnpj: "12345678909" }),
+    }).mockResolvedValueOnce({
+      ok: true, status: 200, headers: new Headers(),
+      json: async () => ({ id: "cus_test123", cpfCnpj: "98765432100" }),
+    }).mockResolvedValueOnce({
+      ok: true, status: 200, headers: new Headers(),
+      json: async () => ({ id: "cus_test123", cpfCnpj: "98765432100" }),
+    });
+
+    await expect(ensureAsaasCustomerTaxId("cus_test123", "987.654.321-00")).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      method: "PUT",
+      body: JSON.stringify({ cpfCnpj: "98765432100" }),
+    });
+    expect(fetchMock.mock.calls[2]?.[0]).toBe("https://api.asaas.com/v3/customers/cus_test123");
+  });
+
   it("identifica quando o cadastro Asaas ainda não possui CPF/CNPJ", async () => {
     mockCustomer(undefined);
 

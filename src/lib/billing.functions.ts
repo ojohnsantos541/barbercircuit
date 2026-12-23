@@ -22,19 +22,7 @@ export const getMyBilling = createServerFn({ method: 'GET' }).middleware([requir
   const history = await db.from('billing_payments').select('*').eq('subscription_id', row.id).order('due_date', { ascending: false }).limit(20);
   if (history.error) throw new Error('Não foi possível consultar os pagamentos.');
 
-  // Never hide the document field based only on a stored customer ID.
-  // Confirm on the server that Asaas actually returns a usable CPF/CNPJ.
-  let hasSavedBillingDocument = false;
-  if (row.asaas_customer_id && isAsaasBillingEnabled()) {
-    try {
-      const { assertAsaasEnvironment, getAsaasCustomerTaxId } = await import('./asaas.server');
-      assertAsaasEnvironment(row.environment);
-      const savedTaxId = await getAsaasCustomerTaxId(row.asaas_customer_id);
-      hasSavedBillingDocument = Boolean(savedTaxId);
-    } catch {
-      // Keep the input available when Asaas lookup fails or the document is absent.
-    }
-  }
+  const hasSavedBillingDocument = Boolean(row.asaas_customer_id);
 
   return { ready: true as const, subscription: row, access: billingAccess(row), payments: history.data ?? [], shopName: shop.name, billingEnabled: isAsaasBillingEnabled(), customerChoiceEnabled: isAsaasCustomerChoiceEnabled(), hasSavedBillingDocument };
 });

@@ -408,7 +408,15 @@ function AppointmentAuditDialog() {
           <p className="py-6 text-center text-sm text-muted-foreground">Nenhum registro encontrado nesta data.</p>
         )}
         <div className="max-h-[55dvh] space-y-4 overflow-y-auto pr-1">
-          {data.map((event) => {
+          {data.map((event: {
+            id: string;
+            appointment_id: string;
+            event_type: string;
+            actor_name: string | null;
+            occurred_at: string;
+            old_values: Record<string, unknown> | null;
+            new_values: Record<string, unknown> | null;
+          }) => {
             const values = event.new_values ?? event.old_values ?? {};
             return (
               <article key={event.id} className="space-y-2 border-l-2 pl-3">

@@ -226,13 +226,30 @@ export const getAppointmentHistoryForDate = createServerFn({ method: "POST" })
     const end = spInstant(nextDate.toISOString().slice(0, 10), "00:00");
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     const db = context.supabase as any;
-    const { data: rows, error } = await db.from("appointment_history")
-      .select("id, appointment_id, event_type, actor_name, actor_type, occurred_at, old_values, new_values")
-      .eq("barbershop_id", shopId)
-      .gte("new_values->>starts_at", start)
-      .lt("new_values->>starts_at", end)
-      .order("occurred_at", { ascending: false })
-      .order("id", { ascending: false });
-    if (error) throw new Error("Não foi possível carregar o histórico dos atendimentos desta data.");
-    return rows ?? [];
+    const selectFields = "id, appointment_id, event_type, actor_name, actor_type, occurred_at, old_values, new_values";
+    const [currentResult, previousResult] = await Promise.all([
+      db.from("appointment_history")
+        .select(selectFields)
+        .eq("barbershop_id", shopId)
+        .gte("new_values->>starts_at", start)
+        .lt("new_values->>starts_at", end),
+      db.from("appointment_history")
+        .select(selectFields)
+        .eq("barbershop_id", shopId)
+        .gte("old_values->>starts_at", start)
+        .lt("old_values->>starts_at", end),
+    ]);
+    if (currentResult.error || previousResult.error) {
+      throw new Error("Não foi possível carregar o histórico dos atendimentos desta data.");
+    }
+    const rows = new Map<string, (typeof currentResult.data)[number] & { audit_values: Record<string, unknown> | null }>();
+    for (const row of currentResult.data ?? []) {
+      rows.set(row.id, { ...row, audit_values: row.new_values });
+    }
+    for (const row of previousResult.data ?? []) {
+      if (!rows.has(row.id)) rows.set(row.id, { ...row, audit_values: row.old_values });
+    }
+    return [...rows.values()].sort((first, second) =>
+      second.occurred_at.localeCompare(first.occurred_at) || second.id.localeCompare(first.id),
+    );
   });

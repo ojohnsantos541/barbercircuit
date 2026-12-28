@@ -416,8 +416,9 @@ function AppointmentAuditDialog() {
             occurred_at: string;
             old_values: Record<string, unknown> | null;
             new_values: Record<string, unknown> | null;
+            audit_values: Record<string, unknown> | null;
           }) => {
-            const values = event.new_values ?? event.old_values ?? {};
+            const values = event.audit_values ?? event.new_values ?? event.old_values ?? {};
             return (
               <article key={event.id} className="space-y-2 border-l-2 pl-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">

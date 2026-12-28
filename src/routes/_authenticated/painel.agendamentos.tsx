@@ -36,7 +36,7 @@ const todayInSaoPaulo = () =>
   new Date(`${spParts(new Date().toISOString()).date}T12:00:00`);
 type ServiceFilter = "all" | "cabelo" | "barba" | "sobrancelha";
 const serviceCategory = (name: string): Exclude<ServiceFilter, "all"> | "outro" => {
-  const normalized = name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+  const normalized = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (normalized.includes("sobrancelha")) return "sobrancelha";
   if (normalized.includes("barba")) return "barba";
   if (normalized.includes("cabelo") || normalized.includes("corte") || normalized.includes("escova") || normalized.includes("quimica")) return "cabelo";

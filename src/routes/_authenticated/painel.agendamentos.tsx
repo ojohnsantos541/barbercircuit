@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, ChevronRight, History, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -399,7 +399,7 @@ function AppointmentAuditDialog() {
           id="audit-date"
           type="date"
           value={selectedDate}
-          onChange={(event) => setSelectedDate(event.target.value)}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => setSelectedDate(event.target.value)}
           className="h-10 rounded-md border border-input bg-background px-3 text-sm"
         />
         {isLoading && <p className="py-5 text-sm text-muted-foreground">Carregando registros...</p>}

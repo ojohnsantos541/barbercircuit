@@ -29,10 +29,12 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "
 const WD = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const iso = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const todayInSaoPaulo = () =>
+  new Date(`${spParts(new Date().toISOString()).date}T12:00:00`);
 
 function Agenda() {
   const [selectedBarberId, setSelectedBarberId] = useState("all");
-  const [cursor, setCursor] = useState(() => new Date());
+  const [cursor, setCursor] = useState(todayInSaoPaulo);
   const selectedDate = iso(cursor);
   const nextDate = new Date(cursor);
   nextDate.setDate(nextDate.getDate() + 1);
@@ -82,7 +84,7 @@ function Agenda() {
       return next;
     });
   };
-  const goToday = () => setCursor(new Date());
+  const goToday = () => setCursor(todayInSaoPaulo());
   const weekStart = new Date(cursor);
   weekStart.setDate(weekStart.getDate() - weekStart.getDay());
   const weekDays = Array.from({ length: 7 }, (_, index) => {
@@ -90,7 +92,7 @@ function Agenda() {
     day.setDate(weekStart.getDate() + index);
     return day;
   });
-  const today = iso(new Date());
+  const today = spParts(new Date().toISOString()).date;
 
   const AppointmentCard = ({ appointment }: { appointment: Appt & { time: string } }) => (
     <AppointmentDetails

@@ -134,7 +134,7 @@ function Agenda() {
           <div className="flex flex-wrap items-center gap-2">
             <AppointmentAuditDialog />
             <NewAppointmentDialog
-              date={selectedDate}
+              date={selectedDate < today ? today : selectedDate}
               trigger={
                 <Button>
                   <Plus /> Novo agendamento

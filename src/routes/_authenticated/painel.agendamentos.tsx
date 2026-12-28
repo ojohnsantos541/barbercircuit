@@ -54,7 +54,7 @@ function Agenda() {
       }),
     placeholderData: keepPreviousData,
   });
-  const { data: cat } = useQuery(catalogQuery);
+  const { data: cat, isLoading: isCatalogLoading } = useQuery(catalogQuery);
   const { error: availabilityError } = useQuery({
     queryKey: ["barber-availability"],
     queryFn: () => getBarberAvailability(),
@@ -258,17 +258,17 @@ function Agenda() {
         </span>
       </div>
 
-      {(isLoading || isPlaceholderData) && (
+      {(isLoading || isPlaceholderData || isCatalogLoading) && (
         <div className="panel p-6 text-center text-sm text-muted-foreground">
           Carregando agenda...
         </div>
       )}
-      {!isLoading && !isPlaceholderData && visibleBarbers.length === 0 && (
+      {!isLoading && !isPlaceholderData && !isCatalogLoading && visibleBarbers.length === 0 && (
         <div className="panel p-10 text-center text-sm text-muted-foreground">
           Cadastre barbeiros para visualizar a agenda.
         </div>
       )}
-      {!isLoading && !isPlaceholderData && visibleBarbers.length > 0 && (
+      {!isLoading && !isPlaceholderData && !isCatalogLoading && visibleBarbers.length > 0 && (
         <>
           <div className="panel hidden overflow-x-auto lg:block">
             <div

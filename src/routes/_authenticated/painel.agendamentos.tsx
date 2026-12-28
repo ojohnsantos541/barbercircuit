@@ -38,7 +38,7 @@ function Agenda() {
   nextDate.setDate(nextDate.getDate() + 1);
   const nextDateKey = iso(nextDate);
 
-  const { data: appts = [], error, isLoading } = useQuery({
+  const { data: appts = [], error, isLoading, isPlaceholderData } = useQuery({
     queryKey: ["owner-appointments-day", selectedDate],
     queryFn: () =>
       getAppointments({
@@ -250,17 +250,17 @@ function Agenda() {
         </span>
       </div>
 
-      {isLoading && (
+      {(isLoading || isPlaceholderData) && (
         <div className="panel p-6 text-center text-sm text-muted-foreground">
           Carregando agenda...
         </div>
       )}
-      {!isLoading && visibleBarbers.length === 0 && (
+      {!isLoading && !isPlaceholderData && visibleBarbers.length === 0 && (
         <div className="panel p-10 text-center text-sm text-muted-foreground">
           Cadastre barbeiros para visualizar a agenda.
         </div>
       )}
-      {!isLoading && visibleBarbers.length > 0 && (
+      {!isLoading && !isPlaceholderData && visibleBarbers.length > 0 && (
         <>
           <div className="panel hidden overflow-x-auto lg:block">
             <div

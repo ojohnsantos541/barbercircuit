@@ -44,7 +44,7 @@ function Agenda() {
   const nextDateKey = iso(nextDate);
 
   const { data: appts = [], error, isLoading, isPlaceholderData } = useQuery({
-    queryKey: ["owner-appointments-day", selectedDate],
+    queryKey: ["owner-appointments", "day", selectedDate],
     queryFn: () =>
       getAppointments({
         data: {

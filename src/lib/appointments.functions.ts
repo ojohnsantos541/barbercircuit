@@ -242,9 +242,12 @@ export const getAppointmentHistoryForDate = createServerFn({ method: "POST" })
     if (currentResult.error || previousResult.error) {
       throw new Error("Não foi possível carregar o histórico dos atendimentos desta data.");
     }
-    const rows = new Map<string, (typeof currentResult.data)[number]>();
-    for (const row of [...(currentResult.data ?? []), ...(previousResult.data ?? [])]) {
-      rows.set(row.id, row);
+    const rows = new Map<string, (typeof currentResult.data)[number] & { audit_values: Record<string, unknown> | null }>();
+    for (const row of currentResult.data ?? []) {
+      rows.set(row.id, { ...row, audit_values: row.new_values });
+    }
+    for (const row of previousResult.data ?? []) {
+      if (!rows.has(row.id)) rows.set(row.id, { ...row, audit_values: row.old_values });
     }
     return [...rows.values()].sort((first, second) =>
       second.occurred_at.localeCompare(first.occurred_at) || second.id.localeCompare(first.id),

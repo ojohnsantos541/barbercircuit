@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { ChevronLeft, ChevronRight, History, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/barber/ui";
-import { AppointmentDetails, NewAppointmentDialog, type Appt } from "@/components/barber/AppointmentForms";
+import { AppointmentDetails, NewAppointmentDialog, STATUS_LABEL, type Appt } from "@/components/barber/AppointmentForms";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { catalogQuery } from "@/lib/catalog-query";
-import { getAppointments } from "@/lib/appointments.functions";
+import { getAppointmentHistoryForDate, getAppointments } from "@/lib/appointments.functions";
+import { brl } from "@/lib/format";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getBarberAvailability } from "@/lib/availability.functions";
 import { spInstant, spParts } from "@/lib/sp-time";
@@ -128,14 +131,17 @@ function Agenda() {
         title="Agenda"
         subtitle="Consulte os atendimentos por dia e navegue pelas datas."
         action={
-          <NewAppointmentDialog
-            date={selectedDate}
-            trigger={
-              <Button>
-                <Plus /> Novo agendamento
-              </Button>
-            }
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <AppointmentAuditDialog />
+            <NewAppointmentDialog
+              date={selectedDate}
+              trigger={
+                <Button>
+                  <Plus /> Novo agendamento
+                </Button>
+              }
+            />
+          </div>
         }
       />
 
@@ -334,5 +340,111 @@ function Agenda() {
         agendamento para ver os detalhes e o histórico de alterações.
       </p>
     </>
+  );
+}
+
+
+function AppointmentAuditDialog() {
+  const [open, setOpen] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(() => spParts(new Date().toISOString()).date);
+  const getHistory = useServerFn(getAppointmentHistoryForDate);
+  const { data = [], isLoading, isError } = useQuery({
+    queryKey: ["owner-appointment-history", selectedDate],
+    queryFn: () => getHistory({ data: { date: selectedDate } }),
+    enabled: open,
+  });
+
+  const labels: Record<string, string> = {
+    created: "Agendamento registrado",
+    updated: "Agendamento atualizado",
+    cancelled: "Agendamento cancelado",
+    deleted: "Agendamento excluído",
+    completed: "Atendimento concluído",
+  };
+  const fields: [string, string][] = [
+    ["customer_name", "Cliente"],
+    ["service_name", "Serviço"],
+    ["barber_name", "Barbeiro"],
+    ["starts_at", "Início"],
+    ["ends_at", "Término"],
+    ["status", "Status"],
+    ["price", "Valor"],
+  ];
+  const formatValue = (key: string, value: unknown) => {
+    if (value === null || value === undefined || value === "") return "—";
+    if (key === "price") return brl(Number(value));
+    if (key === "status") return STATUS_LABEL[String(value)] ?? String(value);
+    if (key === "starts_at" || key === "ends_at") {
+      return new Date(String(value)).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+    }
+    return String(value);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          <History /> Auditoria
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Registros de auditoria</DialogTitle>
+          <DialogDescription>
+            Consulte alterações, cancelamentos, conclusões e exclusões de agendamentos.
+          </DialogDescription>
+        </DialogHeader>
+        <label className="text-sm font-medium" htmlFor="audit-date">Data do atendimento</label>
+        <input
+          id="audit-date"
+          type="date"
+          value={selectedDate}
+          onChange={(event) => setSelectedDate(event.target.value)}
+          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+        />
+        {isLoading && <p className="py-5 text-sm text-muted-foreground">Carregando registros...</p>}
+        {isError && <p role="alert" className="py-5 text-sm text-destructive">Não foi possível carregar os registros desta data.</p>}
+        {!isLoading && !isError && data.length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">Nenhum registro encontrado nesta data.</p>
+        )}
+        <div className="max-h-[55dvh] space-y-4 overflow-y-auto pr-1">
+          {data.map((event) => {
+            const values = event.new_values ?? event.old_values ?? {};
+            return (
+              <article key={event.id} className="space-y-2 border-l-2 pl-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">{labels[event.event_type] ?? "Agendamento registrado"}</h3>
+                  <time className="text-xs text-muted-foreground">
+                    {new Date(event.occurred_at).toLocaleString("pt-BR", {
+                      timeZone: "America/Sao_Paulo",
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </time>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Responsável: {event.actor_name} · Código: {event.appointment_id.slice(0, 8)}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {fields.map(([key, title]) => (
+                    <div key={key} className="rounded-md bg-secondary/60 px-3 py-2 text-xs">
+                      <p className="mb-1 font-medium text-muted-foreground">{title}</p>
+                      <p className="break-words">
+                        {key === "status" && event.event_type === "deleted"
+                          ? "Excluído"
+                          : formatValue(key, values[key])}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

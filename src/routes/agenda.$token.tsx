@@ -160,7 +160,7 @@ function Agenda() {
                   <article className={`m-2 rounded-lg border border-l-4 p-3 shadow-sm ${appointmentTone(appointment)}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-semibold tabular-nums">{timeLabel(appointment.starts_at, timezone)} – {timeLabel(appointment.ends_at, timezone)}</p>
-                      <span className="rounded-full bg-white/20 px-2 py-1 text-[10px] font-bold uppercase text-white">{statusLabel(appointment)}</span>
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${["cancelado", "concluido", "em_andamento"].includes(appointment.status) ? "bg-white/20 text-white" : "bg-background/70"}`}>{statusLabel(appointment)}</span>
                     </div>
                     <p className="mt-1 text-sm font-semibold">{appointment.customers?.name ?? "Cliente"}</p>
                     <p className="text-sm opacity-75">{appointment.services?.name ?? "Serviço"}</p>

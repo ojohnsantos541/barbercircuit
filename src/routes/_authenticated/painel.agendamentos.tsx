@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRef, useState, type ChangeEvent, type TouchEvent } from "react";
@@ -329,7 +330,7 @@ function Agenda() {
                     </div>
                   ))}
                   {allHours.map((hour) => (
-                    <React.Fragment key={hour}>
+                    <Fragment key={hour}>
                       <div className="sticky left-0 z-10 min-h-[88px] border-b border-r bg-card px-2 pt-4 text-xs tabular-nums text-muted-foreground">
                         {hour}:00
                       </div>
@@ -350,7 +351,7 @@ function Agenda() {
                           </div>
                         );
                       })}
-                    </React.Fragment>
+                    </Fragment>
                   ))}
                 </div>
               </div>

@@ -161,14 +161,17 @@ function Agenda() {
               : (q.data.weeklyHours ?? [])
                   .filter((item: { day_of_week: number }) => item.day_of_week === localWeekday)
                   .map((item) => ({ start_time: item.start_time, end_time: item.end_time }));
-            const hours = new Set<string>();
+            // Replica exatamente a geração de horários da agenda principal:
+            // cada hora dentro do expediente vira uma linha, mesmo quando não há agendamento.
+            const workingHours = new Set<string>();
             for (const period of periods) {
               const startMinute = Number(period.start_time.slice(0, 2)) * 60 + Number(period.start_time.slice(3, 5));
               const endMinute = Number(period.end_time.slice(0, 2)) * 60 + Number(period.end_time.slice(3, 5));
               for (let minute = Math.floor(startMinute / 60) * 60; minute < endMinute; minute += 60) {
-                hours.add(String(Math.floor(minute / 60)).padStart(2, "0"));
+                workingHours.add(String(Math.floor(minute / 60)).padStart(2, "0"));
               }
             }
+            const hours = new Set(workingHours);
             for (const appointment of selectedAppointments) hours.add(timeLabel(appointment.starts_at, timezone).slice(0, 2));
             const allHours = [...hours].sort();
             return allHours.length === 0 ? (
@@ -182,7 +185,7 @@ function Agenda() {
                   </div>
                   {allHours.map((hour) => {
                     const hourAppointments = selectedAppointments.filter((appointment: PublicAgendaAppointment) => timeLabel(appointment.starts_at, timezone).slice(0, 2) === hour);
-                    const isWorkingHour = periods.some((period: { start_time: string; end_time: string }) => period.start_time.slice(0, 2) <= hour && period.end_time > hour + ":00");
+                    const isWorkingHour = workingHours.has(hour);
                     return (
                       <div key={hour} className="grid min-h-[88px] grid-cols-[64px_minmax(0,1fr)] border-b last:border-b-0">
                         <div className="border-r bg-card px-2 pt-4 text-xs tabular-nums text-muted-foreground">{hour}:00</div>

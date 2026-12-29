@@ -27,6 +27,16 @@ function dayKey(value: string, timezone: string) {
   return `${values['year']}-${values['month']}-${values['day']}`;
 }
 
+type PublicAgendaAppointment = {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  status: string;
+  price: number | string | null;
+  customers: { name: string | null } | null;
+  services: { name: string | null } | null;
+};
+
 function Agenda() {
   const { token } = Route.useParams();
   const qc = useQueryClient();
@@ -62,7 +72,7 @@ function Agenda() {
     });
   }, [selectedDate]);
   const selectedAppointments = appointments
-    .filter((appointment: any) => dayKey(appointment.starts_at, timezone) === selectedDate)
+    .filter((appointment: PublicAgendaAppointment) => dayKey(appointment.starts_at, timezone) === selectedDate)
     .sort((a: any, b: any) => a.starts_at.localeCompare(b.starts_at));
   const moveDay = (amount: number) => {
     const next = dateAtNoon(selectedDate);

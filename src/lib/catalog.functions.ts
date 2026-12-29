@@ -112,7 +112,7 @@ export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputVali
  const nextMonth = month === 12 ? String(year + 1) + "-01-01" : String(year) + "-" + String(month + 1).padStart(2, "0") + "-01";
  const from = localMidnightUtc(startDate, timezone);
  const to = localMidnightUtc(nextMonth, timezone);
- const { data: appointments, error } = await supabaseAdmin.from("appointments").select("id,starts_at,ends_at,status,price,customers!appointments_customer_id_fkey(name),services!appointments_service_id_fkey(name)").eq("barbershop_id", barber.barbershop_id).eq("barber_id", barber.id).gte("starts_at", from).lt("starts_at", to).neq("status","cancelado").order("starts_at");
+ const { data: appointments, error } = await supabaseAdmin.from("appointments").select("id,starts_at,ends_at,status,price,customers!appointments_customer_id_fkey(name),services!appointments_service_id_fkey(name)").eq("barbershop_id", barber.barbershop_id).eq("barber_id", barber.id).gte("starts_at", from).lt("starts_at", to).order("starts_at");
  if (error) throw new Error("Não foi possível carregar a agenda."); return { barberName: barber.name, timezone, appointments: appointments ?? [] };
 });
 

@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_authenticated/painel/agendamentos")({
   component: Agenda,
 });
 
-const WD = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const WD = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const iso = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const todayInSaoPaulo = () =>
@@ -46,6 +46,7 @@ function Agenda() {
 
   const { data: appts = [], error, isLoading, isPlaceholderData } = useQuery({
     queryKey: ["owner-appointments", "day", selectedDate],
+    refetchInterval: 60_000,
     queryFn: () =>
       getAppointments({
         data: {
@@ -106,7 +107,16 @@ function Agenda() {
   const today = spParts(new Date().toISOString()).date;
 
   const AppointmentCard = ({ appointment }: { appointment: Appt & { time: string } }) => {
-    const late = appointment.status !== "cancelado" && appointment.status !== "concluido" && new Date(appointment.starts_at).getTime() < Date.now();
+    const statusTone = appointment.status === "concluido"
+      ? "border-emerald-700 bg-emerald-600 text-white"
+      : appointment.status === "em_andamento"
+        ? "border-blue-700 bg-blue-600 text-white"
+        : appointment.status === "cancelado"
+          ? "border-red-700 bg-red-600 text-white"
+          : "border-primary bg-secondary text-foreground";
+    const statusLabel = appointment.status === "cancelado" ? "Cancelado"
+      : appointment.status === "concluido" ? "Concluído"
+      : appointment.status === "em_andamento" ? "Em andamento" : "Confirmado";
     return (
     <AppointmentDetails
       a={appointment}
@@ -114,16 +124,16 @@ function Agenda() {
       trigger={
         <button
           type="button"
-          className={`block w-full rounded-lg border-l-4 px-3 py-2 text-left text-xs shadow-sm transition-colors hover:brightness-[0.98] ${late ? "border-destructive bg-rose-100 text-rose-950 dark:bg-rose-950/40 dark:text-rose-100" : appointment.status === "cancelado" ? "border-muted-foreground bg-muted opacity-60" : appointment.status === "concluido" ? "border-emerald-700 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-100" : "border-primary bg-secondary"}`}
+          className={`block w-full rounded-lg border-l-4 px-3 py-2 text-left text-xs shadow-sm transition-colors hover:brightness-95 ${statusTone}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-bold tabular-nums">{appointment.time}</span>
-            <span className="rounded-full bg-background/70 px-2 py-0.5 text-[9px] font-bold uppercase">
-              {late ? "Atrasado" : appointment.status === "cancelado" ? "Cancelado" : appointment.status === "concluido" ? "Concluído" : appointment.status === "em_andamento" ? "Em andamento" : "Confirmado"}
+            <span className="rounded-full bg-white/20 px-2 py-0.5 text-[9px] font-bold uppercase text-white">
+              {statusLabel}
             </span>
           </div>
           <span className="mt-1 block truncate text-sm font-semibold">{appointment.customers?.name ?? "—"}</span>
-          <div className="truncate opacity-75">{appointment.services?.name ?? ""}</div>
+          <div className="truncate opacity-90">{appointment.services?.name ?? ""}</div>
           {selectedBarberId === "all" && <div className="mt-1 truncate text-[10px] font-medium opacity-70">{bName(appointment.barber_id)}</div>}
         </button>
       }
@@ -228,8 +238,8 @@ function Agenda() {
           </div>
         </div>
 
-        <div className="-mx-1 overflow-x-auto overscroll-x-contain touch-pan-x" onTouchStart={handleDaysTouchStart} onTouchEnd={handleDaysTouchEnd} aria-label="Deslize para navegar entre os dias">
-        <div className="grid min-w-[490px] grid-cols-7 gap-1 px-1">
+        <div className="overflow-hidden" onTouchStart={handleDaysTouchStart} onTouchEnd={handleDaysTouchEnd} aria-label="Deslize para navegar entre os dias">
+        <div className="grid grid-cols-7 gap-1">
           {weekDays.map((day) => {
             const key = iso(day);
             const selected = key === selectedDate;
@@ -239,19 +249,19 @@ function Agenda() {
                 type="button"
                 onClick={() => setCursor(day)}
                 aria-pressed={selected}
-                className={`min-w-0 rounded-xl border px-0.5 py-2 text-center transition-colors hover:bg-accent ${
+                className={`min-w-0 rounded-xl border px-0.5 py-2 text-center transition-colors ${
                   selected
                     ? "border-foreground bg-foreground text-background hover:bg-foreground/90"
                     : "border-border bg-background text-foreground"
                 }`}
               >
-                <span className="block text-[10px] uppercase text-muted-foreground">
-                  {WD[day.getDay()]}
+                <span className="block text-[10px] text-muted-foreground">
+                  {WD[(day.getDay() + 6) % 7]}
                 </span>
                 <span className="mt-1 block text-base font-semibold">
                   {day.getDate()}
                 </span>
-                <span className={`mx-auto mt-1 block h-1 w-1 rounded-full ${key === today ? selected ? "bg-background" : "bg-primary" : "bg-transparent"}`} />
+                <span className={`mx-auto mt-1 block h-1 w-1 rounded-full ${key === selectedDate && list.length > 0 ? selected ? "bg-background" : "bg-primary" : "bg-transparent"}`} />
               </button>
             );
           })}

@@ -357,7 +357,7 @@ function Agenda() {
                 </section>
               );
             })}
-          </div>>
+          </div>
         </>
       )}
 

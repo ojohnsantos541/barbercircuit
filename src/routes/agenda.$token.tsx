@@ -49,6 +49,7 @@ function Agenda() {
     queryKey,
     queryFn: () => getPublicBarberAgenda({ data: { token, month } }),
     refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
   });
 
   useEffect(() => {
@@ -95,16 +96,16 @@ function Agenda() {
     touchStartX.current = null;
   };
   const appointmentTone = (appointment: PublicAgendaAppointment) => {
-    if (appointment.status === "cancelado") return "border-l-muted-foreground bg-muted text-muted-foreground opacity-70";
-    if (appointment.status === "concluido") return "border-l-emerald-700 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-100";
-    if (appointment.status !== "em_andamento" && new Date(appointment.starts_at).getTime() < Date.now()) return "border-l-destructive bg-rose-100 text-rose-950 dark:bg-rose-950/40 dark:text-rose-100";
+    if (appointment.status === "cancelado") return "border-red-700 bg-red-600 text-white";
+    if (appointment.status === "concluido") return "border-emerald-700 bg-emerald-600 text-white";
+    if (appointment.status === "em_andamento") return "border-blue-700 bg-blue-600 text-white";
     return "border-l-primary bg-secondary text-foreground";
   };
   const statusLabel = (appointment: PublicAgendaAppointment) => {
     if (appointment.status === "cancelado") return "Cancelado";
     if (appointment.status === "concluido") return "Concluído";
     if (appointment.status === "em_andamento") return "Em andamento";
-    if (new Date(appointment.starts_at).getTime() < Date.now()) return "Atrasado";
+    
     return "Confirmado";
   };
 
@@ -159,7 +160,7 @@ function Agenda() {
                   <article className={`m-2 rounded-lg border border-l-4 p-3 shadow-sm ${appointmentTone(appointment)}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-semibold tabular-nums">{timeLabel(appointment.starts_at, timezone)} – {timeLabel(appointment.ends_at, timezone)}</p>
-                      <span className="rounded-full bg-background/70 px-2 py-1 text-[10px] font-bold uppercase">{statusLabel(appointment)}</span>
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${["cancelado", "concluido", "em_andamento"].includes(appointment.status) ? "bg-white/20 text-white" : "bg-background/70"}`}>{statusLabel(appointment)}</span>
                     </div>
                     <p className="mt-1 text-sm font-semibold">{appointment.customers?.name ?? "Cliente"}</p>
                     <p className="text-sm opacity-75">{appointment.services?.name ?? "Serviço"}</p>

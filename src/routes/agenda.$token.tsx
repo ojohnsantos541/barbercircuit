@@ -149,27 +149,62 @@ function Agenda() {
             <span className="shrink-0 text-xs text-muted-foreground">{selectedAppointments.length} atendimentos</span>
           </div>
 
-          {selectedAppointments.length === 0 ? (
-            <div className="rounded-lg border p-7 text-center text-sm text-muted-foreground">Nenhum atendimento neste dia.</div>
-          ) : (
-            <div className="overflow-hidden rounded-xl border">
-              {selectedAppointments.map((appointment: PublicAgendaAppointment) => {
-                const hour = timeLabel(appointment.starts_at, timezone).slice(0, 2);
-                return <div key={appointment.id} className="grid grid-cols-[58px_minmax(0,1fr)] border-b last:border-b-0">
-                  <div className="border-r px-2 pt-3 text-xs tabular-nums text-muted-foreground">{hour}:00</div>
-                  <article className={`m-2 rounded-lg border border-l-4 p-3 shadow-sm ${appointmentTone(appointment)}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-semibold tabular-nums">{timeLabel(appointment.starts_at, timezone)} – {timeLabel(appointment.ends_at, timezone)}</p>
-                      <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${["cancelado", "concluido", "em_andamento"].includes(appointment.status) ? "bg-white/20 text-white" : "bg-background/70"}`}>{statusLabel(appointment)}</span>
-                    </div>
-                    <p className="mt-1 text-sm font-semibold">{appointment.customers?.name ?? "Cliente"}</p>
-                    <p className="text-sm opacity-75">{appointment.services?.name ?? "Serviço"}</p>
-                    <div className="mt-2 flex justify-end border-t border-current/10 pt-2 text-xs opacity-75">{brl(Number(appointment.price))}</div>
-                  </article>
-                </div>;
-              })}
-            </div>
-          )}
+          {(() => {
+            const localWeekday = dateAtNoon(selectedDate).getDay();
+            const override = q.data.dailyAvailability?.find((item: { available_date: string }) => item.available_date === selectedDate);
+            const periods = override
+              ? override.is_available ? override.intervals ?? [] : []
+              : (q.data.weeklyHours ?? []).filter((item: { day_of_week: number }) => item.day_of_week === localWeekday);
+            const hours = new Set<string>();
+            for (const period of periods) {
+              const startMinute = Number(period.start_time.slice(0, 2)) * 60 + Number(period.start_time.slice(3, 5));
+              const endMinute = Number(period.end_time.slice(0, 2)) * 60 + Number(period.end_time.slice(3, 5));
+              for (let minute = Math.floor(startMinute / 60) * 60; minute < endMinute; minute += 60) {
+                hours.add(String(Math.floor(minute / 60)).padStart(2, "0"));
+              }
+            }
+            for (const appointment of selectedAppointments) hours.add(timeLabel(appointment.starts_at, timezone).slice(0, 2));
+            const allHours = [...hours].sort();
+            return allHours.length === 0 ? (
+              <div className="rounded-lg border p-7 text-center text-sm text-muted-foreground">Nenhum horário de expediente neste dia.</div>
+            ) : (
+              <div className="overflow-x-auto overscroll-x-contain rounded-xl border">
+                <div className="min-w-[320px]">
+                  <div className="grid grid-cols-[64px_minmax(0,1fr)] border-b bg-card">
+                    <div className="border-r px-2 py-3 text-xs font-semibold text-muted-foreground">Horário</div>
+                    <div className="px-3 py-3 text-sm font-semibold">{q.data.barberName}</div>
+                  </div>
+                  {allHours.map((hour) => {
+                    const hourAppointments = selectedAppointments.filter((appointment: PublicAgendaAppointment) => timeLabel(appointment.starts_at, timezone).slice(0, 2) === hour);
+                    const isWorkingHour = periods.some((period: { start_time: string; end_time: string }) => period.start_time.slice(0, 2) <= hour && period.end_time > hour + ":00");
+                    return (
+                      <div key={hour} className="grid min-h-[88px] grid-cols-[64px_minmax(0,1fr)] border-b last:border-b-0">
+                        <div className="border-r bg-card px-2 pt-4 text-xs tabular-nums text-muted-foreground">{hour}:00</div>
+                        <div className="p-2">
+                          {isWorkingHour && hourAppointments.length === 0 && (
+                            <div className="flex min-h-[68px] items-center justify-center rounded-md border border-dashed border-muted-foreground/25 text-[11px] text-muted-foreground">Livre</div>
+                          )}
+                          <div className="space-y-2">
+                            {hourAppointments.map((appointment: PublicAgendaAppointment) => (
+                              <article key={appointment.id} className={`rounded-lg border border-l-4 p-3 shadow-sm ${appointmentTone(appointment)}`}>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <p className="font-semibold tabular-nums">{timeLabel(appointment.starts_at, timezone)} – {timeLabel(appointment.ends_at, timezone)}</p>
+                                  <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${["cancelado", "concluido", "em_andamento"].includes(appointment.status) ? "bg-white/20 text-white" : "bg-background/70"}`}>{statusLabel(appointment)}</span>
+                                </div>
+                                <p className="mt-1 text-sm font-semibold">{appointment.customers?.name ?? "Cliente"}</p>
+                                <p className="text-sm opacity-75">{appointment.services?.name ?? "Serviço"}</p>
+                                <div className="mt-2 flex justify-end border-t border-current/10 pt-2 text-xs opacity-75">{brl(Number(appointment.price))}</div>
+                              </article>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </section>
         <p className="text-center text-xs text-muted-foreground">Agenda privada do profissional · Os horários seguem o fuso da barbearia.</p>
       </div>

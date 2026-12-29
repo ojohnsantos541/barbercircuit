@@ -249,13 +249,9 @@ function Agenda() {
                 type="button"
                 onClick={() => setCursor(day)}
                 aria-pressed={selected}
-                className={`min-w-0 rounded-xl border px-0.5 py-2 text-center transition-colors ${
-                  selected
-                    ? "border-foreground bg-foreground text-background hover:bg-foreground/90"
-                    : "border-border bg-background text-foreground"
-                }`}
+                className={`min-w-0 rounded-xl border px-0.5 py-2 text-center transition-colors ${selected ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-accent"}`}
               >
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-[10px]">
                   {WD[(day.getDay() + 6) % 7]}
                 </span>
                 <span className="mt-1 block text-base font-semibold">

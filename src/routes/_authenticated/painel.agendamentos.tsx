@@ -97,7 +97,7 @@ function Agenda() {
     touchStartX.current = null;
   };
   const weekStart = new Date(cursor);
-  weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
   const weekDays = Array.from({ length: 7 }, (_, index) => {
     const day = new Date(weekStart);
     day.setDate(weekStart.getDate() + index);
@@ -116,12 +116,15 @@ function Agenda() {
           type="button"
           className={`block w-full rounded-lg border-l-4 px-3 py-2 text-left text-xs shadow-sm transition-colors hover:brightness-[0.98] ${late ? "border-destructive bg-rose-100 text-rose-950 dark:bg-rose-950/40 dark:text-rose-100" : appointment.status === "cancelado" ? "border-muted-foreground bg-muted opacity-60" : appointment.status === "concluido" ? "border-emerald-700 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-100" : "border-primary bg-secondary"}`}
         >
-          <div className="truncate font-medium">
-            <span className="mr-1 font-bold">{appointment.time}</span>
-            {late && <span className="float-right rounded-full bg-destructive px-2 py-0.5 text-[9px] font-bold text-white">ATRASADO</span>}
-            <span className="block truncate text-sm font-semibold">{appointment.customers?.name ?? "—"}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold tabular-nums">{appointment.time}</span>
+            <span className="rounded-full bg-background/70 px-2 py-0.5 text-[9px] font-bold uppercase">
+              {late ? "Atrasado" : appointment.status === "cancelado" ? "Cancelado" : appointment.status === "concluido" ? "Concluído" : appointment.status === "em_andamento" ? "Em andamento" : "Confirmado"}
+            </span>
           </div>
+          <span className="mt-1 block truncate text-sm font-semibold">{appointment.customers?.name ?? "—"}</span>
           <div className="truncate opacity-75">{appointment.services?.name ?? ""}</div>
+          {selectedBarberId === "all" && <div className="mt-1 truncate text-[10px] font-medium opacity-70">{bName(appointment.barber_id)}</div>}
         </button>
       }
     />
@@ -276,71 +279,29 @@ function Agenda() {
         </div>
       )}
       {!isLoading && !isPlaceholderData && !isCatalogLoading && visibleBarbers.length > 0 && (
-        <>
-          <div className="panel hidden overflow-x-auto lg:block">
-            <div
-              className="grid min-w-[640px]"
-              style={{
-                gridTemplateColumns: `70px repeat(${visibleBarbers.length}, minmax(0, 1fr))`,
-              }}
-            >
-              <div className="border-b p-3" />
-              {visibleBarbers.map((barber) => (
-                <div key={barber.id} className="border-b border-l p-3 text-sm font-semibold">
-                  {barber.name}
-                </div>
-              ))}
-              {HOURS.map((hour) => (
-                <div key={hour} className="contents">
-                  <div className="border-b p-3 text-xs text-muted-foreground">
-                    {hour}:00
-                  </div>
-                  {visibleBarbers.map((barber) => (
-                    <div
-                      key={barber.id}
-                      className="min-h-16 space-y-1 border-b border-l p-1.5"
-                    >
-                      {filteredList
-                        .filter(
-                          (appointment) =>
-                            appointment.barber_id === barber.id &&
-                            appointment.time.startsWith(hour),
-                        )
-                        .map((appointment) => (
-                          <AppointmentCard key={appointment.id} appointment={appointment} />
-                        ))}
-                    </div>
-                  ))}
-                </div>
-              ))}
+        <section className="panel overflow-hidden">
+          {filteredList.length === 0 ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">
+              Nenhum atendimento neste dia.
             </div>
-          </div>
-
-          <div className="space-y-3 lg:hidden">
-            {visibleBarbers.map((barber) => {
-              const appointments = filteredList.filter((appointment) => appointment.barber_id === barber.id).sort((first, second) => first.time.localeCompare(second.time));
-              const hours = HOURS.filter((hour) => appointments.some((appointment) => appointment.time.startsWith(hour)) || (Number(hour) >= 8 && Number(hour) <= 19));
-              return (
-                <section key={barber.id} className="panel overflow-hidden">
-                  <header className="flex items-center gap-3 border-b px-4 py-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-background">{barber.name.slice(0, 1).toUpperCase()}</span>
-                    <div><h4 className="font-semibold">{barber.name}</h4><p className="text-xs text-muted-foreground">{appointments.length} {appointments.length === 1 ? "agendamento" : "agendamentos"}</p></div>
-                  </header>
-                  <div className="grid grid-cols-[64px_minmax(0,1fr)]">
-                    {appointments.length === 0 ? <p className="col-span-2 p-4 text-center text-sm text-muted-foreground">Sem atendimentos neste dia.</p> : hours.map((hour) => (
-                      <div key={hour} className="contents">
-                        <div className="min-h-[76px] border-b px-2 pt-3 text-xs text-muted-foreground">{hour}:00</div>
-                        <div className="min-h-[76px] space-y-2 border-b border-l p-2">
-                          {appointments.filter((appointment) => appointment.time.startsWith(hour)).map((appointment) => <AppointmentCard key={appointment.id} appointment={appointment} />)}
-                        </div>
-                      </div>
-                    ))}
+          ) : (
+            <div className="divide-y">
+              {filteredList
+                .slice()
+                .sort((first, second) => first.time.localeCompare(second.time))
+                .map((appointment) => (
+                  <div key={appointment.id} className="grid grid-cols-[58px_minmax(0,1fr)]">
+                    <div className="border-r px-2 pt-4 text-xs tabular-nums text-muted-foreground">
+                      {appointment.time.slice(0, 2)}:00
+                    </div>
+                    <div className="p-2">
+                      <AppointmentCard appointment={appointment} />
+                    </div>
                   </div>
-                </section>
-              );
-            })}
-          </div>
-        </>
+                ))}
+            </div>
+          )}
+        </section>
       )}
 
       <p className="mt-3 text-xs text-muted-foreground">

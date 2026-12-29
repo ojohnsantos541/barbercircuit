@@ -168,7 +168,7 @@ function Agenda() {
           <div className="flex min-w-0 items-center gap-1">
             <Button
               size="icon"
-              variant="ghost"
+              variant="outline"
               onClick={() => moveDay(-1)}
               aria-label="Dia anterior"
             >
@@ -179,7 +179,7 @@ function Agenda() {
             </Button>
             <Button
               size="icon"
-              variant="ghost"
+              variant="outline"
               onClick={() => moveDay(1)}
               aria-label="Próximo dia"
             >
@@ -239,20 +239,19 @@ function Agenda() {
                 type="button"
                 onClick={() => setCursor(day)}
                 aria-pressed={selected}
-                className={`min-w-0 rounded-md px-1 py-2 text-center transition-colors hover:bg-accent ${
+                className={`min-w-0 rounded-xl border px-0.5 py-2 text-center transition-colors hover:bg-accent ${
                   selected
-                    ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                    : key === today
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground"
+                    ? "border-foreground bg-foreground text-background hover:bg-foreground/90"
+                    : "border-border bg-background text-foreground"
                 }`}
               >
-                <span className="block text-[10px] uppercase sm:text-xs">
+                <span className="block text-[10px] uppercase text-muted-foreground">
                   {WD[day.getDay()]}
                 </span>
-                <span className="mt-1 block text-sm font-semibold sm:text-base">
+                <span className="mt-1 block text-base font-semibold">
                   {day.getDate()}
                 </span>
+                <span className={`mx-auto mt-1 block h-1 w-1 rounded-full ${key === today ? selected ? "bg-background" : "bg-primary" : "bg-transparent"}`} />
               </button>
             );
           })}

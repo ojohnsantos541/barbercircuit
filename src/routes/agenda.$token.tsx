@@ -73,7 +73,7 @@ function Agenda() {
   }, [selectedDate]);
   const selectedAppointments = appointments
     .filter((appointment: PublicAgendaAppointment) => dayKey(appointment.starts_at, timezone) === selectedDate)
-    .sort((a: any, b: any) => a.starts_at.localeCompare(b.starts_at));
+    .sort((a: PublicAgendaAppointment, b: PublicAgendaAppointment) => a.starts_at.localeCompare(b.starts_at));
   const moveDay = (amount: number) => {
     const next = dateAtNoon(selectedDate);
     next.setDate(next.getDate() + amount);
@@ -94,7 +94,7 @@ function Agenda() {
     if (Math.abs(delta) > 45) moveDay(delta < 0 ? 1 : -1);
     touchStartX.current = null;
   };
-  const appointmentTone = (appointment: any) => {
+  const appointmentTone = (appointment: PublicAgendaAppointment) => {
     if (appointment.status === "cancelado") return "border-l-muted-foreground bg-muted text-muted-foreground opacity-70";
     if (appointment.status === "concluido") return "border-l-emerald-700 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-100";
     if (appointment.status !== "em_andamento" && new Date(appointment.starts_at).getTime() < Date.now()) return "border-l-destructive bg-rose-100 text-rose-950 dark:bg-rose-950/40 dark:text-rose-100";

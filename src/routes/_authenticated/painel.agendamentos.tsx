@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent, type TouchEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, ChevronRight, History, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,9 +34,19 @@ const iso = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const todayInSaoPaulo = () =>
   new Date(`${spParts(new Date().toISOString()).date}T12:00:00`);
+type ServiceFilter = "all" | "cabelo" | "barba" | "sobrancelha";
+const serviceCategory = (name: string): Exclude<ServiceFilter, "all"> | "outro" => {
+  const normalized = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (normalized.includes("sobrancelha")) return "sobrancelha";
+  if (normalized.includes("barba")) return "barba";
+  if (normalized.includes("cabelo") || normalized.includes("corte") || normalized.includes("escova") || normalized.includes("quimica")) return "cabelo";
+  return "outro";
+};
 
 function Agenda() {
   const [selectedBarberId, setSelectedBarberId] = useState("all");
+  const [selectedService, setSelectedService] = useState<ServiceFilter>("all");
+  const touchStartX = useRef<number | null>(null);
   const [cursor, setCursor] = useState(todayInSaoPaulo);
   const selectedDate = iso(cursor);
   const nextDate = new Date(cursor);
@@ -65,10 +75,11 @@ function Agenda() {
     ...appointment,
     ...spParts(appointment.starts_at),
   })) as (Appt & { date: string; time: string })[];
-  const filteredList =
-    selectedBarberId === "all"
-      ? list
-      : list.filter((appointment) => appointment.barber_id === selectedBarberId);
+  const filteredList = list.filter((appointment) => {
+    const barberMatches = selectedBarberId === "all" || appointment.barber_id === selectedBarberId;
+    const serviceMatches = selectedService === "all" || serviceCategory(appointment.services?.name ?? "") === selectedService;
+    return barberMatches && serviceMatches;
+  });
   const bName = (id: string | null) =>
     barbers.find((barber) => barber.id === id)?.name ?? "Barbeiro removido";
   const columns = barbers.filter(
@@ -88,6 +99,13 @@ function Agenda() {
     });
   };
   const goToday = () => setCursor(todayInSaoPaulo());
+  const handleDaysTouchStart = (event: TouchEvent<HTMLDivElement>) => { touchStartX.current = event.touches[0]?.clientX ?? null; };
+  const handleDaysTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    if (touchStartX.current === null) return;
+    const delta = (event.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
+    if (Math.abs(delta) > 45) moveDay(delta < 0 ? 1 : -1);
+    touchStartX.current = null;
+  };
   const weekStart = new Date(cursor);
   weekStart.setDate(weekStart.getDate() - weekStart.getDay());
   const weekDays = Array.from({ length: 7 }, (_, index) => {
@@ -97,32 +115,30 @@ function Agenda() {
   });
   const today = spParts(new Date().toISOString()).date;
 
-  const AppointmentCard = ({ appointment }: { appointment: Appt & { time: string } }) => (
+  const AppointmentCard = ({ appointment }: { appointment: Appt & { time: string } }) => {
+    const category = serviceCategory(appointment.services?.name ?? "");
+    const late = appointment.status !== "cancelado" && appointment.status !== "concluido" && new Date(appointment.starts_at).getTime() < Date.now();
+    const tone = category === "barba" ? "border-emerald-600 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-100" : category === "sobrancelha" ? "border-violet-500 bg-violet-50 text-violet-950 dark:bg-violet-950/30 dark:text-violet-100" : "border-blue-500 bg-blue-50 text-blue-950 dark:bg-blue-950/30 dark:text-blue-100";
+    return (
     <AppointmentDetails
       a={appointment}
       barberName={bName(appointment.barber_id)}
       trigger={
         <button
           type="button"
-          className={`block w-full rounded-md border-l-2 bg-secondary px-3 py-2 text-left text-xs transition-colors hover:bg-accent ${
-            appointment.status === "cancelado"
-              ? "border-destructive opacity-60"
-              : appointment.status === "concluido"
-                ? "border-success"
-                : "border-primary"
-          }`}
+          className={`block w-full rounded-lg border-l-4 px-3 py-2 text-left text-xs shadow-sm transition-colors hover:brightness-[0.98] ${late ? "border-destructive bg-rose-100 text-rose-950 dark:bg-rose-950/40 dark:text-rose-100" : appointment.status === "cancelado" ? "border-muted-foreground bg-muted opacity-60" : appointment.status === "concluido" ? "border-emerald-700 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-100" : tone}`}
         >
           <div className="truncate font-medium">
-            <span className="mr-1 text-primary">{appointment.time}</span>
-            {appointment.customers?.name ?? "—"}
+            <span className="mr-1 font-bold">{appointment.time}</span>
+            {late && <span className="float-right rounded-full bg-destructive px-2 py-0.5 text-[9px] font-bold text-white">ATRASADO</span>}
+            <span className="block truncate text-sm font-semibold">{appointment.customers?.name ?? "—"}</span>
           </div>
-          <div className="truncate text-muted-foreground">
-            {appointment.services?.name ?? ""}
-          </div>
+          <div className="truncate opacity-75">{appointment.services?.name ?? ""}</div>
         </button>
       }
     />
-  );
+    );
+  };
 
   return (
     <>
@@ -221,7 +237,8 @@ function Agenda() {
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-1">
+        <div className="-mx-1 overflow-x-auto overscroll-x-contain touch-pan-y" onTouchStart={handleDaysTouchStart} onTouchEnd={handleDaysTouchEnd} aria-label="Deslize para navegar entre os dias">
+        <div className="grid min-w-[490px] grid-cols-7 gap-1 px-1">
           {weekDays.map((day) => {
             const key = iso(day);
             const selected = key === selectedDate;
@@ -248,6 +265,14 @@ function Agenda() {
               </button>
             );
           })}
+        </div>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Filtrar por serviço">
+          {([{ value: "all", label: "Todos", dot: "bg-foreground" }, { value: "cabelo", label: "Cabelo", dot: "bg-blue-500" }, { value: "barba", label: "Barba", dot: "bg-emerald-600" }, { value: "sobrancelha", label: "Sobrancelha", dot: "bg-violet-500" }] as const).map((filter) => (
+            <button key={filter.value} type="button" onClick={() => setSelectedService(filter.value)} aria-pressed={selectedService === filter.value} className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${selectedService === filter.value ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-accent"}`}>
+              <span className={`h-2.5 w-2.5 rounded-full ${filter.dot}`} />{filter.label}
+            </button>
+          ))}
         </div>
       </section>
 
@@ -311,23 +336,24 @@ function Agenda() {
 
           <div className="space-y-3 lg:hidden">
             {visibleBarbers.map((barber) => {
-              const appointments = filteredList
-                .filter((appointment) => appointment.barber_id === barber.id)
-                .sort((first, second) => first.time.localeCompare(second.time));
+              const appointments = filteredList.filter((appointment) => appointment.barber_id === barber.id).sort((first, second) => first.time.localeCompare(second.time));
+              const hours = HOURS.filter((hour) => appointments.some((appointment) => appointment.time.startsWith(hour)) || (Number(hour) >= 8 && Number(hour) <= 19));
               return (
-                <section key={barber.id} className="panel p-3">
-                  <h4 className="mb-3 text-sm font-semibold">{barber.name}</h4>
-                  {appointments.length > 0 ? (
-                    <div className="space-y-2">
-                      {appointments.map((appointment) => (
-                        <AppointmentCard key={appointment.id} appointment={appointment} />
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="py-2 text-xs text-muted-foreground">
-                      Sem atendimentos neste dia.
-                    </p>
-                  )}
+                <section key={barber.id} className="panel overflow-hidden">
+                  <header className="flex items-center gap-3 border-b px-4 py-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-background">{barber.name.slice(0, 1).toUpperCase()}</span>
+                    <div><h4 className="font-semibold">{barber.name}</h4><p className="text-xs text-muted-foreground">{appointments.length} {appointments.length === 1 ? "agendamento" : "agendamentos"}</p></div>
+                  </header>
+                  <div className="grid grid-cols-[64px_minmax(0,1fr)]">
+                    {appointments.length === 0 ? <p className="col-span-2 p-4 text-center text-sm text-muted-foreground">Sem atendimentos neste dia.</p> : hours.map((hour) => (
+                      <div key={hour} className="contents">
+                        <div className="min-h-[76px] border-b px-2 pt-3 text-xs text-muted-foreground">{hour}:00</div>
+                        <div className="min-h-[76px] space-y-2 border-b border-l p-2">
+                          {appointments.filter((appointment) => appointment.time.startsWith(hour)).map((appointment) => <AppointmentCard key={appointment.id} appointment={appointment} />)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </section>
               );
             })}

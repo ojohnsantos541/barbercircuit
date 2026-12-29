@@ -112,8 +112,13 @@ export const getPublicBarberAgenda = createServerFn({ method: "GET" }).inputVali
  const nextMonth = month === 12 ? String(year + 1) + "-01-01" : String(year) + "-" + String(month + 1).padStart(2, "0") + "-01";
  const from = localMidnightUtc(startDate, timezone);
  const to = localMidnightUtc(nextMonth, timezone);
- const { data: appointments, error } = await supabaseAdmin.from("appointments").select("id,starts_at,ends_at,status,price,customers!appointments_customer_id_fkey(name),services!appointments_service_id_fkey(name)").eq("barbershop_id", barber.barbershop_id).eq("barber_id", barber.id).gte("starts_at", from).lt("starts_at", to).order("starts_at");
- if (error) throw new Error("Não foi possível carregar a agenda."); return { barberName: barber.name, timezone, appointments: appointments ?? [] };
+ const [appointmentsResult, weeklyResult, dailyResult] = await Promise.all([
+  supabaseAdmin.from("appointments").select("id,starts_at,ends_at,status,price,customers!appointments_customer_id_fkey(name),services!appointments_service_id_fkey(name)").eq("barbershop_id", barber.barbershop_id).eq("barber_id", barber.id).gte("starts_at", from).lt("starts_at", to).order("starts_at"),
+  supabaseAdmin.from("barber_weekly_hours").select("day_of_week,start_time,end_time").eq("barbershop_id", barber.barbershop_id).eq("barber_id", barber.id).order("day_of_week").order("start_time"),
+  supabaseAdmin.from("barber_daily_availability").select("available_date,is_available,intervals").eq("barbershop_id", barber.barbershop_id).eq("barber_id", barber.id).gte("available_date", startDate).lt("available_date", nextMonth).order("available_date"),
+ ]);
+ if (appointmentsResult.error || weeklyResult.error || dailyResult.error) throw new Error("Não foi possível carregar a agenda.");
+ return { barberName: barber.name, timezone, appointments: appointmentsResult.data ?? [], weeklyHours: weeklyResult.data ?? [], dailyAvailability: dailyResult.data ?? [] };
 });
 
 export const deleteCatalogItem = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => deleteCatalogSchema.parse(input)).handler(async ({ data, context }) => {

@@ -12,7 +12,6 @@ export const Route = createFileRoute("/agenda/$token")({
 });
 
 const WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-const HOURS = Array.from({ length: 14 }, (_, index) => String(index + 7).padStart(2, "0"));
 const dateAtNoon = (value: string) => new Date(`${value}T12:00:00`);
 const timeLabel = (value: string, timezone: string) => fmt(value, { hour: "2-digit", minute: "2-digit" }, timezone);
 const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;

@@ -100,7 +100,7 @@ function Agenda() {
     if (appointment.status !== "em_andamento" && new Date(appointment.starts_at).getTime() < Date.now()) return "border-l-destructive bg-rose-100 text-rose-950 dark:bg-rose-950/40 dark:text-rose-100";
     return "border-l-primary bg-secondary text-foreground";
   };
-  const statusLabel = (appointment: any) => {
+  const statusLabel = (appointment: PublicAgendaAppointment) => {
     if (appointment.status === "cancelado") return "Cancelado";
     if (appointment.status === "concluido") return "Concluído";
     if (appointment.status === "em_andamento") return "Em andamento";
@@ -133,7 +133,7 @@ function Agenda() {
               {weekDays.map((date) => {
                 const key = iso(date);
                 const selected = key === selectedDate;
-                const dayCount = appointments.filter((appointment: any) => dayKey(appointment.starts_at, timezone) === key).length;
+                const dayCount = appointments.filter((appointment: PublicAgendaAppointment) => dayKey(appointment.starts_at, timezone) === key).length;
                 return <button key={key} type="button" onClick={() => { setSelectedDate(key); setCursor(date); }} aria-pressed={selected} className={`min-w-0 rounded-xl border px-0.5 py-2 text-center transition-colors ${selected ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-accent"}`}>
                   <span className="block text-[10px]">{WEEKDAYS[(date.getDay() + 6) % 7]}</span>
                   <span className="mt-1 block text-base font-semibold">{date.getDate()}</span>
@@ -152,7 +152,7 @@ function Agenda() {
             <div className="rounded-lg border p-7 text-center text-sm text-muted-foreground">Nenhum atendimento neste dia.</div>
           ) : (
             <div className="overflow-hidden rounded-xl border">
-              {selectedAppointments.map((appointment: any) => {
+              {selectedAppointments.map((appointment: PublicAgendaAppointment) => {
                 const hour = timeLabel(appointment.starts_at, timezone).slice(0, 2);
                 return <div key={appointment.id} className="grid grid-cols-[58px_minmax(0,1fr)] border-b last:border-b-0">
                   <div className="border-r px-2 pt-3 text-xs tabular-nums text-muted-foreground">{hour}:00</div>

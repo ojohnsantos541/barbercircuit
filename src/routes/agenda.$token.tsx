@@ -152,9 +152,15 @@ function Agenda() {
           {(() => {
             const localWeekday = dateAtNoon(selectedDate).getDay();
             const override = q.data.dailyAvailability?.find((item: { available_date: string }) => item.available_date === selectedDate);
-            const periods = override
-              ? override.is_available ? override.intervals ?? [] : []
-              : (q.data.weeklyHours ?? []).filter((item: { day_of_week: number }) => item.day_of_week === localWeekday);
+            type WorkPeriod = { start_time: string; end_time: string };
+            const dailyIntervals = Array.isArray(override?.intervals)
+              ? override.intervals as unknown as WorkPeriod[]
+              : [];
+            const periods: WorkPeriod[] = override
+              ? override.is_available ? dailyIntervals : []
+              : (q.data.weeklyHours ?? [])
+                  .filter((item: { day_of_week: number }) => item.day_of_week === localWeekday)
+                  .map((item) => ({ start_time: item.start_time, end_time: item.end_time }));
             const hours = new Set<string>();
             for (const period of periods) {
               const startMinute = Number(period.start_time.slice(0, 2)) * 60 + Number(period.start_time.slice(3, 5));

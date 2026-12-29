@@ -55,7 +55,7 @@ function Agenda() {
     placeholderData: keepPreviousData,
   });
   const { data: cat, isLoading: isCatalogLoading } = useQuery(catalogQuery);
-  const { error: availabilityError } = useQuery({
+  const { data: availability, error: availabilityError, isLoading: isAvailabilityLoading } = useQuery({
     queryKey: ["barber-availability"],
     queryFn: () => getBarberAvailability(),
   });
@@ -267,7 +267,7 @@ function Agenda() {
         </span>
       </div>
 
-      {(isLoading || isPlaceholderData || isCatalogLoading) && (
+      {(isLoading || isPlaceholderData || isCatalogLoading || isAvailabilityLoading) && (
         <div className="panel p-6 text-center text-sm text-muted-foreground">
           Carregando agenda...
         </div>
@@ -277,30 +277,76 @@ function Agenda() {
           Cadastre barbeiros para visualizar a agenda.
         </div>
       )}
-      {!isLoading && !isPlaceholderData && !isCatalogLoading && visibleBarbers.length > 0 && (
-        <section className="panel overflow-hidden">
-          {filteredList.length === 0 ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">
-              Nenhum atendimento neste dia.
-            </div>
-          ) : (
-            <div className="divide-y">
-              {filteredList
-                .slice()
-                .sort((first, second) => first.time.localeCompare(second.time))
-                .map((appointment) => (
-                  <div key={appointment.id} className="grid grid-cols-[58px_minmax(0,1fr)]">
-                    <div className="border-r px-2 pt-4 text-xs tabular-nums text-muted-foreground">
-                      {appointment.time.slice(0, 2)}:00
+      {!isLoading && !isPlaceholderData && !isCatalogLoading && !isAvailabilityLoading && visibleBarbers.length > 0 && (
+        <div className={selectedBarberId === "all" ? "space-y-3" : ""}>
+          {visibleBarbers.map((barber) => {
+            const appointments = filteredList
+              .filter((appointment) => appointment.barber_id === barber.id)
+              .slice()
+              .sort((first, second) => first.time.localeCompare(second.time));
+            const override = availability?.daily?.find(
+              (item: { barber_id: string; available_date: string }) =>
+                item.barber_id === barber.id && item.available_date === selectedDate,
+            ) as { is_available: boolean; intervals: { start_time: string; end_time: string }[] } | undefined;
+            const periods = override
+              ? override.is_available ? override.intervals ?? [] : []
+              : (availability?.hours ?? [])
+                  .filter((item: { barber_id: string; day_of_week: number }) =>
+                    item.barber_id === barber.id && item.day_of_week === cursor.getDay(),
+                  );
+            const hourSet = new Set<string>();
+            for (const period of periods) {
+              const start = Number(period.start_time.slice(0, 2)) * 60 + Number(period.start_time.slice(3, 5));
+              const end = Number(period.end_time.slice(0, 2)) * 60 + Number(period.end_time.slice(3, 5));
+              for (let minute = Math.floor(start / 60) * 60; minute < end; minute += 60) {
+                hourSet.add(String(Math.floor(minute / 60)).padStart(2, "0"));
+              }
+            }
+            // Nunca esconder um atendimento, mesmo se o expediente estiver incompleto.
+            for (const appointment of appointments) hourSet.add(appointment.time.slice(0, 2));
+            const hours = [...hourSet].sort();
+            return (
+              <section key={barber.id} className="panel overflow-hidden">
+                {selectedBarberId === "all" && (
+                  <header className="flex items-center gap-3 border-b px-4 py-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-background">
+                      {barber.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <div>
+                      <h4 className="font-semibold">{barber.name}</h4>
+                      <p className="text-xs text-muted-foreground">
+                        {appointments.length} {appointments.length === 1 ? "agendamento" : "agendamentos"}
+                      </p>
                     </div>
-                    <div className="p-2">
-                      <AppointmentCard appointment={appointment} />
-                    </div>
+                  </header>
+                )}
+                {hours.length === 0 ? (
+                  <p className="p-5 text-center text-sm text-muted-foreground">
+                    {appointments.length ? "Não há expediente cadastrado para este dia." : "Sem expediente neste dia."}
+                  </p>
+                ) : (
+                  <div className="divide-y">
+                    {hours.map((hour) => {
+                      const hourAppointments = appointments.filter((appointment) => appointment.time.slice(0, 2) === hour);
+                      return (
+                        <div key={hour} className="grid min-h-[76px] grid-cols-[58px_minmax(0,1fr)]">
+                          <div className="border-r px-2 pt-4 text-xs tabular-nums text-muted-foreground">
+                            {hour}:00
+                          </div>
+                          <div className="min-w-0 space-y-2 p-2">
+                            {hourAppointments.map((appointment) => (
+                              <AppointmentCard key={appointment.id} appointment={appointment} />
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
-            </div>
-          )}
-        </section>
+                )}
+              </section>
+            );
+          })}
+        </div>
       )}
 
       <p className="mt-3 text-xs text-muted-foreground">

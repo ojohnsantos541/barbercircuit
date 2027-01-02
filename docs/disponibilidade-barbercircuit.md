@@ -31,7 +31,7 @@ Permite várias faixas por dia. Exemplo: 09:00–12:00 e 13:00–18:00 represent
 
 ## Regras da aplicação
 
-- Fuso operacional: `America/Sao_Paulo`.
+- Fuso operacional: fuso IANA da barbearia, identificado automaticamente pelo CEP e salvo em `barbershops.timezone` (São Paulo como compatibilidade para cadastros antigos sem CEP).
 - Almoço é configurado como duas faixas semanais.
 - Bloqueios pontuais usam data e horário.
 - Sem expediente cadastrado, o agendamento interno falha de forma segura.

@@ -138,6 +138,23 @@ BEGIN
     RAISE EXCEPTION 'Informe seu nome (2 a 100 caracteres).' USING ERRCODE = '22023';
   END IF;
 
+  SELECT b.id, coalesce(nullif(b.timezone, ''), 'America/Sao_Paulo') INTO v_shop_id, v_timezone
+  FROM public.barbershops AS b
+  WHERE b.slug = lower(trim(_slug))
+    AND b.is_active = true;
+  IF v_shop_id IS NULL THEN
+    RAISE EXCEPTION 'Barbearia não encontrada ou temporariamente indisponível.' USING ERRCODE = 'P0002';
+  END IF;
+
+  IF _date IS NULL
+     OR _date < (now() AT TIME ZONE v_timezone)::date
+     OR _date > (now() AT TIME ZONE v_timezone)::date + 60
+     OR _time IS NULL
+     OR _time !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+     OR substring(_time from 4 for 2) NOT IN ('00','05','10','15','20','25','30','35','40','45','50','55') THEN
+    RAISE EXCEPTION 'Data ou horário inválido. Os horários começam em intervalos de 5 minutos.' USING ERRCODE = '22023';
+  END IF;
+
   SELECT u.email, u.email_confirmed_at
   INTO v_email, v_email_confirmed_at
   FROM auth.users AS u
@@ -151,21 +168,6 @@ BEGIN
   IF length(v_phone_digits) < 10 OR length(v_phone_digits) > 13 THEN
     RAISE EXCEPTION 'Informe um telefone válido com DDD.' USING ERRCODE = '22023';
   END IF;
-
-  SELECT b.id, coalesce(nullif(b.timezone, ''), 'America/Sao_Paulo')
-  INTO v_shop_id, v_timezone
-  FROM public.barbershops AS b
-  WHERE b.slug = lower(trim(_slug))
-    AND b.is_active = true;
-  IF v_shop_id IS NULL THEN
-    RAISE EXCEPTION 'Barbearia não encontrada ou temporariamente indisponível.' USING ERRCODE = 'P0002';
-  END IF;
-
-  IF _date IS NULL
-     OR _date < (now() AT TIME ZONE v_timezone)::date
-     OR _date > (now() AT TIME ZONE v_timezone)::date + 60
-     OR _time IS NULL
-     OR _time !~ '^([01][0-9]|2[0-3]):[0-5][0-9]
 
   SELECT s.duration_minutes, s.price, s.name
   INTO v_duration, v_price, v_service_name

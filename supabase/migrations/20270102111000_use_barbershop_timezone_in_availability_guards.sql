@@ -56,7 +56,9 @@ BEGIN
       ) >= v_end::time
   );
 END;
-$$;
+$;
+
+REVOKE ALL ON FUNCTION public.barber_is_available_for_interval(uuid,timestamptz,timestamptz) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.enforce_appointment_availability()
 RETURNS trigger
@@ -116,4 +118,4 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$;
+$;

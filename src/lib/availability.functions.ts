@@ -34,11 +34,11 @@ type BarberOption = { id: string; name: string; active: boolean };
 type PageResult<T> = { data: T[] | null; error: { message: string } | null };
 
 async function ownerShop(ctx: any) {
-  const { data, error } = await ctx.supabase.from("barbershops").select("id").eq("owner_user_id", ctx.userId).maybeSingle();
+  const { data, error } = await ctx.supabase.from("barbershops").select("id,timezone").eq("owner_user_id", ctx.userId).maybeSingle();
   if (error || !data) throw new Error("Não foi possível identificar sua barbearia.");
-  return data.id as string;
+  return { id: data.id as string, timezone: data.timezone || "America/Sao_Paulo" };
 }
-function instant(date: string, time: string) { return spInstant(date, time); }
+function instant(date: string, time: string, timezone: string) { return spInstant(date, time, timezone); }
 function overlaps(a: string, b: string, c: string, d: string) {
   return new Date(a).getTime() < new Date(d).getTime() && new Date(c).getTime() < new Date(b).getTime();
 }
@@ -48,7 +48,7 @@ function nextDate(date: string) {
 }
 
 export const getBarberAvailability = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  const shopId = await ownerShop(context);
+  const { id: shopId, timezone } = await ownerShop(context);
   const db = context.supabase as any;
   const now = new Date().toISOString();
   const [blocks, barbersResult, hoursResult, dailyResult] = await Promise.all([
@@ -68,14 +68,14 @@ export const getBarberAvailability = createServerFn({ method: "POST" }).middlewa
   const barbers: BarberOption[] = (barbersResult.data ?? []).map((b: BarberOption) => ({
     id: b.id, name: b.name, active: b.active,
   }));
-  return { blocks, barbers, hours: (hoursResult.data ?? []) as WeeklyHour[], daily: dailyResult.data ?? [] };
+  return { blocks, barbers, hours: (hoursResult.data ?? []) as WeeklyHour[], daily: dailyResult.data ?? [], timezone };
 });
 
 export const saveBarberWeeklyHours = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => weeklySchema.parse(i))
   .handler(async ({ data, context }) => {
-    const shopId = await ownerShop(context);
+    const { id: shopId, timezone } = await ownerShop(context);
     const db = context.supabase as any;
     const dayNumbers = data.days.map((day) => day.day_of_week);
     if (new Set(dayNumbers).size !== 7) throw new Error("A configuração precisa conter os sete dias da semana.");
@@ -101,15 +101,15 @@ export const saveBarberWeeklyHours = createServerFn({ method: "POST" })
     if (futureAppointmentsError) throw new Error("Não foi possível proteger os agendamentos existentes.");
     const { data: dateOverrides, error: overridesError } = await db.from("barber_daily_availability")
       .select("available_date,is_available,intervals").eq("barbershop_id", shopId)
-      .eq("barber_id", data.barber_id).gte("available_date", new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
+      .eq("barber_id", data.barber_id).gte("available_date", new Date().toLocaleDateString("en-CA", { timeZone: timezone }));
     if (overridesError) throw new Error("Não foi possível verificar as exceções de disponibilidade.");
     const overrideByDate = new Map((dateOverrides ?? []).map((row: any) => [row.available_date, row]));
     for (const appointment of futureAppointments ?? []) {
       const localStart = new Date(appointment.starts_at);
       const localEnd = new Date(appointment.ends_at);
-      const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(localStart);
-      const startTime = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(localStart);
-      const endTime = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(localEnd);
+      const date = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(localStart);
+      const startTime = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(localStart);
+      const endTime = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(localEnd);
       const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
       const override: any = overrideByDate.get(date);
       const allowed = override
@@ -167,13 +167,13 @@ export const getBarberTimeBlockConflicts = createServerFn({ method: "POST" })
     if (data.end_date < data.date) throw new Error("A data final precisa ser igual ou posterior à inicial.");
     if (!data.all_day && data.end_date !== data.date) throw new Error("Para bloquear vários dias, selecione a opção de dia inteiro.");
     if (!data.all_day && data.start_time >= data.end_time) throw new Error("O horário final precisa ser posterior ao inicial.");
-    const shopId = await ownerShop(context);
+    const { id: shopId, timezone } = await ownerShop(context);
     const db = context.supabase as any;
     const { data: barber, error: barberError } = await db.from("barbers")
       .select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
     if (barberError || !barber) throw new Error("Barbeiro não encontrado nesta barbearia.");
-    const starts = instant(data.date, data.all_day ? "00:00" : data.start_time);
-    const ends = instant(data.all_day ? nextDate(data.end_date) : data.date, data.all_day ? "00:00" : data.end_time);
+    const starts = spInstant(data.date, data.all_day ? "00:00" : data.start_time, timezone);
+    const ends = spInstant(data.all_day ? nextDate(data.end_date) : data.date, data.all_day ? "00:00" : data.end_time, timezone);
     const { data: appointments, error } = await db.from("appointments")
       .select("id,starts_at,ends_at,status,customer:customers!appointments_customer_id_fkey(name),service:services!appointments_service_id_fkey(name)")
       .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).neq("status", "cancelado")
@@ -194,12 +194,12 @@ export const createBarberTimeBlock = createServerFn({ method: "POST" }).middlewa
   if (data.end_date < data.date) throw new Error("A data final precisa ser igual ou posterior à inicial.");
   if (!data.all_day && data.end_date !== data.date) throw new Error("Para bloquear vários dias, selecione a opção de dia inteiro.");
   if (!data.all_day && data.start_time >= data.end_time) throw new Error("O horário final precisa ser posterior ao inicial.");
-  const shopId = await ownerShop(context);
+  const { id: shopId, timezone } = await ownerShop(context);
   const db = context.supabase as any;
   const { data: barber } = await db.from("barbers").select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
   if (!barber) throw new Error("Barbeiro não encontrado nesta barbearia.");
-  const starts = instant(data.date, data.all_day ? "00:00" : data.start_time);
-  const ends = instant(data.all_day ? nextDate(data.end_date) : data.date, data.all_day ? "00:00" : data.end_time);
+  const starts = spInstant(data.date, data.all_day ? "00:00" : data.start_time, timezone);
+  const ends = spInstant(data.all_day ? nextDate(data.end_date) : data.date, data.all_day ? "00:00" : data.end_time, timezone);
   const { data: appointments, error } = await db.from("appointments").select("starts_at,ends_at,status").eq("barbershop_id", shopId).eq("barber_id", data.barber_id).neq("status", "cancelado").lt("starts_at", ends).gt("ends_at", starts);
   if (error) throw new Error("Não foi possível verificar os agendamentos existentes.");
   if ((appointments ?? []).some((a: any) => overlaps(starts, ends, a.starts_at, a.ends_at ?? a.starts_at))) throw new Error("Já existe agendamento neste intervalo. Remaneje ou cancele o atendimento antes de bloquear esse horário.");
@@ -212,7 +212,7 @@ export const createBarberTimeBlock = createServerFn({ method: "POST" }).middlewa
 });
 
 export const deleteBarberTimeBlock = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => idSchema.parse(i)).handler(async ({ data, context }) => {
-  const shopId = await ownerShop(context);
+  const { id: shopId } = await ownerShop(context);
   const r = await (context.supabase as any).from("barber_time_blocks").delete().eq("id", data.id).eq("barbershop_id", shopId).select("id").single();
   if (r.error) throw new Error("Não foi possível remover o bloqueio.");
   return r.data;
@@ -230,7 +230,7 @@ export const saveBarberDailyAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => dailySchema.parse(i))
   .handler(async ({ data, context }) => {
-    const shopId = await ownerShop(context);
+    const { id: shopId } = await ownerShop(context);
     const db = context.supabase as any;
     const { data: barber, error: barberError } = await db.from("barbers")
       .select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
@@ -249,8 +249,8 @@ export const saveBarberDailyAvailability = createServerFn({ method: "POST" })
     }
     if (!data.is_available && periods.length) throw new Error("Um dia de folga não pode conter turnos.");
 
-    const starts = instant(data.available_date, "00:00");
-    const ends = instant(nextDate(data.available_date), "00:00");
+    const starts = spInstant(data.available_date, "00:00", timezone);
+    const ends = spInstant(nextDate(data.available_date), "00:00", timezone);
     const { data: appointments, error: appointmentsError } = await db.from("appointments")
       .select("starts_at,ends_at").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
       .neq("status", "cancelado").gte("starts_at", starts).lt("starts_at", ends);
@@ -258,8 +258,8 @@ export const saveBarberDailyAvailability = createServerFn({ method: "POST" })
     for (const appointment of appointments ?? []) {
       const start = new Date(appointment.starts_at);
       const end = new Date(appointment.ends_at);
-      const time = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(start);
-      const endTime = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(end.getTime() + 5 * 60_000));
+      const time = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(start);
+      const endTime = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(end.getTime() + 5 * 60_000));
       if (!data.is_available || !effectivePeriods.some((period) => period.start_time <= time && period.end_time >= endTime)) {
         throw new Error("Este dia possui agendamentos futuros. Preserve o horário de cada atendimento e os 5 minutos de intervalo antes de alterar a disponibilidade.");
       }

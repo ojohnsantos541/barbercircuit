@@ -1,3 +1,4 @@
+-- The monthly availability row remains mandatory before a public slot can be offered.
 -- Ensure the database availability guard and 5-minute validation use the shop timezone.
 CREATE OR REPLACE FUNCTION public.barber_is_available_for_interval(
   _barber_id uuid,

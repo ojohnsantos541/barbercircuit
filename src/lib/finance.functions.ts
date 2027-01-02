@@ -17,12 +17,12 @@ async function getShopId(context: { supabase: import("@supabase/supabase-js").Su
   const { data, error } = await context.supabase.from("barbershops").select("id").eq("owner_user_id", context.userId).maybeSingle();
   if (error) throw new Error("Não foi possível identificar sua barbearia. Verifique se há apenas uma unidade cadastrada.");
   if (!data) throw new Error("Cadastre sua barbearia primeiro.");
-  return data.id;
+  return { id: data.id, timezone: data.timezone || "America/Sao_Paulo" };
 }
 
 export const getFinancialData = createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>rangeSchema.parse(i)).handler(async({data,context})=>{
-  const shopId=await getShopId(context);
-  const from=spInstant(data.from,"00:00"), to=spInstant(data.to,"00:00");
+  const {id:shopId,timezone}=await getShopId(context);
+  const from=spInstant(data.from,"00:00",timezone), to=spInstant(data.to,"00:00",timezone);
 
   try {
     const [appointments, expenses] = await Promise.all([
@@ -37,14 +37,14 @@ export const getFinancialData = createServerFn({method:"POST"}).middleware([requ
         .order("expense_date",{ascending:false}).order("id",{ascending:false}).range(pageFrom,pageTo)),
     ]);
 
-    return {appointments,expenses};
+    return {appointments,expenses,timezone};
   } catch {
     throw new Error("Não foi possível carregar o financeiro.");
   }
 });
 
 export const createExpense = createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>expenseSchema.parse(i)).handler(async({data,context})=>{
-  const shopId=await getShopId(context);
+  const {id:shopId}=await getShopId(context);
   const {data:row,error}=await context.supabase.from("expenses").insert({...data,barbershop_id:shopId}).select("id").single();
   if(error) throw new Error("Não foi possível registrar a despesa.");
   return row;

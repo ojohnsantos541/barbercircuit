@@ -11,12 +11,12 @@ export const getDashboardData = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => rangeSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { data: shop, error: shopError } = await context.supabase.from("barbershops")
-      .select("id").eq("owner_user_id", context.userId).maybeSingle();
+      .select("id,timezone").eq("owner_user_id", context.userId).maybeSingle();
     if (shopError) throw new Error("Não foi possível identificar sua barbearia. Verifique se sua conta possui apenas uma unidade cadastrada.");
-    if (!shop) return { appointments: [], services: [], barbers: [], customerCount: 0 };
+    if (!shop) return { appointments: [], services: [], barbers: [], customerCount: 0, timezone: "America/Sao_Paulo" };
 
-    const from = spInstant(data.from, "00:00");
-    const to = spInstant(data.to, "00:00");
+    const from = spInstant(data.from, "00:00", shop.timezone || "America/Sao_Paulo");
+    const to = spInstant(data.to, "00:00", shop.timezone || "America/Sao_Paulo");
 
     try {
       const [appointments, services, barbers, customers] = await Promise.all([
@@ -38,6 +38,7 @@ export const getDashboardData = createServerFn({ method: "POST" })
         services: services.data ?? [],
         barbers: barbers.data ?? [],
         customerCount: customers.count ?? 0,
+        timezone: shop.timezone || "America/Sao_Paulo",
       };
     } catch {
       throw new Error("Não foi possível carregar os indicadores reais da barbearia.");

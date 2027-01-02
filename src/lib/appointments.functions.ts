@@ -163,7 +163,7 @@ export const setAppointmentStatus = createServerFn({ method: "POST" }).middlewar
 });
 
 export const deleteAppointment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => apptIdSchema.parse(i)).handler(async ({ data, context }) => {
-  const shopId = await shopOf(context);
+  const { id: shopId } = await shopOf(context);
   const r = await context.supabase.from("appointments").delete().eq("id", data.id).eq("barbershop_id", shopId).select("id").single();
   if (r.error) throw new Error("Não foi possível excluir o agendamento.");
   return r.data;
@@ -175,7 +175,7 @@ export const getAppointmentHistory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => appointmentHistorySchema.parse(i))
   .handler(async ({ data, context }) => {
-    const shopId = await shopOf(context);
+    const { id: shopId } = await shopOf(context);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
@@ -194,7 +194,7 @@ export const getAppointmentHistory = createServerFn({ method: "POST" })
 export const getRecentAppointmentHistory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const shopId = await shopOf(context);
+    const { id: shopId } = await shopOf(context);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     const db = context.supabase as any;
     const { data: rows, error } = await db.from("appointment_history")

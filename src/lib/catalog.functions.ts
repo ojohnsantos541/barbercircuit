@@ -11,16 +11,17 @@ type AgendaRpcClient = {
 };
 
 async function ownerShop(supabase: SupabaseClient<Database>, userId: string) {
-  const { data, error } = await supabase.from("barbershops").select("id,timezone").eq("owner_user_id", userId).maybeSingle();
+  const { data, error } = await supabase.from("barbershops").select("id").eq("owner_user_id", userId).maybeSingle();
   if (error) throw new Error("Não foi possível carregar sua barbearia.");
-  return data ?? null;
+  return data?.id ?? null;
 }
 
 export const getCatalog = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const shopId = await ownerShop(context.supabase, context.userId);
   if (!shopId) return { shopId: null, services: [], barbers: [], timezone: "America/Sao_Paulo" };
+  const { data: shop } = await context.supabase.from("barbershops").select("timezone").eq("id", shopId).maybeSingle();
   const [services, barbers] = await Promise.all([
-    context.supabase.from("services").select("*").eq("barbershop_id", shopId.id).order("name"),
+    context.supabase.from("services").select("*").eq("barbershop_id", shopId).order("name"),
     context.supabase.from("barbers").select("id,name,specialty,phone,photo_url,active,barbershop_id,created_at,updated_at").eq("barbershop_id", shopId).order("name"),
   ]);
   if (services.error || barbers.error) throw new Error("Não foi possível carregar os cadastros. Tente novamente.");
@@ -33,8 +34,8 @@ export const getCatalog = createServerFn({ method: "POST" }).middleware([require
   if (links.error) throw new Error("Não foi possível carregar os links privados da agenda.");
   const tokenByBarber = new Map((links.data ?? []).map((link) => [link.barber_id, link.token]));
   return {
-    shopId: shopId.id,
-    timezone: shopId.timezone || "America/Sao_Paulo",
+    shopId,
+    timezone: shop?.timezone || "America/Sao_Paulo",
     services: services.data,
     barbers: (barbers.data ?? []).map((barber) => ({ ...barber, agenda_token: tokenByBarber.get(barber.id) ?? "" })),
   };

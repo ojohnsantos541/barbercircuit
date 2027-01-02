@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { PageHeader, Panel } from "@/components/barber/ui";
 import { dashboardQuery } from "@/lib/dashboard-query";
+import { catalogQuery } from "@/lib/catalog-query";
 import { brl } from "@/lib/format";
 import { spParts } from "@/lib/sp-time";
 import { isRecognizedRevenue } from "@/lib/revenue";
@@ -13,20 +14,20 @@ export const Route = createFileRoute("/_authenticated/painel/relatorios")({
 });
 const COLORS=["var(--color-chart-1)","var(--color-chart-2)","var(--color-chart-3)","var(--color-chart-4)","var(--color-chart-5)","var(--color-muted-foreground)"];
 const WD=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
-const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const todayInTimezone=(timezone:string)=>new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const shift=(date:string,days:number)=>{const[y,m,d]=date.split("-").map(Number);return new Date(Date.UTC(y!,m!-1,d!+days)).toISOString().slice(0,10);};
 
 function Relatorios(){
  const now=today(),year=now.slice(0,4);
  const {data,isPending,error}=useQuery(dashboardQuery(`${year}-01-01`,`${Number(year)+1}-01-01`));
  const appts=data?.appointments??[],services=data?.services??[],barbers=data?.barbers??[];
- const month=appts.filter(a=>spParts(a.starts_at).date.startsWith(now.slice(0,7)));
+ const month=appts.filter(a=>spParts(a.starts_at,timezone).date.startsWith(now.slice(0,7)));
  const nowInstant=new Date().toISOString();
  const done=month.filter(a=>isRecognizedRevenue(a.status,a.starts_at,nowInstant));
  const revenue=done.reduce((s,a)=>s+Number(a.price),0);
  const bySvc=services.map(s=>({name:s.name,value:done.filter(a=>a.service_id===s.id).reduce((sum,a)=>sum+Number(a.price),0)})).filter(x=>x.value>0).sort((a,b)=>b.value-a.value);
  const byBarber=barbers.map(b=>({name:b.name,value:done.filter(a=>a.barber_id===b.id).reduce((sum,a)=>sum+Number(a.price),0),count:done.filter(a=>a.barber_id===b.id).length})).filter(x=>x.count>0).sort((a,b)=>b.value-a.value);
- const byDay=WD.map((name,i)=>({name,count:appts.filter(a=>a.status!=="cancelado"&&new Date(`${spParts(a.starts_at).date}T12:00:00`).getDay()===i).length}));
+ const byDay=WD.map((name,i)=>({name,count:appts.filter(a=>a.status!=="cancelado"&&new Date(`${spParts(a.starts_at,timezone).date}T12:00:00Z`).getUTCDay()===i).length}));
  const cancelled=month.filter(a=>a.status==="cancelado").length;
  const cancelRate=month.length?Math.round(cancelled/month.length*100):0;
  return <>

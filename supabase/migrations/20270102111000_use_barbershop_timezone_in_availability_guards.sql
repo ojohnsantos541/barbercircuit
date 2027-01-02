@@ -1,8 +1,14 @@
 -- Ensure the database availability guard and 5-minute validation use the shop timezone.
 CREATE OR REPLACE FUNCTION public.barber_is_available_for_interval(
-  _barber_id uuid, _starts_at timestamptz, _ends_at timestamptz
+  _barber_id uuid,
+  _starts_at timestamptz,
+  _ends_at timestamptz
 ) RETURNS boolean
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
 DECLARE
   v_shop_id uuid;
   v_timezone text;
@@ -10,17 +16,18 @@ DECLARE
   v_start timestamp;
   v_end timestamp;
   v_override record;
-  v_weekly_count integer;
 BEGIN
   IF _barber_id IS NULL OR _starts_at IS NULL OR _ends_at IS NULL OR _ends_at <= _starts_at THEN
     RETURN false;
   END IF;
+
   SELECT b.barbershop_id, coalesce(nullif(shop.timezone, ''), 'America/Sao_Paulo')
-  INTO v_shop_id, v_timezone
-  FROM public.barbers b
-  JOIN public.barbershops shop ON shop.id = b.barbershop_id
-  WHERE b.id = _barber_id AND b.active = true;
+    INTO v_shop_id, v_timezone
+    FROM public.barbers AS b
+    JOIN public.barbershops AS shop ON shop.id = b.barbershop_id
+   WHERE b.id = _barber_id AND b.active = true;
   IF v_shop_id IS NULL THEN RETURN false; END IF;
+
   v_start := _starts_at AT TIME ZONE v_timezone;
   v_end := _ends_at AT TIME ZONE v_timezone;
   IF v_start::date <> v_end::date THEN RETURN false; END IF;
@@ -28,25 +35,25 @@ BEGIN
 
   SELECT d.is_available, d.intervals INTO v_override
   FROM public.barber_daily_availability d
-  WHERE d.barber_id = _barber_id AND d.available_date = v_date;
-  IF FOUND THEN
-    IF NOT v_override.is_available THEN RETURN false; END IF;
-    RETURN EXISTS (
-      SELECT 1 FROM jsonb_array_elements(v_override.intervals) AS item(value)
-      WHERE (item.value->>'start_time')::time <= v_start::time
-        AND (item.value->>'end_time')::time >= v_end::time
-    );
+  WHERE d.barber_id = _barber_id
+    AND d.barbershop_id = v_shop_id
+    AND d.available_date = v_date;
+
+  IF NOT FOUND OR NOT v_override.is_available THEN
+    RETURN false;
   END IF;
 
-  SELECT count(*) INTO v_weekly_count
-  FROM public.barber_weekly_hours h
-  WHERE h.barber_id = _barber_id AND h.day_of_week = extract(dow FROM v_date)::integer;
-  IF v_weekly_count = 0 THEN RETURN false; END IF;
   RETURN EXISTS (
-    SELECT 1 FROM public.barber_weekly_hours h
-    WHERE h.barber_id = _barber_id
-      AND h.day_of_week = extract(dow FROM v_date)::integer
-      AND h.start_time <= v_start::time AND h.end_time >= v_end::time
+    SELECT 1
+    FROM jsonb_array_elements(v_override.intervals) AS item(value)
+    WHERE (
+      time '00:00'
+      + ceil(extract(epoch FROM (item.value->>'start_time')::time) / 300.0)::integer * interval '5 minutes'
+    ) <= v_start::time
+      AND (
+        time '00:00'
+        + floor(extract(epoch FROM (item.value->>'end_time')::time) / 300.0)::integer * interval '5 minutes'
+      ) >= v_end::time
   );
 END;
 $$;

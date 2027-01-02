@@ -12,7 +12,7 @@ export function zonedInstant(date: string, time: string, timezone = DEFAULT_TIME
       hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
     }).formatToParts(new Date(guess));
     const values = Object.fromEntries(parts.map((part) => [part.type, Number(part.value)]));
-    const represented = Date.UTC(values.year!, values.month! - 1, values.day!, values.hour!, values.minute!, values.second!);
+    const represented = Date.UTC(values["year"]!, values["month"]! - 1, values["day"]!, values["hour"]!, values["minute"]!, values["second"]!);
     const delta = target - represented;
     guess += delta;
     if (delta === 0) break;
@@ -29,7 +29,7 @@ export function zonedParts(iso: string, timezone = DEFAULT_TIMEZONE) {
     hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(new Date(iso));
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return { date: `${values.year}-${values.month}-${values.day}`, time: `${values.hour}:${values.minute}` };
+  return { date: `${values["year"]}-${values["month"]}-${values["day"]}`, time: `${values["hour"]}:${values["minute"]}` };
 }
 
 export function zonedDate(iso: string, timezone = DEFAULT_TIMEZONE) {

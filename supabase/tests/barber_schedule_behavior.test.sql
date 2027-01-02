@@ -301,7 +301,7 @@ SELECT is(
     SELECT max(starts_at)
     FROM public.appointments
     WHERE barbershop_id = '92000000-0000-4000-8000-000000000001'
-      AND customer_id = '95000000-0000-4000-8000-000000000001'
+      AND barber_id = '93000000-0000-4000-8000-000000000001'
   ),
   (
     (current_setting('barbercircuit.test_work_date')::date + time '10:35')

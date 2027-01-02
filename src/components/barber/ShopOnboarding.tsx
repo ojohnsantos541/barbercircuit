@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,10 +7,34 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { myShopQuery, slugify } from "@/lib/my-shop";
+import { createMyShop } from "@/lib/barbershop-onboarding.functions";
+import { lookupBarbershopCep } from "@/lib/shop-location.functions";
 
 export function ShopOnboarding() {
   const qc = useQueryClient();
   const [loading, setLoading] = useState(false);
+  const [cep, setCep] = useState("");
+  const [address, setAddress] = useState("");
+  const [cityState, setCityState] = useState("");
+  const [cepLoading, setCepLoading] = useState(false);
+  const createShop = useServerFn(createMyShop);
+  const lookupCep = useServerFn(lookupBarbershopCep);
+
+  async function fillAddress(value: string) {
+    const digits = value.replace(/\\D/g, "");
+    if (digits.length !== 8) return;
+    setCepLoading(true);
+    try {
+      const location = await lookupCep({ data: { cep: digits } });
+      setAddress([location.street, location.neighborhood, `${location.city} - ${location.state}`].filter(Boolean).join(", "));
+      setCep(location.cep);
+      setCityState(`${location.city} - ${location.state}`);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Não foi possível consultar o CEP.");
+    } finally {
+      setCepLoading(false);
+    }
+  }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -37,15 +62,14 @@ export function ShopOnboarding() {
     const { data: existing, error: lookupError } = await supabase.from("barbershops").select("id").eq("owner_user_id", u.user.id).maybeSingle();
     if (lookupError) { setLoading(false); toast.error("Sua conta possui mais de uma barbearia cadastrada. Corrija os registros antes de continuar."); return; }
     if (existing) { setLoading(false); toast.success("Sua barbearia já está cadastrada."); qc.invalidateQueries({ queryKey: myShopQuery.queryKey }); return; }
-    const base = slugify(name) || "barbearia";
-    let error = null;
-    for (let i = 0; i < 4; i++) {
-      const slug = i === 0 ? base : `${base}-${Math.random().toString(36).slice(2, 6)}`;
-      ({ error } = await supabase.from("barbershops").insert({ name, slug, phone: String(f.get("phone")) || null, address: String(f.get("address")) || null, owner_user_id: u.user.id, is_active: true }));
-      if (!error || error.code !== "23505") break;
+    try {
+      await createShop({ data: { name, slug: `${slugify(name) || "barbearia"}-${Math.random().toString(36).slice(2, 6)}`, phone: String(f.get("phone")) || "", address, cep } });
+    } catch (cause) {
+      setLoading(false);
+      toast.error(cause instanceof Error ? cause.message : "Não foi possível cadastrar a barbearia.");
+      return;
     }
     setLoading(false);
-    if (error) { toast.error("Não foi possível cadastrar a barbearia."); return; }
     toast.success("Barbearia cadastrada com sucesso!");
     qc.invalidateQueries({ queryKey: myShopQuery.queryKey });
   }
@@ -56,7 +80,8 @@ export function ShopOnboarding() {
       <form onSubmit={submit} className="mt-6 space-y-4">
         <div className="space-y-1.5"><Label htmlFor="shop-name">Nome da barbearia</Label><Input id="shop-name" name="name" required /></div>
         <div className="space-y-1.5"><Label htmlFor="shop-phone">Telefone / WhatsApp</Label><Input id="shop-phone" name="phone" /></div>
-        <div className="space-y-1.5"><Label htmlFor="shop-address">Endereço</Label><Input id="shop-address" name="address" /></div>
+        <div className="space-y-1.5"><Label htmlFor="shop-cep">CEP</Label><Input id="shop-cep" required inputMode="numeric" autoComplete="postal-code" maxLength={9} value={cep.replace(/^(\\d{5})(\\d{3})$/, "$1-$2")} onChange={(event) => setCep(event.target.value.replace(/\\D/g, "").slice(0, 8))} onBlur={(event) => void fillAddress(event.target.value)} placeholder="00000-000" />{cityState && <p className="text-xs text-muted-foreground">{cityState}{cepLoading ? " · Consultando..." : " · Fuso horário identificado automaticamente"}</p>}</div>
+        <div className="space-y-1.5"><Label htmlFor="shop-address">Endereço</Label><Input id="shop-address" name="address" value={address} onChange={(event) => setAddress(event.target.value)} /></div>
         <Button type="submit" variant="gold" className="w-full" disabled={loading}>{loading ? "Salvando..." : "Cadastrar barbearia"}</Button>
       </form>
     </div>

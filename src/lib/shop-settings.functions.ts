@@ -5,7 +5,7 @@ import { resolveBrazilianCep } from "./shop-location.server";
 
 const shopSchema = z.object({
   name: z.string().trim().min(2).max(100),
-  cep: z.string().regex(/^\\d{8}$/, "Informe um CEP válido."),
+  cep: z.string().regex(/^(?:\d{8})?$/, "Informe um CEP válido.").optional().default(""),
   address: z.string().trim().max(200).optional().default(""),
   phone: z.string().trim().max(30).optional().default(""),
   slug: z.string().trim().min(3).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),

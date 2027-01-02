@@ -12,10 +12,10 @@ export const Route = createFileRoute("/agenda/$token")({
 });
 
 const WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-const dateAtNoon = (value: string) => new Date(`${value}T12:00:00`);
+const dateAtNoon = (value: string) => new Date(`${value}T12:00:00Z`);
 const timeLabel = (value: string, timezone: string) => fmt(value, { hour: "2-digit", minute: "2-digit" }, timezone);
-const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-const monthKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+const iso = (date: Date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+const monthKey = (date: Date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 
 function fmt(value: string, style: Intl.DateTimeFormatOptions, timezone: string) {
   return new Intl.DateTimeFormat("pt-BR", { ...style, timeZone: timezone }).format(new Date(value));
@@ -40,7 +40,7 @@ type PublicAgendaAppointment = {
 function Agenda() {
   const { token } = Route.useParams();
   const qc = useQueryClient();
-  const [cursor, setCursor] = useState(() => new Date());
+  const [cursor, setCursor] = useState(() => dateAtNoon(iso(new Date())));
   const [selectedDate, setSelectedDate] = useState(() => iso(new Date()));
   const touchStartX = useRef<number | null>(null);
   const month = monthKey(cursor);
@@ -61,14 +61,21 @@ function Agenda() {
 
   const appointments = q.data?.appointments ?? [];
   const timezone = q.data?.timezone || "America/Sao_Paulo";
+  useEffect(() => {
+    if (!q.data) return;
+    const today = dayKey(new Date().toISOString(), timezone);
+    const date = dateAtNoon(today);
+    setCursor(date);
+    setSelectedDate(today);
+  }, [q.data?.timezone]);
   const weekDays = useMemo(() => {
     const selected = dateAtNoon(selectedDate);
-    const mondayOffset = (selected.getDay() + 6) % 7;
+    const mondayOffset = (selected.getUTCDay() + 6) % 7;
     const monday = new Date(selected);
-    monday.setDate(selected.getDate() - mondayOffset);
+    monday.setUTCDate(selected.getUTCDate() - mondayOffset);
     return Array.from({ length: 7 }, (_, index) => {
       const date = new Date(monday);
-      date.setDate(monday.getDate() + index);
+      date.setUTCDate(monday.getUTCDate() + index);
       return date;
     });
   }, [selectedDate]);
@@ -77,14 +84,15 @@ function Agenda() {
     .sort((a: PublicAgendaAppointment, b: PublicAgendaAppointment) => a.starts_at.localeCompare(b.starts_at));
   const moveDay = (amount: number) => {
     const next = dateAtNoon(selectedDate);
-    next.setDate(next.getDate() + amount);
+    next.setUTCDate(next.getUTCDate() + amount);
     setSelectedDate(iso(next));
     setCursor(next);
   };
   const goToday = () => {
-    const today = new Date();
-    setCursor(today);
-    setSelectedDate(iso(today));
+    const today = dayKey(new Date().toISOString(), timezone);
+    const date = dateAtNoon(today);
+    setCursor(date);
+    setSelectedDate(today);
   };
   const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
     touchStartX.current = event.touches[0]?.clientX ?? null;
@@ -136,8 +144,8 @@ function Agenda() {
                 const selected = key === selectedDate;
                 const dayCount = appointments.filter((appointment: PublicAgendaAppointment) => dayKey(appointment.starts_at, timezone) === key).length;
                 return <button key={key} type="button" onClick={() => { setSelectedDate(key); setCursor(date); }} aria-pressed={selected} className={`min-w-0 rounded-xl border px-0.5 py-2 text-center transition-colors ${selected ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-accent"}`}>
-                  <span className="block text-[10px]">{WEEKDAYS[(date.getDay() + 6) % 7]}</span>
-                  <span className="mt-1 block text-base font-semibold">{date.getDate()}</span>
+                  <span className="block text-[10px]">{WEEKDAYS[(date.getUTCDay() + 6) % 7]}</span>
+                  <span className="mt-1 block text-base font-semibold">{date.getUTCDate()}</span>
                   <span className={`mx-auto mt-1 block h-1 w-1 rounded-full ${dayCount ? selected ? "bg-background" : "bg-primary" : "bg-transparent"}`} />
                 </button>;
               })}
@@ -145,12 +153,12 @@ function Agenda() {
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <h2 className="min-w-0 truncate font-semibold capitalize">{dateAtNoon(selectedDate).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
+            <h2 className="min-w-0 truncate font-semibold capitalize">{dateAtNoon(selectedDate).toLocaleDateString("pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
             <span className="shrink-0 text-xs text-muted-foreground">{selectedAppointments.length} atendimentos</span>
           </div>
 
           {(() => {
-            const localWeekday = dateAtNoon(selectedDate).getDay();
+            const localWeekday = dateAtNoon(selectedDate).getUTCDay();
             const override = q.data.dailyAvailability?.find((item: { available_date: string }) => item.available_date === selectedDate);
             type WorkPeriod = { start_time: string; end_time: string };
             const dailyIntervals = Array.isArray(override?.intervals)

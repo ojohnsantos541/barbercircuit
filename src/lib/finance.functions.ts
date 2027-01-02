@@ -51,7 +51,7 @@ export const createExpense = createServerFn({method:"POST"}).middleware([require
 });
 
 export const deleteExpense = createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>idSchema.parse(i)).handler(async({data,context})=>{
-  const shopId=await getShopId(context);
+  const {id:shopId}=await getShopId(context);
   const {data:row,error}=await context.supabase.from("expenses").delete().eq("id",data.id).eq("barbershop_id",shopId).select("id").single();
   if(error) throw new Error("Não foi possível excluir a despesa.");
   return row;

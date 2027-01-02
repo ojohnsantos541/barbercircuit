@@ -1071,6 +1071,7 @@ export type Database = {
           public_hours_text: string
           slogan: string
           slug: string
+          timezone: string
         }[]
       }
       get_public_barbershop_hours_by_slug: {

@@ -25,8 +25,8 @@ export const Route = createFileRoute("/_authenticated/painel/configuracoes")({
 
 function Config() {
   const { data: shop, isPending, error } = useQuery(myShopQuery);
-  const [form, setForm] = useState({ name: "", cep: "", city: "", state: "", address: "", phone: "", slug: "", slogan: "", logo_url: "", cover_image_url: "", public_hours_text: "" });
-  const [onboardingForm, setOnboardingForm] = useState({ name: "", cep: "", city: "", state: "", address: "", phone: "", slug: "" });
+  const [form, setForm] = useState({ name: "", cep: "", city: "", state: "", address: "", number: "", phone: "", slug: "", slogan: "", logo_url: "", cover_image_url: "", public_hours_text: "" });
+  const [onboardingForm, setOnboardingForm] = useState({ name: "", cep: "", city: "", state: "", address: "", number: "", phone: "", slug: "" });
   const [onboardingSlugEdited, setOnboardingSlugEdited] = useState(false);
   const [slugEdited, setSlugEdited] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
@@ -73,7 +73,7 @@ function Config() {
   });
 
   useEffect(() => {
-    if (shop) setForm({ name: shop.name, cep: shop.cep ?? "", city: shop.city ?? "", state: shop.state ?? "", address: shop.address ?? "", phone: shop.phone ?? "", slug: shop.slug, slogan: shop.slogan ?? "", logo_url: shop.logo_url ?? "", cover_image_url: shop.cover_image_url ?? "", public_hours_text: shop.public_hours_text ?? "" });
+    if (shop) setForm({ name: shop.name, cep: shop.cep ?? "", city: shop.city ?? "", state: shop.state ?? "", address: shop.address ?? "", number: shop.address_number ?? "", phone: shop.phone ?? "", slug: shop.slug, slogan: shop.slogan ?? "", logo_url: shop.logo_url ?? "", cover_image_url: shop.cover_image_url ?? "", public_hours_text: shop.public_hours_text ?? "" });
   }, [shop]);
 
   const publicUrl = useMemo(() => typeof window !== "undefined" ? `${window.location.origin}/b/${form.slug}` : `/b/${form.slug}`, [form.slug]);
@@ -366,7 +366,9 @@ function Config() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="onboarding-shop-address">Endereço</Label>
-            <Input id="onboarding-shop-address" maxLength={200} value={onboardingForm.address} onChange={(event) => setOnboardingForm((current) => ({ ...current, address: event.target.value }))} placeholder="Rua, número e bairro" />
+            <Input id="onboarding-shop-address" maxLength={200} value={onboardingForm.address} onChange={(event) => setOnboardingForm((current) => ({ ...current, address: event.target.value }))} placeholder="Rua e bairro" />
+            <Label htmlFor="onboarding-shop-number">Número</Label>
+            <Input id="onboarding-shop-number" maxLength={20} value={onboardingForm.number} onChange={(event) => setOnboardingForm((current) => ({ ...current, number: event.target.value }))} placeholder="Número do imóvel" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="onboarding-shop-phone">Telefone / WhatsApp (opcional)</Label>
@@ -395,7 +397,7 @@ function Config() {
             <Input id="shop-cep" inputMode="numeric" autoComplete="postal-code" maxLength={9} value={form.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2")} onChange={(event) => { const cep = event.target.value.replace(/\D/g, "").slice(0, 8); setForm((current) => ({ ...current, cep, ...(cep !== current.cep ? { city: "", state: "", address: "" } : {}) })); }} onBlur={(event) => void fillShopLocation("settings", event.target.value)} placeholder="00000-000" />
             {form.city && <p className="text-xs text-muted-foreground">{form.city} - {form.state}{cepLookupBusy ? " · Consultando..." : " · Fuso horário identificado automaticamente"}</p>}
           </div>
-          <div className="space-y-1.5"><Label htmlFor="shop-address">Endereço</Label><Input id="shop-address" maxLength={200} value={form.address} onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))} /></div>
+          <div className="grid grid-cols-[1fr_110px] gap-3"><div className="space-y-1.5"><Label htmlFor="shop-address">Endereço</Label><Input id="shop-address" maxLength={200} value={form.address} onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))} /></div><div className="space-y-1.5"><Label htmlFor="shop-number">Número</Label><Input id="shop-number" maxLength={20} value={form.number} onChange={(event) => setForm((current) => ({ ...current, number: event.target.value }))} placeholder="Nº" /></div></div>
           <div className="space-y-1.5"><Label htmlFor="shop-phone">Telefone / WhatsApp</Label><Input id="shop-phone" maxLength={30} value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} /></div>
           <div className="space-y-1.5"><Label htmlFor="shop-slug">Identificador do agendamento</Label><Input id="shop-slug" required minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={form.slug} onChange={(event) => { setSlugEdited(true); setForm((current) => ({ ...current, slug: slugify(event.target.value) })); }} /><p className="text-xs text-muted-foreground">Use letras minúsculas, números e hífens. Deve ser exclusivo.</p></div>
           <div className="rounded-lg bg-secondary p-3"><div className="text-xs uppercase text-muted-foreground">Link público</div><div className="mt-1 break-all text-sm">{publicUrl}</div></div>

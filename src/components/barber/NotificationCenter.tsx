@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Bell, BellRing, Check, Loader2, Smartphone, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { catalogQuery } from "@/lib/catalog-query";
 import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -10,6 +12,8 @@ import { toast } from "sonner";
 type Notice = Tables<"notifications">;
 
 export function NotificationCenter({ shopId }: { shopId: string }) {
+  const { data: catalog } = useQuery(catalogQuery);
+  const timezone = catalog?.timezone || "America/Sao_Paulo";
   const [items, setItems] = useState<Notice[]>([]);
   const [open, setOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
@@ -248,7 +252,7 @@ export function NotificationCenter({ shopId }: { shopId: string }) {
                       <div className="text-sm font-medium">{item.title}</div>
                       <p className="mt-0.5 text-xs text-muted-foreground">{item.message}</p>
                       <div className="mt-2 flex items-center justify-between gap-2">
-                        <span className="text-[10px] text-muted-foreground">{new Date(item.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                        <span className="text-[10px] text-muted-foreground">{new Date(item.created_at).toLocaleString("pt-BR", { timeZone: timezone, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
                         <Link to="/painel/agendamentos" onClick={() => { void markRead(item.id); setOpen(false); }} className="text-xs text-primary hover:underline">Abrir agenda</Link>
                       </div>
                     </div>

@@ -124,6 +124,7 @@ function Agenda() {
     <AppointmentDetails
       a={appointment}
       barberName={bName(appointment.barber_id)}
+      timezone={timezone}
       trigger={
         <button
           type="button"

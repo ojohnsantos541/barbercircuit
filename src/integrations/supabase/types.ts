@@ -516,6 +516,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          address_number?: string | null
           cep?: string | null
           city?: string | null
           cover_image_url?: string | null
@@ -535,6 +536,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          address_number?: string | null
           cep?: string | null
           city?: string | null
           cover_image_url?: string | null

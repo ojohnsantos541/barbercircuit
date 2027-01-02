@@ -14,7 +14,7 @@ const idSchema = z.object({ id: z.string().uuid() });
 const rangeSchema = z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
 
 async function getShopId(context: { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string }) {
-  const { data, error } = await context.supabase.from("barbershops").select("id").eq("owner_user_id", context.userId).maybeSingle();
+  const { data, error } = await context.supabase.from("barbershops").select("id,timezone").eq("owner_user_id", context.userId).maybeSingle();
   if (error) throw new Error("Não foi possível identificar sua barbearia. Verifique se há apenas uma unidade cadastrada.");
   if (!data) throw new Error("Cadastre sua barbearia primeiro.");
   return { id: data.id, timezone: data.timezone || "America/Sao_Paulo" };

@@ -437,13 +437,13 @@ function PublicBarbershop() {
                   <div className="-mx-2 flex snap-x snap-mandatory gap-2 overflow-x-auto px-2 pb-3 [scrollbar-width:thin]" role="region" aria-label="Dias disponíveis para agendamento; deslize horizontalmente">
                     {selectableDates.map((day) => {
                       const selected = date === day;
-                      const parsed = new Date(`${day}T12:00:00`);
+                      const parsed = new Date(`${day}T12:00:00Z`);
                       const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: timezone }).format(parsed).replace(".", "");
                       return (
                         <button key={day} type="button" disabled={!barberId} onClick={() => { setDate(day); setTime(""); setBookingError(""); }} aria-pressed={selected} className={`flex min-w-[68px] snap-start flex-col items-center rounded-xl border px-3 py-3 transition-all disabled:cursor-not-allowed ${selected ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card hover:border-primary"}`}>
                           <span className="text-xs capitalize">{weekday}</span>
                           <span className="mt-1 text-xl font-bold">{day.slice(-2)}</span>
-                          <span className="text-[11px]">{new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "America/Sao_Paulo" }).format(parsed).replace(".", "")}</span>
+                          <span className="text-[11px]">{new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: timezone }).format(parsed).replace(".", "")}</span>
                         </button>
                       );
                     })}
@@ -459,7 +459,7 @@ function PublicBarbershop() {
                   <section className="space-y-3" aria-labelledby="booking-time-title">
                     <div>
                       <h3 id="booking-time-title" className="text-lg font-semibold">Horários disponíveis</h3>
-                      <p className="text-sm text-muted-foreground">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(`${date}T12:00:00`))}</p>
+                      <p className="text-sm text-muted-foreground">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: timezone }).format(new Date(`${date}T12:00:00Z`))}</p>
                     </div>
                     {slotsQuery.isFetching ? <div className="rounded-lg border p-5 text-center text-sm text-muted-foreground">Consultando a agenda...</div>
                       : slotsQuery.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar os horários. Atualize a página e tente novamente.</p>

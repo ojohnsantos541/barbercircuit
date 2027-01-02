@@ -76,6 +76,7 @@ BEGIN
   IF v_changed THEN
     SELECT coalesce(nullif(timezone, ''), 'America/Sao_Paulo') INTO v_timezone
     FROM public.barbershops WHERE id = NEW.barbershop_id;
+    v_timezone := coalesce(v_timezone, 'America/Sao_Paulo');
     IF extract(minute FROM NEW.starts_at AT TIME ZONE v_timezone)::integer % 5 <> 0
        OR extract(second FROM NEW.starts_at AT TIME ZONE v_timezone) <> 0 THEN
       RAISE EXCEPTION 'Os atendimentos devem começar em intervalos de 5 minutos.'

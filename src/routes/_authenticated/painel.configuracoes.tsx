@@ -46,7 +46,7 @@ function Config() {
   const [cepLookupBusy, setCepLookupBusy] = useState(false);
 
   async function fillShopLocation(target: "onboarding" | "settings", value: string) {
-    const cep = value.replace(/\\D/g, "");
+    const cep = value.replace(/\D/g, "");
     if (cep.length !== 8) return;
     setCepLookupBusy(true);
     try {
@@ -361,7 +361,7 @@ function Config() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="onboarding-shop-cep">CEP</Label>
-            <Input id="onboarding-shop-cep" required inputMode="numeric" autoComplete="postal-code" maxLength={9} value={onboardingForm.cep.replace(/^(\\d{5})(\\d{3})$/, "$1-$2")} onChange={(event) => setOnboardingForm((current) => ({ ...current, cep: event.target.value.replace(/\\D/g, "").slice(0, 8) }))} onBlur={(event) => void fillShopLocation("onboarding", event.target.value)} placeholder="00000-000" />
+            <Input id="onboarding-shop-cep" required inputMode="numeric" autoComplete="postal-code" maxLength={9} value={onboardingForm.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2")} onChange={(event) => setOnboardingForm((current) => ({ ...current, cep: event.target.value.replace(/\D/g, "").slice(0, 8) }))} onBlur={(event) => void fillShopLocation("onboarding", event.target.value)} placeholder="00000-000" />
             {onboardingForm.city && <p className="text-xs text-muted-foreground">{onboardingForm.city} - {onboardingForm.state}{cepLookupBusy ? " · Consultando..." : " · Fuso horário identificado automaticamente"}</p>}
           </div>
           <div className="space-y-1.5">
@@ -392,7 +392,7 @@ function Config() {
           <div className="space-y-1.5"><Label htmlFor="shop-slogan">Slogan</Label><Input id="shop-slogan" maxLength={120} placeholder="Ex.: Seu estilo, nossa tradição" value={form.slogan} onChange={(event) => setForm((current) => ({ ...current, slogan: event.target.value }))} /></div>
           <div className="space-y-1.5">
             <Label htmlFor="shop-cep">CEP</Label>
-            <Input id="shop-cep" required inputMode="numeric" autoComplete="postal-code" maxLength={9} value={form.cep.replace(/^(\\d{5})(\\d{3})$/, "$1-$2")} onChange={(event) => setForm((current) => ({ ...current, cep: event.target.value.replace(/\\D/g, "").slice(0, 8) }))} onBlur={(event) => void fillShopLocation("settings", event.target.value)} placeholder="00000-000" />
+            <Input id="shop-cep" required inputMode="numeric" autoComplete="postal-code" maxLength={9} value={form.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2")} onChange={(event) => setForm((current) => ({ ...current, cep: event.target.value.replace(/\D/g, "").slice(0, 8) }))} onBlur={(event) => void fillShopLocation("settings", event.target.value)} placeholder="00000-000" />
             {form.city && <p className="text-xs text-muted-foreground">{form.city} - {form.state}{cepLookupBusy ? " · Consultando..." : " · Fuso horário identificado automaticamente"}</p>}
           </div>
           <div className="space-y-1.5"><Label htmlFor="shop-address">Endereço</Label><Input id="shop-address" maxLength={200} value={form.address} onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))} /></div>

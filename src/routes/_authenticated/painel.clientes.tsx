@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Mail, Pencil, Phone, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader, Panel, StatusPill } from "@/components/barber/ui";
 import { CustomerDialog, DeleteCustomer } from "@/components/barber/CustomerForms";
 import { customersQuery } from "@/lib/customers-query";
+import { catalogQuery } from "@/lib/catalog-query";
 import { brl, dateBR } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/painel/clientes")({
@@ -17,11 +18,12 @@ export const Route = createFileRoute("/_authenticated/painel/clientes")({
   notFoundComponent: () => <div className="panel p-6">Página não encontrada.</div>,
 });
 
-const tz = "America/Sao_Paulo";
-const dt = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: tz, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const dt = (iso: string, timezone: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: timezone, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 function Clientes() {
   const { data: clients } = useSuspenseQuery(customersQuery);
+  const { data: catalog } = useQuery(catalogQuery);
+  const timezone = catalog?.timezone || "America/Sao_Paulo";
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string | undefined>();
   const list = clients.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()) || (c.phone ?? "").includes(q));
@@ -53,7 +55,7 @@ function Clientes() {
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Phone className="h-3.5 w-3.5" />{current.phone || "Sem telefone"}{current.email && <><Mail className="ml-2 h-3.5 w-3.5" />{current.email}</>} · Cliente desde {dateBR(current.created_at.slice(0, 10), { month: "long", year: "numeric" })}</p>
             {current.notes && <p className="mt-3 rounded-lg bg-secondary p-3 text-sm">{current.notes}</p>}
             <div className="my-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[["Visitas", String(done.length)], ["Total gasto", brl(done.reduce((s, a) => s + Number(a.price), 0))], ["Última visita", done[0] ? dt(done[0].starts_at).slice(0, 5) : "—"]].map(([l, v]) => (
+              {[["Visitas", String(done.length)], ["Total gasto", brl(done.reduce((s, a) => s + Number(a.price), 0))], ["Última visita", done[0] ? dt(done[0].starts_at, timezone).slice(0, 5) : "—"]].map(([l, v]) => (
                 <div key={l} className="rounded-lg bg-secondary p-3"><div className="text-[11px] uppercase text-muted-foreground">{l}</div><div className="font-display text-xl">{v}</div></div>
               ))}
             </div>
@@ -61,7 +63,7 @@ function Clientes() {
             <ul className="max-h-96 divide-y overflow-y-auto">
               {hist.map((a) => (
                 <li key={a.id} className="flex items-center gap-3 py-2.5 text-sm">
-                  <span className="w-24 text-muted-foreground">{dt(a.starts_at)}</span>
+                  <span className="w-24 text-muted-foreground">{dt(a.starts_at, timezone)}</span>
                   <span className="min-w-0 flex-1 truncate">{a.services?.name ?? "Serviço removido"} <span className="text-muted-foreground">· {a.barbers?.name.split(" ")[0] ?? "—"}</span></span>
                   <StatusPill status={a.status} />
                 </li>

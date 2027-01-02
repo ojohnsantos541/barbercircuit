@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useRef, useState, type ChangeEvent, type TouchEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type TouchEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, ChevronRight, History, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,32 +31,35 @@ export const Route = createFileRoute("/_authenticated/painel/agendamentos")({
 
 const WD = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const iso = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-const todayInSaoPaulo = () =>
-  new Date(`${spParts(new Date().toISOString()).date}T12:00:00`);
+  `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+const dateAtNoonUtc = (date: string) => new Date(`${date}T12:00:00Z`);
 
 function Agenda() {
+  const { data: cat, isLoading: isCatalogLoading } = useQuery(catalogQuery);
+  const timezone = cat?.timezone || "America/Sao_Paulo";
   const [selectedBarberId, setSelectedBarberId] = useState("all");
   const touchStartX = useRef<number | null>(null);
-  const [cursor, setCursor] = useState(todayInSaoPaulo);
+  const [cursor, setCursor] = useState(() => dateAtNoonUtc(spParts(new Date().toISOString(), timezone).date));
+  useEffect(() => {
+    setCursor(dateAtNoonUtc(spParts(new Date().toISOString(), timezone).date));
+  }, [timezone]);
   const selectedDate = iso(cursor);
   const nextDate = new Date(cursor);
-  nextDate.setDate(nextDate.getDate() + 1);
+  nextDate.setUTCDate(nextDate.getUTCDate() + 1);
   const nextDateKey = iso(nextDate);
 
   const { data: appts = [], error, isLoading, isPlaceholderData } = useQuery({
-    queryKey: ["owner-appointments", "day", selectedDate],
+    queryKey: ["owner-appointments", "day", selectedDate, timezone],
     refetchInterval: 60_000,
     queryFn: () =>
       getAppointments({
         data: {
-          from: spInstant(selectedDate, "00:00"),
-          to: spInstant(nextDateKey, "00:00"),
+          from: spInstant(selectedDate, "00:00", timezone),
+          to: spInstant(nextDateKey, "00:00", timezone),
         },
       }),
     placeholderData: keepPreviousData,
   });
-  const { data: cat, isLoading: isCatalogLoading } = useQuery(catalogQuery);
   const { data: availability, error: availabilityError, isLoading: isAvailabilityLoading } = useQuery({
     queryKey: ["barber-availability"],
     queryFn: () => getBarberAvailability(),
@@ -65,7 +68,7 @@ function Agenda() {
   const barbers = cat?.barbers ?? [];
   const list = appts.map((appointment) => ({
     ...appointment,
-    ...spParts(appointment.starts_at),
+    ...spParts(appointment.starts_at, timezone),
   })) as (Appt & { date: string; time: string })[];
   const filteredList =
     selectedBarberId === "all"
@@ -85,11 +88,11 @@ function Agenda() {
   const moveDay = (amount: number) => {
     setCursor((current) => {
       const next = new Date(current);
-      next.setDate(next.getDate() + amount);
+      next.setUTCDate(next.getUTCDate() + amount);
       return next;
     });
   };
-  const goToday = () => setCursor(todayInSaoPaulo());
+  const goToday = () => setCursor(dateAtNoonUtc(spParts(new Date().toISOString(), timezone).date));
   const handleDaysTouchStart = (event: TouchEvent<HTMLDivElement>) => { touchStartX.current = event.touches[0]?.clientX ?? null; };
   const handleDaysTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
     if (touchStartX.current === null) return;
@@ -98,13 +101,13 @@ function Agenda() {
     touchStartX.current = null;
   };
   const weekStart = new Date(cursor);
-  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+  weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
   const weekDays = Array.from({ length: 7 }, (_, index) => {
     const day = new Date(weekStart);
-    day.setDate(weekStart.getDate() + index);
+    day.setUTCDate(weekStart.getUTCDate() + index);
     return day;
   });
-  const today = spParts(new Date().toISOString()).date;
+  const today = spParts(new Date().toISOString(), timezone).date;
 
   const AppointmentCard = ({ appointment }: { appointment: Appt & { time: string } }) => {
     const statusTone = appointment.status === "concluido"
@@ -149,7 +152,7 @@ function Agenda() {
         subtitle="Consulte os atendimentos por dia e navegue pelas datas."
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <AppointmentAuditDialog />
+            <AppointmentAuditDialog timezone={timezone} />
             <NewAppointmentDialog
               date={selectedDate < today ? today : selectedDate}
               trigger={
@@ -196,7 +199,7 @@ function Agenda() {
               <ChevronRight />
             </Button>
             <h2 className="ml-2 min-w-0 truncate font-display text-base capitalize sm:text-lg">
-              {cursor.toLocaleDateString("pt-BR", {
+              {cursor.toLocaleDateString("pt-BR", { timeZone: "UTC",
                 weekday: "long",
                 day: "numeric",
                 month: "long",
@@ -214,7 +217,7 @@ function Agenda() {
               value={selectedDate}
               onChange={(event) => {
                 if (event.target.value) {
-                  setCursor(new Date(`${event.target.value}T12:00:00`));
+                  setCursor(dateAtNoonUtc(event.target.value));
                 }
               }}
               className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm sm:flex-none"
@@ -252,10 +255,10 @@ function Agenda() {
                 className={`min-w-0 rounded-xl border px-0.5 py-2 text-center transition-colors ${selected ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-accent"}`}
               >
                 <span className="block text-[10px]">
-                  {WD[(day.getDay() + 6) % 7]}
+                  {WD[(day.getUTCDay() + 6) % 7]}
                 </span>
                 <span className="mt-1 block text-base font-semibold">
-                  {day.getDate()}
+                  {day.getUTCDate()}
                 </span>
                 <span className={`mx-auto mt-1 block h-1 w-1 rounded-full ${key === selectedDate && list.length > 0 ? selected ? "bg-background" : "bg-primary" : "bg-transparent"}`} />
               </button>
@@ -374,7 +377,7 @@ function Agenda() {
 }
 
 
-function AppointmentAuditDialog() {
+function AppointmentAuditDialog({ timezone }: { timezone: string }) {
   const [open, setOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => spParts(new Date().toISOString()).date);
   const getHistory = useServerFn(getAppointmentHistoryForDate);
@@ -405,7 +408,7 @@ function AppointmentAuditDialog() {
     if (key === "price") return brl(Number(value));
     if (key === "status") return STATUS_LABEL[String(value)] ?? String(value);
     if (key === "starts_at" || key === "ends_at") {
-      return new Date(String(value)).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+      return new Date(String(value)).toLocaleString("pt-BR", { timeZone: timezone });
     }
     return String(value);
   };

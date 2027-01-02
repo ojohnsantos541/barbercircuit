@@ -495,19 +495,20 @@ export type Database = {
       barbershops: {
         Row: {
           address: string | null
+          cep: string | null
+          city: string | null
           cover_image_url: string | null
           created_at: string
           id: string
           is_active: boolean
-          state: string | null
           logo_url: string | null
           name: string
           owner_user_id: string
           phone: string | null
-          state?: string | null
           public_hours_text: string | null
           slogan: string | null
           slug: string
+          state: string | null
           timezone: string
           updated_at: string
         }

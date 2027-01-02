@@ -1052,6 +1052,7 @@ export type Database = {
           service_name: string
           starts_at: string
           status: string
+          timezone: string
         }[]
       }
       get_my_customer_reschedule_slots: {

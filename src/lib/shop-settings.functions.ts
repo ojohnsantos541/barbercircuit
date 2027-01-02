@@ -28,12 +28,13 @@ export const updateMyShop = createServerFn({ method: "POST" })
     if (lookupError) throw new Error("Não foi possível identificar sua barbearia.");
     if (!shop) throw new Error("Cadastre sua barbearia antes de alterar as configurações.");
     const location = data.cep ? await resolveBrazilianCep(data.cep) : null;
+    const resolvedAddress = location ? [location.street, location.neighborhood, `${location.city} - ${location.state}`].filter(Boolean).join(", ") : "";
 
     const { data: updated, error } = await context.supabase
       .from("barbershops")
       .update({
         name: data.name,
-        address: data.address || null,
+        address: data.address || resolvedAddress || null,
         ...(location ? { cep: location.cep, city: location.city, state: location.state, timezone: location.timezone } : {}),
         phone: data.phone || null,
         slug: data.slug,

@@ -230,9 +230,9 @@ export const saveBarberDailyAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => dailySchema.parse(i))
   .handler(async ({ data, context }) => {
-    const { id: shopId } = await ownerShop(context);
+    const { id: shopId, timezone } = await ownerShop(context);
     const db = context.supabase as any;
-    const { data: barber, error: barberError } = await db.from("barbers")
+    const { data: barber, error: barberError } = await db.from("barbers"
       .select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
     if (barberError || !barber) throw new Error("Profissional não encontrado nesta barbearia.");
 
@@ -285,13 +285,13 @@ export const resetBarberDailyAvailability = createServerFn({ method: "POST" })
     available_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   }).parse(i))
   .handler(async ({ data, context }) => {
-    const shopId = await ownerShop(context);
+    const { id: shopId, timezone } = await ownerShop(context);
     const db = context.supabase as any;
     const { data: barber, error: barberError } = await db.from("barbers")
       .select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
     if (barberError || !barber) throw new Error("Profissional não encontrado nesta barbearia.");
-    const starts = instant(data.available_date, "00:00");
-    const ends = instant(nextDate(data.available_date), "00:00");
+    const starts = instant(data.available_date, "00:00", timezone);
+    const ends = instant(nextDate(data.available_date), "00:00", timezone);
     const { data: appointments, error: appointmentsError } = await db.from("appointments")
       .select("id").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
       .neq("status", "cancelado").lt("starts_at", ends).gt("ends_at", starts).limit(1);

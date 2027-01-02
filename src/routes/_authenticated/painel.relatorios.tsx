@@ -19,7 +19,7 @@ const shift=(date:string,days:number)=>{const[y,m,d]=date.split("-").map(Number)
 
 function Relatorios(){
  const now=today(),year=now.slice(0,4);
- const {data,isPending,error}=useQuery(dashboardQuery(`${year}-01-01`,`${Number(year)+1}-01-01`));
+ const {data,isPending,error}=useQuery(dashboardQuery(`${year}-01-01`,`${Number(year)+1}-01-01`,timezone));
  const appts=data?.appointments??[],services=data?.services??[],barbers=data?.barbers??[];
  const month=appts.filter(a=>spParts(a.starts_at,timezone).date.startsWith(now.slice(0,7)));
  const nowInstant=new Date().toISOString();

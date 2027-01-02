@@ -232,7 +232,7 @@ export const saveBarberDailyAvailability = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { id: shopId, timezone } = await ownerShop(context);
     const db = context.supabase as any;
-    const { data: barber, error: barberError } = await db.from("barbers"
+    const { data: barber, error: barberError } = await db.from("barbers")
       .select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
     if (barberError || !barber) throw new Error("Profissional não encontrado nesta barbearia.");
 

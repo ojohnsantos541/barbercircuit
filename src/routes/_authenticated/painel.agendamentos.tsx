@@ -380,7 +380,7 @@ function Agenda() {
 
 function AppointmentAuditDialog({ timezone }: { timezone: string }) {
   const [open, setOpen] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(() => spParts(new Date().toISOString()).date);
+  const [selectedDate, setSelectedDate] = useState(() => spParts(new Date().toISOString(), timezone).date);
   const getHistory = useServerFn(getAppointmentHistoryForDate);
   const { data = [], isLoading, isError } = useQuery({
     queryKey: ["owner-appointment-history", selectedDate],
@@ -459,7 +459,7 @@ function AppointmentAuditDialog({ timezone }: { timezone: string }) {
                   <h3 className="text-sm font-semibold">{labels[event.event_type] ?? "Agendamento registrado"}</h3>
                   <time className="text-xs text-muted-foreground">
                     {new Date(event.occurred_at).toLocaleString("pt-BR", {
-                      timeZone: "America/Sao_Paulo",
+                      timeZone: timezone,
                       day: "2-digit",
                       month: "2-digit",
                       year: "numeric",

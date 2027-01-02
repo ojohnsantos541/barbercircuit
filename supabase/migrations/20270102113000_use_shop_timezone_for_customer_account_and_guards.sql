@@ -76,7 +76,7 @@ BEGIN
     a.service_id,
     a.starts_at,
     a.status,
-    coalesce(shop.timezone, v_appointment.timezone) AS timezone
+    coalesce(nullif(shop.timezone, ''), 'America/Sao_Paulo') AS timezone
   INTO v_appointment
   FROM public.appointments AS a
   JOIN public.customers AS c
@@ -191,7 +191,7 @@ BEGIN
     a.service_id,
     a.starts_at,
     a.status,
-    coalesce(shop.timezone, v_appointment.timezone) AS timezone
+    coalesce(nullif(shop.timezone, ''), 'America/Sao_Paulo') AS timezone
   INTO v_appointment
   FROM public.appointments AS a
   JOIN public.customers AS c
@@ -313,7 +313,7 @@ AS $
 DECLARE
   v_timezone text;
 BEGIN
-  SELECT coalesce(shop.timezone, v_timezone)
+  SELECT coalesce(nullif(shop.timezone, ''), 'America/Sao_Paulo')
     INTO v_timezone
     FROM public.barbershops AS shop
    WHERE shop.id = OLD.barbershop_id;

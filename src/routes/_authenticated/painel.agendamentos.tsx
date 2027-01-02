@@ -381,9 +381,10 @@ function Agenda() {
 function AppointmentAuditDialog({ timezone }: { timezone: string }) {
   const [open, setOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => spParts(new Date().toISOString(), timezone).date);
+  useEffect(() => { setSelectedDate(spParts(new Date().toISOString(), timezone).date); }, [timezone]);
   const getHistory = useServerFn(getAppointmentHistoryForDate);
   const { data = [], isLoading, isError } = useQuery({
-    queryKey: ["owner-appointment-history", selectedDate],
+    queryKey: ["owner-appointment-history", selectedDate, timezone],
     queryFn: () => getHistory({ data: { date: selectedDate } }),
     enabled: open,
   });

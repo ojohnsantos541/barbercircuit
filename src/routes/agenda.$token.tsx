@@ -60,14 +60,15 @@ function Agenda() {
   }, [token, qc]);
 
   const appointments = q.data?.appointments ?? [];
-  const timezone = q.data?.timezone || "America/Sao_Paulo";
+  const shopTimezone = q.data?.timezone;
+  const timezone = shopTimezone || "America/Sao_Paulo";
   useEffect(() => {
-    if (!q.data) return;
-    const today = dayKey(new Date().toISOString(), timezone);
+    if (!shopTimezone) return;
+    const today = dayKey(new Date().toISOString(), shopTimezone);
     const date = dateAtNoon(today);
     setCursor(date);
     setSelectedDate(today);
-  }, [q.data?.timezone]);
+  }, [shopTimezone]);
   const weekDays = useMemo(() => {
     const selected = dateAtNoon(selectedDate);
     const mondayOffset = (selected.getUTCDay() + 6) % 7;

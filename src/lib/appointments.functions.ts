@@ -116,7 +116,7 @@ export const updateAppointment = createServerFn({ method: "POST" }).middleware([
   if (customerResult.error || !customerResult.data) throw new Error("Cliente não encontrado nesta barbearia.");
   const svc = serviceResult.data;
   if (Number(data.time.slice(3, 5)) % 5 !== 0) throw new Error("Os agendamentos devem começar em intervalos de 5 minutos.");
-  const starts = spInstant(data.date, data.time);
+  const starts = spInstant(data.date, data.time, timezone);
   const ends = new Date(new Date(starts).getTime() + svc.duration_minutes * 60000).toISOString();
   const bufferedEnd = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
   const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
@@ -156,7 +156,7 @@ export const updateAppointment = createServerFn({ method: "POST" }).middleware([
 });
 
 export const setAppointmentStatus = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => statusSchema.parse(i)).handler(async ({ data, context }) => {
-  const shopId = await shopOf(context);
+  const { id: shopId } = await shopOf(context);
   const r = await context.supabase.from("appointments").update({ status: data.status }).eq("id", data.id).eq("barbershop_id", shopId).select("id").single();
   if (r.error) throw appointmentWriteError(r.error, "Não foi possível alterar o status.");
   return r.data;

@@ -18,7 +18,9 @@ const todayInTimezone=(timezone:string)=>new Intl.DateTimeFormat("en-CA",{timeZo
 const shift=(date:string,days:number)=>{const[y,m,d]=date.split("-").map(Number);return new Date(Date.UTC(y!,m!-1,d!+days)).toISOString().slice(0,10);};
 
 function Relatorios(){
- const now=today(),year=now.slice(0,4);
+ const {data:catalog}=useQuery(catalogQuery);
+ const timezone=catalog?.timezone||"America/Sao_Paulo";
+ const now=todayInTimezone(timezone),year=now.slice(0,4);
  const {data,isPending,error}=useQuery(dashboardQuery(`${year}-01-01`,`${Number(year)+1}-01-01`,timezone));
  const appts=data?.appointments??[],services=data?.services??[],barbers=data?.barbers??[];
  const month=appts.filter(a=>spParts(a.starts_at,timezone).date.startsWith(now.slice(0,7)));

@@ -25,10 +25,10 @@ type BlockForm = { date: string; end_date: string; all_day: boolean; start_time:
 const field = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
 const today = (timezone = "America/Sao_Paulo") => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const emptyBlock = (timezone = "America/Sao_Paulo"): BlockForm => ({ date: today(timezone), end_date: today(timezone), all_day: false, start_time: "12:00", end_time: "13:00", reason: "" });
-const dateKey = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-const parseDate = (value: string) => { const [y, m, d] = value.split("-").map(Number); return new Date(y!, m! - 1, d!, 12); };
+const dateKey = (date: Date) => [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, "0"), String(date.getUTCDate()).padStart(2, "0")].join("-");
+const parseDate = (value: string) => new Date(`${value}T12:00:00Z`);
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-const monthName = (date: Date) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(date);
+const monthName = (date: Date) => new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", month: "long", year: "numeric" }).format(date);
 const localDateKey = (value: string, timezone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
 const localTime = (value: string, timezone: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
 function blockTouchesDate(block: { starts_at: string; ends_at: string }, date: string, timezone: string) {
@@ -47,7 +47,7 @@ const addMinutes = (time: string, amount: number) => {
 function Availability() {
   const qc = useQueryClient();
   const [barberId, setBarberId] = useState("");
-  const [month, setMonth] = useState(() => { const d = parseDate(today()); d.setDate(1); return d; });
+  const [month, setMonth] = useState(() => { const d = parseDate(today()); d.setUTCDate(1); return d; });
   const [selectedDate, setSelectedDate] = useState(today());
   const [periods, setPeriods] = useState<Period[]>([]);
   const [editing, setEditing] = useState(false);
@@ -64,7 +64,7 @@ function Availability() {
   const timezone = query.data?.timezone || "America/Sao_Paulo";
   useEffect(() => {
     const current = today(timezone);
-    const first = parseDate(current); first.setDate(1);
+    const first = parseDate(current); first.setUTCDate(1);
     setSelectedDate(current); setMonth(first); setBlock(emptyBlock(timezone));
   }, [timezone]);
   const selectedBarber = barberId || query.data?.barbers[0]?.id || "";
@@ -72,17 +72,17 @@ function Availability() {
   const dailyMap = useMemo(() => new Map(dailyRows.filter(row => row.barber_id === selectedBarber).map(row => [row.available_date, row])), [dailyRows, selectedBarber]);
   const selectedRow = dailyMap.get(selectedDate);
   const selectedStatus = !selectedRow ? "pending" : selectedRow.is_available ? "available" : "off";
-  const selectedLabel = parseDate(selectedDate).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
-  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const calendarStart = new Date(month.getFullYear(), month.getMonth(), 1, 12);
-  calendarStart.setDate(1 - calendarStart.getDay());
+  const selectedLabel = parseDate(selectedDate).toLocaleDateString("pt-BR", { timeZone: "UTC", weekday: "long", day: "2-digit", month: "long" });
+  const daysInMonth = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
+  const calendarStart = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1, 12));
+  calendarStart.setUTCDate(1 - calendarStart.getUTCDay());
   const calendarCells = Array.from({ length: 42 }, (_, index) => {
     const day = new Date(calendarStart);
-    day.setDate(calendarStart.getDate() + index);
+    day.setUTCDate(calendarStart.getUTCDate() + index);
     return day;
   });
-  const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-  const monthStartKey = dateKey(new Date(month.getFullYear(), month.getMonth(), 1, 12));
+  const monthEnd = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0));
+  const monthStartKey = dateKey(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1, 12)));
   const monthEndKey = dateKey(monthEnd);
   const monthRows = dailyRows.filter(row => row.barber_id === selectedBarber && row.available_date >= monthStartKey && row.available_date <= monthEndKey);
   const availableCount = monthRows.filter(row => row.is_available).length;
@@ -144,7 +144,7 @@ function Availability() {
 
   function chooseDate(date: string) {
     const parsed = parseDate(date);
-    setMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1, 12));
+    setMonth(new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), 1, 12)));
     setSelectedDate(date);
     const row = dailyMap.get(date);
     setPeriods(row?.is_available ? (row.intervals ?? []).map(p => ({ start_time: p.start_time.slice(0, 5), end_time: p.end_time.slice(0, 5) })) : []);
@@ -152,7 +152,7 @@ function Availability() {
     setNotice("");
   }
   function moveCalendarMonth(amount: number) {
-    const next = new Date(month.getFullYear(), month.getMonth() + amount, 1, 12);
+    const next = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + amount, 1, 12));
     chooseDate(dateKey(next));
   }
   function updatePeriod(index: number, key: keyof Period, value: string) {
@@ -194,22 +194,22 @@ function Availability() {
               const row = dailyMap.get(date);
               const status = !row ? "pending" : row.is_available ? "available" : "off";
               const selected = selectedDate === date;
-              const inMonth = day.getMonth() === month.getMonth();
+              const inMonth = day.getUTCMonth() === month.getUTCMonth();
               const dayBlockCount = blocks.filter((item: any) => blockTouchesDate(item, date, timezone)).length;
               const statusColor = status === "available"
                 ? "border-emerald-500/30 bg-emerald-500/20 text-emerald-800 hover:bg-emerald-500/30 dark:text-emerald-200"
                 : status === "off"
                   ? "border-rose-500/30 bg-rose-500/20 text-rose-800 hover:bg-rose-500/30 dark:text-rose-200"
                   : "";
-              return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day.getDate()} de ${monthName(day)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)` : ""}`}
+              return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day.getUTCDate()} de ${monthName(day)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)` : ""}`}
                 className={`min-h-14 rounded-md border px-1 py-1 text-sm font-medium transition-colors ${selected ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : `${statusColor} ${!inMonth ? "opacity-40" : ""} ${dayBlockCount > 0 ? "ring-2 ring-inset ring-primary" : ""}`}`}>
-                <span className="block">{day.getDate()}</span>
+                <span className="block">{day.getUTCDate()}</span>
               </button>;
             })}
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">Selecione um dia para configurar a disponibilidade.</p>
-            <Button type="button" size="sm" variant="outline" onClick={() => chooseDate(today())}>Hoje</Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => chooseDate(today(timezone))}>Hoje</Button>
           </div>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-[11px] text-muted-foreground sm:text-xs">

@@ -24,13 +24,14 @@ export const createMyShop = createServerFn({ method: "POST" })
     if (lookupError) throw new Error("Não foi possível verificar seu cadastro. Tente novamente.");
     if (existing) return existing;
     const location = await resolveBrazilianCep(data.cep);
+    const resolvedAddress = [location.street, location.neighborhood, `${location.city} - ${location.state}`].filter(Boolean).join(", ");
 
     const { data: shop, error } = await context.supabase
       .from("barbershops")
       .insert({
         name: data.name,
         slug: data.slug,
-        address: data.address || null,
+        address: data.address || resolvedAddress || null,
         cep: location.cep,
         city: location.city,
         state: location.state,

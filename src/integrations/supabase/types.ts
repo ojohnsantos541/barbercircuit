@@ -528,6 +528,7 @@ export type Database = {
           public_hours_text?: string | null
           slogan?: string | null
           slug: string
+          state?: string | null
           timezone?: string
           updated_at?: string
         }

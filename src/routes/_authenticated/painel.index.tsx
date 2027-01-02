@@ -23,7 +23,7 @@ function Dashboard() {
   const today = todayInTimezone(timezone);
   const from = shift(today, -30);
   const to = shift(today, 1);
-  const { data, isPending, error } = useQuery(dashboardQuery(from, to));
+  const { data, isPending, error } = useQuery(dashboardQuery(from, to, timezone));
   const appointments = data?.appointments ?? [];
   const services = data?.services ?? [];
   const customers = data?.customerCount ?? 0;

@@ -499,10 +499,12 @@ export type Database = {
           created_at: string
           id: string
           is_active: boolean
+          state: string | null
           logo_url: string | null
           name: string
           owner_user_id: string
           phone: string | null
+          state?: string | null
           public_hours_text: string | null
           slogan: string | null
           slug: string
@@ -512,6 +514,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          cep?: string | null
+          city?: string | null
           cover_image_url?: string | null
           created_at?: string
           id?: string
@@ -528,6 +532,8 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          cep?: string | null
+          city?: string | null
           cover_image_url?: string | null
           created_at?: string
           id?: string
@@ -536,6 +542,7 @@ export type Database = {
           name?: string
           owner_user_id?: string
           phone?: string | null
+          state?: string | null
           public_hours_text?: string | null
           slogan?: string | null
           slug?: string

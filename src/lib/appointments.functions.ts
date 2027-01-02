@@ -10,10 +10,10 @@ import { billingAccess } from "./billing-rules";
 
 type Ctx = { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string };
 async function shopOf({ supabase, userId }: Ctx) {
-  const { data, error } = await supabase.from("barbershops").select("id").eq("owner_user_id", userId).maybeSingle();
+  const { data, error } = await supabase.from("barbershops").select("id,timezone").eq("owner_user_id", userId).maybeSingle();
   if (error) throw new Error("Não foi possível carregar sua barbearia.");
   if (!data) throw new Error("Cadastre sua barbearia primeiro.");
-  return data.id;
+  return { id: data.id, timezone: data.timezone || "America/Sao_Paulo" };
 }
 
 async function assertBillingAllowsNewAppointments(supabase: Ctx["supabase"], shopId: string) {
@@ -31,7 +31,7 @@ async function assertBillingAllowsNewAppointments(supabase: Ctx["supabase"], sho
 }
 
 export const getAppointments = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => rangeSchema.parse(i)).handler(async ({ data, context }) => {
-  const shopId = await shopOf(context);
+  const { id: shopId } = await shopOf(context);
   try {
     return await fetchAllRows((pageFrom, pageTo) => context.supabase.from("appointments")
       .select("id, customer_id, service_id, starts_at, ends_at, status, price, notes, barber_id, customers!appointments_customer_id_fkey(name,phone), services!appointments_service_id_fkey(name)")
@@ -43,7 +43,7 @@ export const getAppointments = createServerFn({ method: "POST" }).middleware([re
 });
 
 export const createAppointment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => newAppointmentSchema.parse(i)).handler(async ({ data, context }) => {
-  const shopId = await shopOf(context);
+  const { id: shopId, timezone } = await shopOf(context);
   await assertBillingAllowsNewAppointments(context.supabase, shopId);
   const [serviceResult, barberResult, customerResult] = await Promise.all([
     context.supabase.from("services").select("duration_minutes, price").eq("id", data.service_id).eq("barbershop_id", shopId).eq("active", true).maybeSingle(),
@@ -55,7 +55,7 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
   if (customerResult.error || !customerResult.data) throw new Error("Cliente não encontrado nesta barbearia.");
   const svc = serviceResult.data;
   if (Number(data.time.slice(3, 5)) % 5 !== 0) throw new Error("Os agendamentos devem começar em intervalos de 5 minutos.");
-  const starts = spInstant(data.date, data.time);
+  const starts = spInstant(data.date, data.time, timezone);
   const ends = new Date(new Date(starts).getTime() + svc.duration_minutes * 60000).toISOString();
   const bufferedEnd = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
   const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
@@ -70,7 +70,7 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
   if (dailyAvailabilityError) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
   const periods = dailyAvailability?.is_available ? dailyAvailability.intervals ?? [] : [];
   const localEndDate = new Date(ends);
-  const localEndDateKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(localEndDate);
+  const localEndDateKey = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(localEndDate);
   if (localEndDateKey !== data.date || !fitsShiftWithBuffer(data.time, svc.duration_minutes, periods)) {
     throw new Error("O atendimento e o intervalo obrigatório de 5 minutos precisam caber no turno de trabalho.");
   }
@@ -99,7 +99,7 @@ export const createAppointment = createServerFn({ method: "POST" }).middleware([
 
 
 export const updateAppointment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => editAppointmentSchema.parse(i)).handler(async ({ data, context }) => {
-  const shopId = await shopOf(context);
+  const { id: shopId, timezone } = await shopOf(context);
   const { data: current, error: currentError } = await context.supabase.from("appointments")
     .select("id,status").eq("id", data.id).eq("barbershop_id", shopId).maybeSingle();
   if (currentError || !current) throw new Error("Agendamento não encontrado.");
@@ -116,7 +116,7 @@ export const updateAppointment = createServerFn({ method: "POST" }).middleware([
   if (customerResult.error || !customerResult.data) throw new Error("Cliente não encontrado nesta barbearia.");
   const svc = serviceResult.data;
   if (Number(data.time.slice(3, 5)) % 5 !== 0) throw new Error("Os agendamentos devem começar em intervalos de 5 minutos.");
-  const starts = spInstant(data.date, data.time);
+  const starts = spInstant(data.date, data.time, timezone);
   const ends = new Date(new Date(starts).getTime() + svc.duration_minutes * 60000).toISOString();
   const bufferedEnd = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
   const bufferStart = new Date(new Date(starts).getTime() - 5 * 60000).toISOString();
@@ -128,7 +128,7 @@ export const updateAppointment = createServerFn({ method: "POST" }).middleware([
     .eq("available_date", data.date).maybeSingle();
   if (dailyAvailabilityError) throw new Error("Não foi possível validar a disponibilidade do barbeiro.");
   const periods = dailyAvailability?.is_available ? dailyAvailability.intervals ?? [] : [];
-  const localEndDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ends));
+  const localEndDate = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ends));
   if (localEndDate !== data.date || !fitsShiftWithBuffer(data.time, svc.duration_minutes, periods)) {
     throw new Error("O atendimento e o intervalo obrigatório de 5 minutos precisam caber no turno de trabalho.");
   }
@@ -156,14 +156,14 @@ export const updateAppointment = createServerFn({ method: "POST" }).middleware([
 });
 
 export const setAppointmentStatus = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => statusSchema.parse(i)).handler(async ({ data, context }) => {
-  const shopId = await shopOf(context);
+  const { id: shopId } = await shopOf(context);
   const r = await context.supabase.from("appointments").update({ status: data.status }).eq("id", data.id).eq("barbershop_id", shopId).select("id").single();
   if (r.error) throw appointmentWriteError(r.error, "Não foi possível alterar o status.");
   return r.data;
 });
 
 export const deleteAppointment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => apptIdSchema.parse(i)).handler(async ({ data, context }) => {
-  const shopId = await shopOf(context);
+  const { id: shopId } = await shopOf(context);
   const r = await context.supabase.from("appointments").delete().eq("id", data.id).eq("barbershop_id", shopId).select("id").single();
   if (r.error) throw new Error("Não foi possível excluir o agendamento.");
   return r.data;
@@ -175,7 +175,7 @@ export const getAppointmentHistory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => appointmentHistorySchema.parse(i))
   .handler(async ({ data, context }) => {
-    const shopId = await shopOf(context);
+    const { id: shopId } = await shopOf(context);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
@@ -194,7 +194,7 @@ export const getAppointmentHistory = createServerFn({ method: "POST" })
 export const getRecentAppointmentHistory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const shopId = await shopOf(context);
+    const { id: shopId } = await shopOf(context);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     const db = context.supabase as any;
     const { data: rows, error } = await db.from("appointment_history")
@@ -219,11 +219,11 @@ export const getAppointmentHistoryForDate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(appointmentHistoryDateSchema)
   .handler(async ({ data, context }) => {
-    const shopId = await shopOf(context);
-    const start = spInstant(data.date, "00:00");
+    const { id: shopId, timezone } = await shopOf(context);
+    const start = spInstant(data.date, "00:00", timezone);
     const nextDate = new Date(data.date + "T12:00:00Z");
     nextDate.setUTCDate(nextDate.getUTCDate() + 1);
-    const end = spInstant(nextDate.toISOString().slice(0, 10), "00:00");
+    const end = spInstant(nextDate.toISOString().slice(0, 10), "00:00", timezone);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- appointment_history is not yet represented in the generated database types.
     const db = context.supabase as any;
     const selectFields = "id, appointment_id, event_type, actor_name, actor_type, occurred_at, old_values, new_values";

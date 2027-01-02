@@ -495,6 +495,8 @@ export type Database = {
       barbershops: {
         Row: {
           address: string | null
+          cep: string | null
+          city: string | null
           cover_image_url: string | null
           created_at: string
           id: string
@@ -506,12 +508,15 @@ export type Database = {
           public_hours_text: string | null
           slogan: string | null
           slug: string
+          state: string | null
           timezone: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           address?: string | null
+          cep?: string | null
+          city?: string | null
           cover_image_url?: string | null
           created_at?: string
           id?: string
@@ -523,11 +528,14 @@ export type Database = {
           public_hours_text?: string | null
           slogan?: string | null
           slug: string
+          state?: string | null
           timezone?: string
           updated_at?: string
         }
         Update: {
           address?: string | null
+          cep?: string | null
+          city?: string | null
           cover_image_url?: string | null
           created_at?: string
           id?: string
@@ -536,6 +544,7 @@ export type Database = {
           name?: string
           owner_user_id?: string
           phone?: string | null
+          state?: string | null
           public_hours_text?: string | null
           slogan?: string | null
           slug?: string
@@ -1044,6 +1053,7 @@ export type Database = {
           service_name: string
           starts_at: string
           status: string
+          timezone: string
         }[]
       }
       get_my_customer_reschedule_slots: {
@@ -1063,6 +1073,7 @@ export type Database = {
           public_hours_text: string
           slogan: string
           slug: string
+          timezone: string
         }[]
       }
       get_public_barbershop_hours_by_slug: {

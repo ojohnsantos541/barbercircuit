@@ -31,8 +31,8 @@ export const Route = createFileRoute("/minha-conta")({
   component: MyCustomerAccount,
 });
 
-function saoPauloDate(date = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+function saoPauloDate(date = new Date(), timezone = "America/Sao_Paulo") {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return `${values["year"]}-${values["month"]}-${values["day"]}`;
 }
@@ -42,9 +42,9 @@ function addDays(date: string, days: number) {
   return new Date(Date.UTC(year!, month! - 1, day! + days)).toISOString().slice(0, 10);
 }
 
-function formatDate(value: string) {
+function formatDate(value: string, timezone = "America/Sao_Paulo") {
   return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: timezone,
     weekday: "long",
     day: "2-digit",
     month: "long",
@@ -52,9 +52,9 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
-function formatTime(value: string) {
+function formatTime(value: string, timezone = "America/Sao_Paulo") {
   return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: timezone,
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
@@ -80,11 +80,11 @@ function MyCustomerAccount() {
   const [savedProfileEmail, setSavedProfileEmail] = useState(user.email ?? "");
   const [editingProfile, setEditingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [appointmentToCancel, setAppointmentToCancel] = useState<{ appointment_id: string; starts_at: string; barbershop_name: string } | null>(null);
-  const [appointmentToReschedule, setAppointmentToReschedule] = useState<{ appointment_id: string; starts_at: string; barbershop_name: string } | null>(null);
+  const [appointmentToCancel, setAppointmentToCancel] = useState<{ appointment_id: string; starts_at: string; barbershop_name: string; timezone: string } | null>(null);
+  const [appointmentToReschedule, setAppointmentToReschedule] = useState<{ appointment_id: string; starts_at: string; barbershop_name: string; timezone: string } | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState(saoPauloDate());
   const [rescheduleTime, setRescheduleTime] = useState("");
-  const today = saoPauloDate();
+  const today = saoPauloDate(new Date(), appointmentToReschedule?.timezone || "America/Sao_Paulo");
   const { data: appointments, isPending, error } = useQuery({
     queryKey: ["my-customer-appointments", user.id],
     queryFn: async () => {
@@ -242,7 +242,7 @@ function MyCustomerAccount() {
           <p className="font-semibold">{appointment.barbershop_name}</p>
           <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><Scissors className="h-4 w-4" />{appointment.service_name ?? "Serviço"}</p>
           <p className="mt-1 text-sm text-muted-foreground">Profissional: {appointment.barber_name ?? "A definir"}</p>
-          <p className="mt-2 flex items-center gap-2 text-sm"><Clock3 className="h-4 w-4 text-primary" />{formatDate(appointment.starts_at)} às {formatTime(appointment.starts_at)}</p>
+          <p className="mt-2 flex items-center gap-2 text-sm"><Clock3 className="h-4 w-4 text-primary" />{formatDate(appointment.starts_at, appointment.timezone)} às {formatTime(appointment.starts_at, appointment.timezone)}</p>
         </div>
         <div className="flex w-full min-w-0 flex-col items-stretch gap-3 sm:w-auto sm:shrink-0 sm:items-end">
           <span className={appointment.status === "confirmado" ? "rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary" : "rounded-full bg-muted px-3 py-1 text-xs font-medium"}>{statusLabel(appointment.status)}</span>
@@ -255,12 +255,13 @@ function MyCustomerAccount() {
               size="sm"
               className="w-full sm:w-auto"
               onClick={() => {
-                setRescheduleDate(today);
+                setRescheduleDate(saoPauloDate(new Date(), appointment.timezone));
                 setRescheduleTime("");
                 setAppointmentToReschedule({
                   appointment_id: appointment.appointment_id,
                   starts_at: appointment.starts_at,
                   barbershop_name: appointment.barbershop_name,
+                  timezone: appointment.timezone,
                 });
               }}
             >
@@ -277,6 +278,7 @@ function MyCustomerAccount() {
                 appointment_id: appointment.appointment_id,
                 starts_at: appointment.starts_at,
                 barbershop_name: appointment.barbershop_name,
+                timezone: appointment.timezone,
               })}
             >
               Cancelar agendamento
@@ -393,8 +395,8 @@ function MyCustomerAccount() {
               <AlertDialogTitle>Cancelar agendamento?</AlertDialogTitle>
               <AlertDialogDescription>
                 Deseja realmente cancelar seu atendimento em {appointmentToCancel?.barbershop_name} no dia{" "}
-                {appointmentToCancel ? formatDate(appointmentToCancel.starts_at) : ""} às{" "}
-                {appointmentToCancel ? formatTime(appointmentToCancel.starts_at) : ""}?
+                {appointmentToCancel ? formatDate(appointmentToCancel.starts_at, appointmentToCancel.timezone) : ""} às{" "}
+                {appointmentToCancel ? formatTime(appointmentToCancel.starts_at, appointmentToCancel.timezone) : ""}?
                 Essa ação libera o horário para outro cliente e não pode ser desfeita.
               </AlertDialogDescription>
             </AlertDialogHeader>

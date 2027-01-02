@@ -10,7 +10,7 @@ SELECT no_plan();
 CREATE TEMP TABLE schedule_test_dates ON COMMIT DROP AS
 SELECT (date_trunc(
   'week',
-  (((now() AT TIME ZONE 'America/Sao_Paulo')::date + 10)::timestamp)
+  (((now() AT TIME ZONE 'America/Manaus')::date + 10)::timestamp)
 )::date + 2)::date AS work_date;
 
 INSERT INTO auth.users (
@@ -27,13 +27,14 @@ INSERT INTO auth.users (
   '{"full_name":"Schedule Test Owner"}'::jsonb
 );
 
-INSERT INTO public.barbershops (id, name, slug, owner_user_id, is_active)
+INSERT INTO public.barbershops (id, name, slug, owner_user_id, is_active, timezone)
 VALUES (
   '92000000-0000-4000-8000-000000000001',
   'Schedule Test Shop',
   'schedule-test-shop',
   '91000000-0000-4000-8000-000000000001',
-  true
+  true,
+  'America/Manaus'
 );
 
 INSERT INTO public.barbers (id, barbershop_id, name, active)
@@ -89,8 +90,8 @@ SELECT ok(
   (
     SELECT public.barber_is_available_for_interval(
       '93000000-0000-4000-8000-000000000001',
-      (work_date + time '08:05') AT TIME ZONE 'America/Sao_Paulo',
-      (work_date + time '08:40') AT TIME ZONE 'America/Sao_Paulo'
+      (work_date + time '08:05') AT TIME ZONE 'America/Manaus',
+      (work_date + time '08:40') AT TIME ZONE 'America/Manaus'
     )
     FROM schedule_test_dates
   ),
@@ -101,8 +102,8 @@ SELECT ok(
   (
     SELECT NOT public.barber_is_available_for_interval(
       '93000000-0000-4000-8000-000000000001',
-      (work_date + time '08:00') AT TIME ZONE 'America/Sao_Paulo',
-      (work_date + time '08:35') AT TIME ZONE 'America/Sao_Paulo'
+      (work_date + time '08:00') AT TIME ZONE 'America/Manaus',
+      (work_date + time '08:35') AT TIME ZONE 'America/Manaus'
     )
     FROM schedule_test_dates
   ),
@@ -145,8 +146,8 @@ SELECT ok(
   (
     SELECT NOT public.barber_is_available_for_interval(
       '93000000-0000-4000-8000-000000000001',
-      ((work_date + 7) + time '08:05') AT TIME ZONE 'America/Sao_Paulo',
-      ((work_date + 7) + time '08:40') AT TIME ZONE 'America/Sao_Paulo'
+      ((work_date + 7) + time '08:05') AT TIME ZONE 'America/Manaus',
+      ((work_date + 7) + time '08:40') AT TIME ZONE 'America/Manaus'
     )
     FROM schedule_test_dates
   ),
@@ -179,8 +180,8 @@ SELECT
   '95000000-0000-4000-8000-000000000001',
   '93000000-0000-4000-8000-000000000001',
   '94000000-0000-4000-8000-000000000001',
-  (work_date + time '09:00') AT TIME ZONE 'America/Sao_Paulo',
-  (work_date + time '09:30') AT TIME ZONE 'America/Sao_Paulo',
+  (work_date + time '09:00') AT TIME ZONE 'America/Manaus',
+  (work_date + time '09:30') AT TIME ZONE 'America/Manaus',
   'confirmado',
   50
 FROM schedule_test_dates;
@@ -208,8 +209,8 @@ INSERT INTO public.barber_time_blocks (
 SELECT
   '92000000-0000-4000-8000-000000000001',
   '93000000-0000-4000-8000-000000000001',
-  (work_date + time '10:00') AT TIME ZONE 'America/Sao_Paulo',
-  (work_date + time '10:30') AT TIME ZONE 'America/Sao_Paulo',
+  (work_date + time '10:00') AT TIME ZONE 'America/Manaus',
+  (work_date + time '10:30') AT TIME ZONE 'America/Manaus',
   'Synthetic test block'
 FROM schedule_test_dates;
 
@@ -293,6 +294,20 @@ SELECT is(
   ),
   1,
   'authenticated booking RPC creates an appointment at an available five-minute slot'
+);
+
+SELECT is(
+  (
+    SELECT max(starts_at)
+    FROM public.appointments
+    WHERE barbershop_id = '92000000-0000-4000-8000-000000000001'
+      AND barber_id = '93000000-0000-4000-8000-000000000001'
+  ),
+  (
+    (current_setting('barbercircuit.test_work_date')::date + time '10:35')
+      AT TIME ZONE 'America/Manaus'
+  ),
+  'booking RPC stores the Manaus local wall time as the correct UTC instant'
 );
 
 SELECT throws_ok(

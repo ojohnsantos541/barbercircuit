@@ -1,5 +1,6 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase generated client/context is dynamically typed in this module. */
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,19 +24,20 @@ type Period = { start_time: string; end_time: string };
 type DailyRow = { id: string; barber_id: string; available_date: string; is_available: boolean; intervals: Period[] };
 type BlockForm = { date: string; end_date: string; all_day: boolean; start_time: string; end_time: string; reason: string };
 const field = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-const emptyBlock = (): BlockForm => ({ date: today(), end_date: today(), all_day: false, start_time: "12:00", end_time: "13:00", reason: "" });
-const dateKey = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-const parseDate = (value: string) => { const [y, m, d] = value.split("-").map(Number); return new Date(y!, m! - 1, d!, 12); };
+const today = (timezone = "America/Sao_Paulo") => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const emptyBlock = (timezone = "America/Sao_Paulo"): BlockForm => ({ date: today(timezone), end_date: today(timezone), all_day: false, start_time: "12:00", end_time: "13:00", reason: "" });
+const dateKey = (date: Date) => [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, "0"), String(date.getUTCDate()).padStart(2, "0")].join("-");
+const parseDate = (value: string) => new Date(`${value}T12:00:00Z`);
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-const monthName = (date: Date) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(date);
-const localDateKey = (value: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
-const localTime = (value: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
-function blockTouchesDate(block: { starts_at: string; ends_at: string }, date: string) {
-  const startDate = localDateKey(block.starts_at);
-  const endDate = localDateKey(block.ends_at);
-  const endTime = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(block.ends_at));
-  const lastDate = endTime === "00:00" ? dateKey(new Date(parseDate(endDate).getTime() - 86400000)) : endDate;
+const monthName = (date: Date) => new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", month: "long", year: "numeric" }).format(date);
+const addDays = (value: string, days: number) => { const [year, month, day] = value.split("-").map(Number); return new Date(Date.UTC(year!, month! - 1, day! + days)).toISOString().slice(0, 10); };
+const localDateKey = (value: string, timezone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+const localTime = (value: string, timezone: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
+function blockTouchesDate(block: { starts_at: string; ends_at: string }, date: string, timezone: string) {
+  const startDate = localDateKey(block.starts_at, timezone);
+  const endDate = localDateKey(block.ends_at, timezone);
+  const endTime = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(block.ends_at));
+  const lastDate = endTime === "00:00" ? addDays(endDate, -1) : endDate;
   return date >= startDate && date <= lastDate;
 }
 const addMinutes = (time: string, amount: number) => {
@@ -47,7 +49,7 @@ const addMinutes = (time: string, amount: number) => {
 function Availability() {
   const qc = useQueryClient();
   const [barberId, setBarberId] = useState("");
-  const [month, setMonth] = useState(() => { const d = parseDate(today()); d.setDate(1); return d; });
+  const [month, setMonth] = useState(() => { const d = parseDate(today()); d.setUTCDate(1); return d; });
   const [selectedDate, setSelectedDate] = useState(today());
   const [periods, setPeriods] = useState<Period[]>([]);
   const [editing, setEditing] = useState(false);
@@ -61,22 +63,28 @@ function Availability() {
     setNotice("");
   }
   const query = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability() });
+  const timezone = query.data?.timezone || "America/Sao_Paulo";
+  useEffect(() => {
+    const current = today(timezone);
+    const first = parseDate(current); first.setUTCDate(1);
+    setSelectedDate(current); setMonth(first); setBlock(emptyBlock(timezone));
+  }, [timezone]);
   const selectedBarber = barberId || query.data?.barbers[0]?.id || "";
   const dailyRows = (query.data?.daily ?? []) as DailyRow[];
   const dailyMap = useMemo(() => new Map(dailyRows.filter(row => row.barber_id === selectedBarber).map(row => [row.available_date, row])), [dailyRows, selectedBarber]);
   const selectedRow = dailyMap.get(selectedDate);
   const selectedStatus = !selectedRow ? "pending" : selectedRow.is_available ? "available" : "off";
-  const selectedLabel = parseDate(selectedDate).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
-  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const calendarStart = new Date(month.getFullYear(), month.getMonth(), 1, 12);
-  calendarStart.setDate(1 - calendarStart.getDay());
+  const selectedLabel = parseDate(selectedDate).toLocaleDateString("pt-BR", { timeZone: "UTC", weekday: "long", day: "2-digit", month: "long" });
+  const daysInMonth = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
+  const calendarStart = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1, 12));
+  calendarStart.setUTCDate(1 - calendarStart.getUTCDay());
   const calendarCells = Array.from({ length: 42 }, (_, index) => {
     const day = new Date(calendarStart);
-    day.setDate(calendarStart.getDate() + index);
+    day.setUTCDate(calendarStart.getUTCDate() + index);
     return day;
   });
-  const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-  const monthStartKey = dateKey(new Date(month.getFullYear(), month.getMonth(), 1, 12));
+  const monthEnd = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0));
+  const monthStartKey = dateKey(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1, 12)));
   const monthEndKey = dateKey(monthEnd);
   const monthRows = dailyRows.filter(row => row.barber_id === selectedBarber && row.available_date >= monthStartKey && row.available_date <= monthEndKey);
   const availableCount = monthRows.filter(row => row.is_available).length;
@@ -84,7 +92,7 @@ function Availability() {
   const pendingCount = daysInMonth - monthRows.length;
   const errors = validateWorkingPeriods(periods);
   const blocks = (query.data?.blocks ?? []).filter((item: any) => item.barber_id === selectedBarber);
-  const selectedDateBlocks = blocks.filter((item: any) => blockTouchesDate(item, selectedDate));
+  const selectedDateBlocks = blocks.filter((item: any) => blockTouchesDate(item, selectedDate, timezone));
 
   const saveDay = useMutation({
     mutationFn: (isAvailable: boolean) => saveBarberDailyAvailability({ data: {
@@ -100,7 +108,7 @@ function Availability() {
   });
   const addBlock = useMutation({
     mutationFn: () => createBarberTimeBlock({ data: { ...block, barber_id: selectedBarber } }),
-    onSuccess: async () => { setNotice("Bloqueio cadastrado."); setBlock(emptyBlock()); setBlockConflicts([]); await qc.invalidateQueries({ queryKey: ["barber-availability"] }); },
+    onSuccess: async () => { setNotice("Bloqueio cadastrado."); setBlock(emptyBlock(timezone)); setBlockConflicts([]); await qc.invalidateQueries({ queryKey: ["barber-availability"] }); },
     onError: (error) => setNotice(error.message || "Não foi possível cadastrar o bloqueio."),
   });
   const checkBlockConflicts = useMutation({
@@ -138,7 +146,7 @@ function Availability() {
 
   function chooseDate(date: string) {
     const parsed = parseDate(date);
-    setMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1, 12));
+    setMonth(new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), 1, 12)));
     setSelectedDate(date);
     const row = dailyMap.get(date);
     setPeriods(row?.is_available ? (row.intervals ?? []).map(p => ({ start_time: p.start_time.slice(0, 5), end_time: p.end_time.slice(0, 5) })) : []);
@@ -146,7 +154,7 @@ function Availability() {
     setNotice("");
   }
   function moveCalendarMonth(amount: number) {
-    const next = new Date(month.getFullYear(), month.getMonth() + amount, 1, 12);
+    const next = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + amount, 1, 12));
     chooseDate(dateKey(next));
   }
   function updatePeriod(index: number, key: keyof Period, value: string) {
@@ -188,22 +196,22 @@ function Availability() {
               const row = dailyMap.get(date);
               const status = !row ? "pending" : row.is_available ? "available" : "off";
               const selected = selectedDate === date;
-              const inMonth = day.getMonth() === month.getMonth();
-              const dayBlockCount = blocks.filter((item: any) => blockTouchesDate(item, date)).length;
+              const inMonth = day.getUTCMonth() === month.getUTCMonth();
+              const dayBlockCount = blocks.filter((item: any) => blockTouchesDate(item, date, timezone)).length;
               const statusColor = status === "available"
                 ? "border-emerald-500/30 bg-emerald-500/20 text-emerald-800 hover:bg-emerald-500/30 dark:text-emerald-200"
                 : status === "off"
                   ? "border-rose-500/30 bg-rose-500/20 text-rose-800 hover:bg-rose-500/30 dark:text-rose-200"
                   : "";
-              return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day.getDate()} de ${monthName(day)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)` : ""}`}
+              return <button key={date} type="button" onClick={() => chooseDate(date)} aria-pressed={selected} aria-label={`${day.getUTCDate()} de ${monthName(day)}: ${status === "available" ? "disponível" : status === "off" ? "folga" : "pendente"}${dayBlockCount ? `, ${dayBlockCount} bloqueio(s) pontual(is)` : ""}`}
                 className={`min-h-14 rounded-md border px-1 py-1 text-sm font-medium transition-colors ${selected ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : `${statusColor} ${!inMonth ? "opacity-40" : ""} ${dayBlockCount > 0 ? "ring-2 ring-inset ring-primary" : ""}`}`}>
-                <span className="block">{day.getDate()}</span>
+                <span className="block">{day.getUTCDate()}</span>
               </button>;
             })}
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">Selecione um dia para configurar a disponibilidade.</p>
-            <Button type="button" size="sm" variant="outline" onClick={() => chooseDate(today())}>Hoje</Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => chooseDate(today(timezone))}>Hoje</Button>
           </div>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-[11px] text-muted-foreground sm:text-xs">
@@ -225,7 +233,7 @@ function Availability() {
         {selectedDateBlocks.length > 0 && <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
           <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Bloqueios desta data</h3><span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-semibold text-amber-700">{selectedDateBlocks.length}</span></div>
           {selectedDateBlocks.map((item: any) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border bg-background p-3">
-            <div className="min-w-0"><p className="text-sm font-medium">{localDateKey(item.starts_at) !== localDateKey(item.ends_at) || localTime(item.starts_at) === "00:00" && localTime(item.ends_at) === "00:00" ? "Dia inteiro / vários dias" : `${localTime(item.starts_at)} – ${localTime(item.ends_at)}`}</p><p className="text-xs text-muted-foreground">{item.reason || "Bloqueio sem descrição"}</p></div>
+            <div className="min-w-0"><p className="text-sm font-medium">{localDateKey(item.starts_at, timezone) !== localDateKey(item.ends_at, timezone) || localTime(item.starts_at, timezone) === "00:00" && localTime(item.ends_at, timezone) === "00:00" ? "Dia inteiro / vários dias" : `${localTime(item.starts_at, timezone)} – ${localTime(item.ends_at, timezone)}`}</p><p className="text-xs text-muted-foreground">{item.reason || "Bloqueio sem descrição"}</p></div>
             <Button type="button" size="icon" variant="ghost" aria-label="Remover bloqueio desta data" disabled={removeBlock.isPending} onClick={() => removeBlock.mutate(item.id)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
           </div>)}
         </div>}
@@ -288,7 +296,7 @@ function Availability() {
               {blockConflicts.map(appointment => <li key={appointment.id} className="rounded-lg border border-amber-500/20 bg-muted/40 p-3 text-sm">
                 <p className="font-medium">{appointment.customer_name}</p>
                 <p className="text-muted-foreground">{appointment.service_name}</p>
-                <p className="mt-1 tabular-nums">{new Date(appointment.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })} – {new Date(appointment.ends_at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}</p>
+                <p className="mt-1 tabular-nums">{new Date(appointment.starts_at).toLocaleString("pt-BR", { timeZone: timezone, dateStyle: "short", timeStyle: "short" })} – {new Date(appointment.ends_at).toLocaleTimeString("pt-BR", { timeZone: timezone, hour: "2-digit", minute: "2-digit" })}</p>
               </li>)}
             </ul>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -298,7 +306,7 @@ function Availability() {
           </section>
         </div>}
         <div className="space-y-2"><h3 className="text-sm font-semibold">Bloqueios cadastrados</h3>
-          {blocks.length === 0 ? <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">Nenhum bloqueio futuro cadastrado.</p> : blocks.map((item: any) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><p className="text-sm font-medium">{new Date(item.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} – {new Date(item.ends_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p><p className="text-xs text-muted-foreground">{item.reason || "Bloqueio sem descrição"}</p></div><Button type="button" size="icon" variant="ghost" aria-label="Remover bloqueio" disabled={removeBlock.isPending} onClick={() => removeBlock.mutate(item.id)}><Trash2 className="h-4 w-4 text-destructive"/></Button></div>)}
+          {blocks.length === 0 ? <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">Nenhum bloqueio futuro cadastrado.</p> : blocks.map((item: any) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><p className="text-sm font-medium">{new Date(item.starts_at).toLocaleString("pt-BR", { timeZone: timezone })} – {new Date(item.ends_at).toLocaleString("pt-BR", { timeZone: timezone })}</p><p className="text-xs text-muted-foreground">{item.reason || "Bloqueio sem descrição"}</p></div><Button type="button" size="icon" variant="ghost" aria-label="Remover bloqueio" disabled={removeBlock.isPending} onClick={() => removeBlock.mutate(item.id)}><Trash2 className="h-4 w-4 text-destructive"/></Button></div>)}
         </div>
         <p className="text-xs text-muted-foreground">Os bloqueios não apagam agendamentos. Se já existir atendimento no período, o sistema impede o cadastro.</p>
       </section>

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase generated client/context is dynamically typed in this module. */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -20,17 +21,17 @@ const monthSchema = z.object({
 });
 
 async function ownerShop(ctx: any) {
-  const { data, error } = await ctx.supabase.from("barbershops").select("id")
+  const { data, error } = await ctx.supabase.from("barbershops").select("id,timezone")
     .eq("owner_user_id", ctx.userId).maybeSingle();
   if (error || !data) throw new Error("Não foi possível identificar sua barbearia.");
-  return data.id as string;
+  return { id: data.id as string, timezone: data.timezone || "America/Sao_Paulo" };
 }
 
 export const getDailyBarberAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => monthSchema.parse(i))
   .handler(async ({ data, context }) => {
-    const shopId = await ownerShop(context);
+    const { id: shopId, timezone } = await ownerShop(context);
     const db = context.supabase as any;
     const [barber, daily, weekly, blocks] = await Promise.all([
       db.from("barbers").select("id").eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle(),
@@ -41,18 +42,18 @@ export const getDailyBarberAvailability = createServerFn({ method: "POST" })
         .eq("barbershop_id", shopId).eq("barber_id", data.barber_id).order("day_of_week").order("start_time"),
       db.from("barber_time_blocks").select("id,starts_at,ends_at,reason")
         .eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
-        .lt("starts_at", spInstant(data.to, "23:59")).gt("ends_at", spInstant(data.from, "00:00")),
+        .lt("starts_at", spInstant(data.to, "23:59", timezone)).gt("ends_at", spInstant(data.from, "00:00", timezone)),
     ]);
     if (barber.error || !barber.data) throw new Error("Profissional não encontrado nesta barbearia.");
     if (daily.error || weekly.error || blocks.error) throw new Error("Não foi possível carregar o calendário.");
-    return { daily: daily.data ?? [], weekly: weekly.data ?? [], blocks: blocks.data ?? [] };
+    return { daily: daily.data ?? [], weekly: weekly.data ?? [], blocks: blocks.data ?? [], timezone };
   });
 
 export const saveDailyBarberAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => saveSchema.parse(i))
   .handler(async ({ data, context }) => {
-    const shopId = await ownerShop(context);
+    const { id: shopId, timezone } = await ownerShop(context);
     const db = context.supabase as any;
     const { data: barber, error: barberError } = await db.from("barbers").select("id")
       .eq("id", data.barber_id).eq("barbershop_id", shopId).maybeSingle();
@@ -65,10 +66,10 @@ export const saveDailyBarberAvailability = createServerFn({ method: "POST" })
       if (i>0 && sorted[i-1]!.end_time > sorted[i]!.start_time) throw new Error("Existem períodos sobrepostos.");
     }
 
-    const from = spInstant(data.date, "00:00");
+    const from = spInstant(data.date, "00:00", timezone);
     const next = new Date(data.date + "T12:00:00Z");
     next.setUTCDate(next.getUTCDate()+1);
-    const to = spInstant(next.toISOString().slice(0,10), "00:00");
+    const to = spInstant(next.toISOString().slice(0,10), "00:00", timezone);
     const { data: appointments, error: appointmentsError } = await db.from("appointments")
       .select("starts_at,ends_at,status").eq("barbershop_id", shopId).eq("barber_id", data.barber_id)
       .neq("status", "cancelado").lt("starts_at", to).gt("ends_at", from);
@@ -77,8 +78,8 @@ export const saveDailyBarberAvailability = createServerFn({ method: "POST" })
       const start = new Date(appointment.starts_at).getTime();
       const end = new Date(appointment.ends_at).getTime();
       const fits = isAvailable && sorted.some((period) =>
-        start >= new Date(spInstant(data.date, period.start_time)).getTime() &&
-        end <= new Date(spInstant(data.date, period.end_time)).getTime());
+        start >= new Date(spInstant(data.date, period.start_time, timezone)).getTime() &&
+        end <= new Date(spInstant(data.date, period.end_time, timezone)).getTime());
       if (!fits) throw new Error("Este dia possui agendamentos fora dos novos horários. Preserve os horários desses atendimentos antes de salvar.");
     }
 

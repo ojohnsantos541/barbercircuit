@@ -1,9 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { resolveBrazilianCep } from "./shop-location.server";
 
 const shopSchema = z.object({
   name: z.string().trim().min(2).max(100),
+  cep: z.string().regex(/^(?:\d{8})?$/, "Informe um CEP válido.").optional().default(""),
   address: z.string().trim().max(200).optional().default(""),
   phone: z.string().trim().max(30).optional().default(""),
   slug: z.string().trim().min(3).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
@@ -25,12 +27,15 @@ export const updateMyShop = createServerFn({ method: "POST" })
 
     if (lookupError) throw new Error("Não foi possível identificar sua barbearia.");
     if (!shop) throw new Error("Cadastre sua barbearia antes de alterar as configurações.");
+    const location = data.cep ? await resolveBrazilianCep(data.cep) : null;
+    const resolvedAddress = location ? [location.street, location.neighborhood, `${location.city} - ${location.state}`].filter(Boolean).join(", ") : "";
 
     const { data: updated, error } = await context.supabase
       .from("barbershops")
       .update({
         name: data.name,
-        address: data.address || null,
+        address: data.address || resolvedAddress || null,
+        ...(location ? { cep: location.cep, city: location.city, state: location.state, timezone: location.timezone } : {}),
         phone: data.phone || null,
         slug: data.slug,
         slogan: data.slogan || null,

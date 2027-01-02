@@ -25,7 +25,7 @@ Para habilitar o envio automático de forma oficial, o proprietário da conta pr
 Depois da configuração do provedor:
 - criar fila persistente de mensagens com chave idempotente por agendamento/tipo;
 - enfileirar confirmação após criação de reserva;
-- agendar lembrete, por padrão 24 horas antes, respeitando o fuso `America/Sao_Paulo`;
+- agendar lembrete, por padrão 24 horas antes, respeitando o fuso IANA da barbearia (`barbershops.timezone`);
 - enviar via Edge Function usando template aprovado;
 - registrar status, tentativas, resposta do provedor e falhas sem armazenar tokens;
 - cancelar lembretes pendentes quando o agendamento for cancelado ou alterado;

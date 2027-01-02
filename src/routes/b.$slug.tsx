@@ -33,9 +33,9 @@ type BookingResult = {
   price: number;
 };
 
-function saoPauloDate(date = new Date()) {
+function localDate(date: Date, timezone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: timezone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -50,17 +50,16 @@ function addDays(date: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-function formatBookingDate(value: string) {
+function formatBookingDate(value: string, timezone: string) {
   return new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "full",
     timeStyle: "short",
-    timeZone: "America/Sao_Paulo",
+    timeZone: timezone,
   }).format(new Date(value));
 }
 
 function PublicBarbershop() {
   const { slug } = Route.useParams();
-  const today = saoPauloDate();
   const [serviceId, setServiceId] = useState("");
   const [barberId, setBarberId] = useState("");
   const [date, setDate] = useState("");
@@ -106,6 +105,9 @@ function PublicBarbershop() {
       return { shop, coverImageUrl: cover.data?.cover_image_url ?? null, services: services.data ?? [], barbers: barbers.data ?? [] };
     },
   });
+  const timezone = data?.shop?.timezone || "America/Sao_Paulo";
+  const today = localDate(new Date(), timezone);
+
 
   useEffect(() => {
     let active = true;
@@ -354,7 +356,7 @@ function PublicBarbershop() {
               <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
                 <div><dt className="text-muted-foreground">Serviço</dt><dd className="font-medium">{booking.service_name}</dd></div>
                 <div><dt className="text-muted-foreground">Profissional</dt><dd className="font-medium">{booking.barber_name}</dd></div>
-                <div><dt className="text-muted-foreground">Data e horário</dt><dd className="font-medium">{formatBookingDate(booking.starts_at)}</dd></div>
+                <div><dt className="text-muted-foreground">Data e horário</dt><dd className="font-medium">{formatBookingDate(booking.starts_at, timezone)}</dd></div>
                 <div><dt className="text-muted-foreground">Valor</dt><dd className="font-medium">{brl(Number(booking.price))}</dd></div>
               </dl>
               <p className="mt-4 text-xs text-muted-foreground">Código da reserva: {booking.appointment_id.slice(0, 8).toUpperCase()}</p>
@@ -435,13 +437,13 @@ function PublicBarbershop() {
                   <div className="-mx-2 flex snap-x snap-mandatory gap-2 overflow-x-auto px-2 pb-3 [scrollbar-width:thin]" role="region" aria-label="Dias disponíveis para agendamento; deslize horizontalmente">
                     {selectableDates.map((day) => {
                       const selected = date === day;
-                      const parsed = new Date(`${day}T12:00:00`);
-                      const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "America/Sao_Paulo" }).format(parsed).replace(".", "");
+                      const parsed = new Date(`${day}T12:00:00Z`);
+                      const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: timezone }).format(parsed).replace(".", "");
                       return (
                         <button key={day} type="button" disabled={!barberId} onClick={() => { setDate(day); setTime(""); setBookingError(""); }} aria-pressed={selected} className={`flex min-w-[68px] snap-start flex-col items-center rounded-xl border px-3 py-3 transition-all disabled:cursor-not-allowed ${selected ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card hover:border-primary"}`}>
                           <span className="text-xs capitalize">{weekday}</span>
                           <span className="mt-1 text-xl font-bold">{day.slice(-2)}</span>
-                          <span className="text-[11px]">{new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "America/Sao_Paulo" }).format(parsed).replace(".", "")}</span>
+                          <span className="text-[11px]">{new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: timezone }).format(parsed).replace(".", "")}</span>
                         </button>
                       );
                     })}
@@ -457,7 +459,7 @@ function PublicBarbershop() {
                   <section className="space-y-3" aria-labelledby="booking-time-title">
                     <div>
                       <h3 id="booking-time-title" className="text-lg font-semibold">Horários disponíveis</h3>
-                      <p className="text-sm text-muted-foreground">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(`${date}T12:00:00`))}</p>
+                      <p className="text-sm text-muted-foreground">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: timezone }).format(new Date(`${date}T12:00:00Z`))}</p>
                     </div>
                     {slotsQuery.isFetching ? <div className="rounded-lg border p-5 text-center text-sm text-muted-foreground">Consultando a agenda...</div>
                       : slotsQuery.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar os horários. Atualize a página e tente novamente.</p>

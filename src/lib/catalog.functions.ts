@@ -18,7 +18,8 @@ async function ownerShop(supabase: SupabaseClient<Database>, userId: string) {
 
 export const getCatalog = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const shopId = await ownerShop(context.supabase, context.userId);
-  if (!shopId) return { shopId: null, services: [], barbers: [] };
+  if (!shopId) return { shopId: null, services: [], barbers: [], timezone: "America/Sao_Paulo" };
+  const { data: shop } = await context.supabase.from("barbershops").select("timezone").eq("id", shopId).maybeSingle();
   const [services, barbers] = await Promise.all([
     context.supabase.from("services").select("*").eq("barbershop_id", shopId).order("name"),
     context.supabase.from("barbers").select("id,name,specialty,phone,photo_url,active,barbershop_id,created_at,updated_at").eq("barbershop_id", shopId).order("name"),
@@ -34,6 +35,7 @@ export const getCatalog = createServerFn({ method: "POST" }).middleware([require
   const tokenByBarber = new Map((links.data ?? []).map((link) => [link.barber_id, link.token]));
   return {
     shopId,
+    timezone: shop?.timezone || "America/Sao_Paulo",
     services: services.data,
     barbers: (barbers.data ?? []).map((barber) => ({ ...barber, agenda_token: tokenByBarber.get(barber.id) ?? "" })),
   };

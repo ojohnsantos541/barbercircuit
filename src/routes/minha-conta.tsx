@@ -54,7 +54,7 @@ function formatDate(value: string, timezone = "America/Sao_Paulo") {
 
 function formatTime(value: string, timezone = "America/Sao_Paulo") {
   return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: timezone,
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));

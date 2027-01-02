@@ -495,6 +495,7 @@ export type Database = {
       barbershops: {
         Row: {
           address: string | null
+          address_number: string | null
           cep: string | null
           city: string | null
           cover_image_url: string | null

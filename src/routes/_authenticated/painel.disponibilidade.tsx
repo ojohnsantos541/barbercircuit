@@ -29,6 +29,7 @@ const dateKey = (date: Date) => [date.getUTCFullYear(), String(date.getUTCMonth(
 const parseDate = (value: string) => new Date(`${value}T12:00:00Z`);
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const monthName = (date: Date) => new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", month: "long", year: "numeric" }).format(date);
+const addDays = (value: string, days: number) => { const [year, month, day] = value.split("-").map(Number); return new Date(Date.UTC(year!, month! - 1, day! + days)).toISOString().slice(0, 10); };
 const localDateKey = (value: string, timezone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
 const localTime = (value: string, timezone: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
 function blockTouchesDate(block: { starts_at: string; ends_at: string }, date: string, timezone: string) {

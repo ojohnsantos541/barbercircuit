@@ -35,7 +35,7 @@ function blockTouchesDate(block: { starts_at: string; ends_at: string }, date: s
   const startDate = localDateKey(block.starts_at, timezone);
   const endDate = localDateKey(block.ends_at, timezone);
   const endTime = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(block.ends_at));
-  const lastDate = endTime === "00:00" ? dateKey(new Date(parseDate(endDate).getTime() - 86400000)) : endDate;
+  const lastDate = endTime === "00:00" ? addDays(endDate, -1) : endDate;
   return date >= startDate && date <= lastDate;
 }
 const addMinutes = (time: string, amount: number) => {

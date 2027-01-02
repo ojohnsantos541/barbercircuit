@@ -58,7 +58,7 @@ BEGIN
       ) >= v_end::time
   );
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.barber_is_available_for_interval(uuid,timestamptz,timestamptz) FROM PUBLIC, anon, authenticated;
 

@@ -44,21 +44,22 @@ function whatsappHref(phone: string | null | undefined, message: string) {
   return `https://wa.me/${international}?text=${encodeURIComponent(message)}`;
 }
 
-export function NewAppointmentDialog({ trigger, date, appointment }: { trigger: ReactNode; date: string; appointment?: Appt }) {
+export function NewAppointmentDialog({ trigger, date, appointment, timezone }: { trigger: ReactNode; date: string; appointment?: Appt; timezone?: string }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ customer_id: appointment?.customer_id ?? "", service_id: appointment?.service_id ?? "", barber_id: appointment?.barber_id ?? "", date: appointment ? spParts(appointment.starts_at).date : date, time: appointment ? spParts(appointment.starts_at).time : "", notes: appointment?.notes ?? "" });
+  const [f, setF] = useState({ customer_id: appointment?.customer_id ?? "", service_id: appointment?.service_id ?? "", barber_id: appointment?.barber_id ?? "", date: appointment ? spParts(appointment.starts_at, timezone).date : date, time: appointment ? spParts(appointment.starts_at, timezone).time : "", notes: appointment?.notes ?? "" });
   const cat = useQuery({ ...catalogQuery, enabled: open });
+  const shopTimezone = cat.data?.timezone || timezone || "America/Sao_Paulo";
   const cus = useQuery({ ...customersQuery, enabled: open });
   const availability = useQuery({ queryKey: ["barber-availability"], queryFn: () => getBarberAvailability(), enabled: open });
   const services = (cat.data?.services ?? []).filter((s) => s.active);
   const barbers = (cat.data?.barbers ?? []).filter((b) => b.active);
   const selectedService = services.find((s) => s.id === f.service_id);
   const dayAppointments = useQuery({
-    queryKey: ["appointment-slot-check", f.barber_id, f.date],
+    queryKey: ["appointment-slot-check", f.barber_id, f.date, shopTimezone],
     queryFn: () => {
       const next = new Date(f.date + "T12:00:00Z");
       next.setUTCDate(next.getUTCDate() + 1);
-      return getAppointments({ data: { from: spInstant(f.date, "00:00"), to: spInstant(next.toISOString().slice(0, 10), "00:00") } });
+      return getAppointments({ data: { from: spInstant(f.date, "00:00", shopTimezone), to: spInstant(next.toISOString().slice(0, 10), "00:00", shopTimezone) } });
     },
     enabled: open && Boolean(f.barber_id && f.date),
   });
@@ -81,7 +82,7 @@ export function NewAppointmentDialog({ trigger, date, appointment }: { trigger: 
   if (f.barber_id && f.date && duration > 0 && !availability.isError && !dailyAvailability.isError && !dayAppointments.isError) {
     for (let minute = 0; minute + duration + 5 <= 24 * 60; minute += 5) {
       const time = String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
-      const starts = spInstant(f.date, time);
+      const starts = spInstant(f.date, time, shopTimezone);
       const ends = new Date(new Date(starts).getTime() + duration * 60000).toISOString();
       const bufferedEnds = new Date(new Date(ends).getTime() + 5 * 60000).toISOString();
       const fits = fitsShiftWithBuffer(time, duration, periods);
@@ -102,10 +103,10 @@ export function NewAppointmentDialog({ trigger, date, appointment }: { trigger: 
     m.mutate({ data: f });
   }
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (o) setF(appointment ? { customer_id: appointment.customer_id ?? "", service_id: appointment.service_id ?? "", barber_id: appointment.barber_id ?? "", date: spParts(appointment.starts_at).date, time: spParts(appointment.starts_at).time, notes: appointment.notes ?? "" } : { customer_id: "", service_id: "", barber_id: "", date, time: "", notes: "" }); setOpen(o); }}>
+    <Dialog open={open} onOpenChange={(o) => { if (o) setF(appointment ? { customer_id: appointment.customer_id ?? "", service_id: appointment.service_id ?? "", barber_id: appointment.barber_id ?? "", date: spParts(appointment.starts_at, shopTimezone).date, time: spParts(appointment.starts_at, shopTimezone).time, notes: appointment.notes ?? "" } : { customer_id: "", service_id: "", barber_id: "", date, time: "", notes: "" }); setOpen(o); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent><form onSubmit={submit} className="space-y-4">
-        <DialogHeader><DialogTitle>{appointment ? "Editar agendamento" : "Novo agendamento"}</DialogTitle><DialogDescription>Horários calculados a cada 5 minutos conforme o turno, a duração do serviço e o intervalo obrigatório entre atendimentos. Horário de Brasília (São Paulo).</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{appointment ? "Editar agendamento" : "Novo agendamento"}</DialogTitle><DialogDescription>Horários calculados a cada 5 minutos conforme o turno, a duração do serviço e o intervalo obrigatório entre atendimentos. Horário local da barbearia.</DialogDescription></DialogHeader>
         {(cus.data?.length === 0 || (cat.data && (services.length === 0 || barbers.length === 0))) && <p className="rounded-lg bg-secondary p-3 text-sm text-muted-foreground">Cadastre ao menos um cliente, um serviço ativo e um barbeiro ativo antes de agendar.</p>}
         <div className="space-y-1.5"><Label>Cliente</Label><select className={sel} value={f.customer_id} onChange={set("customer_id")}><option value="">Selecione</option>{(cus.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -113,7 +114,7 @@ export function NewAppointmentDialog({ trigger, date, appointment }: { trigger: 
           <div className="space-y-1.5"><Label>Barbeiro</Label><select className={sel} value={f.barber_id} onChange={set("barber_id")}><option value="">Selecione</option>{barbers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5"><Label>Data</Label><Input type="date" min={spParts(new Date().toISOString()).date} value={f.date} onChange={set("date")} /></div>
+          <div className="space-y-1.5"><Label>Data</Label><Input type="date" min={spParts(new Date().toISOString(), shopTimezone).date} value={f.date} onChange={set("date")} /></div>
           <div className="space-y-1.5"><Label>Horário</Label><select className={sel} value={f.time} onChange={set("time")} disabled={!f.barber_id || !f.service_id || availability.isLoading || dailyAvailability.isLoading || dayAppointments.isLoading || availability.isError || dailyAvailability.isError || dayAppointments.isError || availableTimes.length === 0}>
             <option value="">{!f.barber_id || !f.service_id ? "Selecione serviço e barbeiro" : availability.isLoading || dailyAvailability.isLoading || dayAppointments.isLoading ? "Carregando horários..." : availableTimes.length ? "Selecione um horário" : "Sem horários disponíveis"}</option>
             {availableTimes.map((time) => <option key={time} value={time}>{time}</option>)}
@@ -129,7 +130,7 @@ export function NewAppointmentDialog({ trigger, date, appointment }: { trigger: 
   );
 }
 
-export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barberName: string; trigger: ReactNode }) {
+export function AppointmentDetails({ a, barberName, trigger, timezone = "America/Sao_Paulo" }: { a: Appt; barberName: string; trigger: ReactNode; timezone?: string }) {
   const [open, setOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const loadHistory = useServerFn(getAppointmentHistory);
@@ -146,7 +147,7 @@ export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barber
   const refresh = useRefresh(); const setStatus = useServerFn(setAppointmentStatus); const del = useServerFn(deleteAppointment);
   const st = useMutation({ mutationFn: setStatus, onSuccess: async () => { await refresh(); toast.success("Status atualizado."); }, onError: (e) => toast.error(msg(e)) });
   const rm = useMutation({ mutationFn: del, onSuccess: async () => { setDeleteConfirmOpen(false); setOpen(false); await refresh(); toast.success("Agendamento excluído."); }, onError: (e) => toast.error(msg(e)) });
-  const s = spParts(a.starts_at); const e = a.ends_at ? spParts(a.ends_at).time : "";
+  const s = spParts(a.starts_at, timezone); const e = a.ends_at ? spParts(a.ends_at, timezone).time : "";
   const dateLabel = s.date.split("-").reverse().join("/");
   const customerName = a.customers?.name ?? "Cliente";
   const serviceName = a.services?.name ?? "seu serviço";
@@ -168,7 +169,7 @@ export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barber
           <div className="max-h-56 space-y-3 overflow-y-auto">
             {historyQuery.data?.map((event: { id: string; event_type: string; occurred_at: string; actor_name: string }) => <div key={event.id} className="border-l-2 pl-3">
               <p className="text-xs font-medium">{historyLabels[event.event_type] ?? "Alteração no agendamento"}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{new Date(event.occurred_at).toLocaleString("pt-BR")} · {event.actor_name}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{new Date(event.occurred_at).toLocaleString("pt-BR", { timeZone: timezone })} · {event.actor_name}</p>
             </div>)}
           </div>
         </section>
@@ -182,7 +183,7 @@ export function AppointmentDetails({ a, barberName, trigger }: { a: Appt; barber
           ) : <p className="text-xs text-muted-foreground">Cadastre um telefone com DDD no cadastro deste cliente para habilitar as mensagens.</p>}
           <p className="mt-2 text-[11px] text-muted-foreground">O WhatsApp abrirá com a mensagem preenchida. Revise e toque em enviar.</p>
         </div>
-        {a.status !== "cancelado" && a.status !== "concluido" && <NewAppointmentDialog date={s.date} appointment={a} trigger={<Button variant="outline" className="w-full"><Pencil className="h-4 w-4" />Editar agendamento</Button>} />}
+        {a.status !== "cancelado" && a.status !== "concluido" && <NewAppointmentDialog date={s.date} appointment={a} timezone={timezone} trigger={<Button variant="outline" className="w-full"><Pencil className="h-4 w-4" />Editar agendamento</Button>} />}
         <div className="grid grid-cols-2 gap-2">{STATUSES.map((x) => <Button key={x} variant={a.status === x ? "default" : "outline"} disabled={st.isPending || (x === "concluido" && a.status !== "concluido" && new Date(a.starts_at).getTime() > Date.now())} onClick={() => st.mutate({ data: { id: a.id, status: x } })}>{STATUS_LABEL[x]}</Button>)}</div>
         <DialogFooter><Button variant="ghost" className="text-destructive" disabled={rm.isPending} onClick={() => setDeleteConfirmOpen(true)}><Trash2 /> Excluir</Button></DialogFooter>
       </DialogContent>

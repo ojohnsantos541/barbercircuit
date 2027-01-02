@@ -7,6 +7,7 @@ const shopSchema = z.object({
   name: z.string().trim().min(2).max(100),
   cep: z.string().regex(/^(?:\d{8})?$/, "Informe um CEP válido.").optional().default(""),
   address: z.string().trim().max(200).optional().default(""),
+  number: z.string().trim().max(20).optional().default(""),
   phone: z.string().trim().max(30).optional().default(""),
   slug: z.string().trim().min(3).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   slogan: z.string().trim().max(120).optional().default(""),
@@ -35,6 +36,7 @@ export const updateMyShop = createServerFn({ method: "POST" })
       .update({
         name: data.name,
         address: data.address || resolvedAddress || null,
+        address_number: data.number || null,
         ...(location ? { cep: location.cep, city: location.city, state: location.state, timezone: location.timezone } : {}),
         phone: data.phone || null,
         slug: data.slug,

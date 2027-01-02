@@ -7,6 +7,7 @@ const createShopSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome da barbearia.").max(100),
   slug: z.string().trim().min(3).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use letras minúsculas, números e hífens."),
   address: z.string().trim().max(200).optional().default(""),
+  number: z.string().trim().max(20).optional().default(""),
   cep: z.string().regex(/^\d{8}$/, "Informe um CEP válido."),
   phone: z.string().trim().max(30).optional().default(""),
 });
@@ -32,6 +33,7 @@ export const createMyShop = createServerFn({ method: "POST" })
         name: data.name,
         slug: data.slug,
         address: data.address || resolvedAddress || null,
+        address_number: data.number || null,
         cep: location.cep,
         city: location.city,
         state: location.state,

@@ -309,7 +309,7 @@ CREATE OR REPLACE FUNCTION public.prevent_weekly_hours_delete_with_future_appoin
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   v_timezone text;
 BEGIN

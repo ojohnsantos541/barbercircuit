@@ -30,7 +30,7 @@ function Financeiro() {
   const {data:catalog}=useQuery(catalogQuery);
   const timezone=catalog?.timezone||"America/Sao_Paulo";
   const today=todayInTimezone(timezone),from=shift(today,-95),to=shift(today,1);
-  const {data,isPending,error}=useQuery(financialQuery(from,to));
+  const {data,isPending,error}=useQuery(financialQuery(from,to,timezone));
   const qc=useQueryClient();
   const add=useServerFn(createExpense),remove=useServerFn(deleteExpense);
   const [form,setForm]=useState({description:"",category:"Geral",amount:"",expense_date:today});

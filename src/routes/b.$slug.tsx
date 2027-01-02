@@ -438,7 +438,7 @@ function PublicBarbershop() {
                     {selectableDates.map((day) => {
                       const selected = date === day;
                       const parsed = new Date(`${day}T12:00:00`);
-                      const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "America/Sao_Paulo" }).format(parsed).replace(".", "");
+                      const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: timezone }).format(parsed).replace(".", "");
                       return (
                         <button key={day} type="button" disabled={!barberId} onClick={() => { setDate(day); setTime(""); setBookingError(""); }} aria-pressed={selected} className={`flex min-w-[68px] snap-start flex-col items-center rounded-xl border px-3 py-3 transition-all disabled:cursor-not-allowed ${selected ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card hover:border-primary"}`}>
                           <span className="text-xs capitalize">{weekday}</span>
